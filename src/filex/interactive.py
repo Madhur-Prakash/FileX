@@ -36,8 +36,6 @@ def _filepath_input(message: str, default: str = "", only_directories: bool = Fa
         if not result:
             return ""
         stripped = result.rstrip("/\\")
-        # Navigate into a directory only if it's a new location (avoids infinite loop
-        # when the user presses Enter with the same directory already pre-filled).
         if not only_directories and Path(result).is_dir() and stripped != current.rstrip("/\\"):
             current = stripped
             nav = True
@@ -59,6 +57,12 @@ def _collect_filepaths(noun: str) -> list[str]:
             break
         files.append(f)
     return files
+
+
+def _run(args: SimpleNamespace, status: str):
+    """Run an operation with a spinner."""
+    with console.status(f"[cyan]{status}[/cyan]", spinner="dots"):
+        return run_operation(args)
 
 
 def interactive_mode() -> int:
@@ -155,7 +159,7 @@ def _convert_interactive() -> int:
         default_dir = str(Path.cwd() / f"{Path(file_path).stem}_images")
         output_dir = _filepath_input("Output directory:", default=default_dir, only_directories=True)
         args = SimpleNamespace(command="pdf-to-image", input=str(discovered.path), output_dir=output_dir or default_dir, verbose=False)
-        result = run_operation(args)
+        result = _run(args, "Rendering pages to images…")
         console.print()
         console.print(Panel(f"[bold green]Rendering Complete: {len(result.output_paths)} images[/bold green]"))
         for path in result.output_paths:
@@ -166,7 +170,7 @@ def _convert_interactive() -> int:
     output_path = _filepath_input("Output file path:", default=str(output_default))
 
     args = SimpleNamespace(command="convert", input=str(discovered.path), output=output_path or str(output_default), verbose=False)
-    result = run_operation(args)
+    result = _run(args, f"Converting to {dst_fmt.upper()}…")
 
     console.print()
     console.print(Panel("[bold green]Conversion Complete[/bold green]"))
@@ -186,7 +190,7 @@ def _merge_interactive() -> int:
 
     output_path = _filepath_input("Output PDF path:", default=str(Path.cwd() / "merged.pdf"))
     args = SimpleNamespace(command="merge", inputs=files, output=output_path or str(Path.cwd() / "merged.pdf"), verbose=False)
-    result = run_operation(args)
+    result = _run(args, f"Merging {len(files)} PDFs…")
 
     console.print()
     console.print(Panel("[bold green]Merge Complete[/bold green]"))
@@ -206,7 +210,7 @@ def _split_interactive() -> int:
     output_dir = _filepath_input("Output directory:", default=default_dir, only_directories=True)
 
     args = SimpleNamespace(command="split", input=file_path, output_dir=output_dir or default_dir, verbose=False)
-    result = run_operation(args)
+    result = _run(args, "Splitting PDF into pages…")
 
     console.print()
     console.print(Panel(f"[bold green]Split Complete: {len(result.output_paths)} pages[/bold green]"))
@@ -225,7 +229,7 @@ def _compress_interactive() -> int:
     output_path = _filepath_input("Output PDF path:", default=default_out)
 
     args = SimpleNamespace(command="compress", input=file_path, output=output_path or default_out, verbose=False)
-    result = run_operation(args)
+    result = _run(args, "Compressing PDF…")
 
     console.print()
     console.print(Panel("[bold green]Compression Complete[/bold green]"))
@@ -244,7 +248,7 @@ def _image_to_pdf_interactive() -> int:
 
     output_path = _filepath_input("Output PDF path:", default=str(Path.cwd() / "images.pdf"))
     args = SimpleNamespace(command="image-to-pdf", inputs=files, output=output_path or str(Path.cwd() / "images.pdf"), verbose=False)
-    result = run_operation(args)
+    result = _run(args, f"Converting {len(files)} image(s) to PDF…")
 
     console.print()
     console.print(Panel("[bold green]Conversion Complete[/bold green]"))
@@ -264,7 +268,7 @@ def _pdf_to_image_interactive() -> int:
     output_dir = _filepath_input("Output directory:", default=default_dir, only_directories=True)
 
     args = SimpleNamespace(command="pdf-to-image", input=file_path, output_dir=output_dir or default_dir, verbose=False)
-    result = run_operation(args)
+    result = _run(args, "Rendering PDF pages to images…")
 
     console.print()
     console.print(Panel(f"[bold green]Rendering Complete: {len(result.output_paths)} images[/bold green]"))
@@ -283,7 +287,7 @@ def _excel_to_pdf_interactive() -> int:
     output_path = _filepath_input("Output PDF path:", default=default_out)
 
     args = SimpleNamespace(command="excel-to-pdf", input=file_path, output=output_path or default_out, verbose=False)
-    result = run_operation(args)
+    result = _run(args, "Converting Excel to PDF…")
 
     console.print()
     console.print(Panel("[bold green]Conversion Complete[/bold green]"))
@@ -303,7 +307,7 @@ def _word_to_pdf_interactive() -> int:
     output_path = _filepath_input("Output PDF path:", default=default_out)
 
     args = SimpleNamespace(command="word-to-pdf", input=file_path, output=output_path or default_out, verbose=False)
-    result = run_operation(args)
+    result = _run(args, "Converting Word to PDF…")
 
     console.print()
     console.print(Panel("[bold green]Conversion Complete[/bold green]"))
@@ -328,7 +332,7 @@ def _lock_interactive() -> int:
     output_path = _filepath_input("Output PDF path:", default=default_out)
 
     args = SimpleNamespace(command="lock", input=file_path, output=output_path or default_out, password=pwd, verbose=False)
-    result = run_operation(args)
+    result = _run(args, "Encrypting PDF…")
 
     console.print()
     console.print(Panel("[bold green]PDF Locked[/bold green]"))
@@ -353,7 +357,7 @@ def _unlock_interactive() -> int:
     output_path = _filepath_input("Output PDF path:", default=default_out)
 
     args = SimpleNamespace(command="unlock", input=file_path, output=output_path or default_out, password=pwd, verbose=False)
-    result = run_operation(args)
+    result = _run(args, "Decrypting PDF…")
 
     console.print()
     console.print(Panel("[bold green]PDF Unlocked[/bold green]"))
@@ -381,7 +385,7 @@ def _ocr_interactive() -> int:
     output_path = _filepath_input("Output text file path:", default=default_out)
 
     args = SimpleNamespace(command="ocr", input=file_path, output=output_path or default_out, mode=mode, verbose=False)
-    result = run_operation(args)
+    result = _run(args, "Extracting text…")
 
     console.print()
     console.print(Panel("[bold green]Text Extraction Complete[/bold green]"))

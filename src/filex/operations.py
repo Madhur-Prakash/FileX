@@ -169,24 +169,39 @@ def _convert_with_windows_office(source: Path, output_path: Path) -> bool:
         return False
 
     suffix = source.suffix.lower()
+
     if suffix == ".docx":
-        application = win32com.client.Dispatch("Word.Application")
-        document = application.Documents.Open(str(source))
         try:
-            document.SaveAs(str(output_path), FileFormat=17)
+            app = win32com.client.GetActiveObject("Word.Application")
+            owned = False
+        except Exception:
+            app = win32com.client.Dispatch("Word.Application")
+            app.Visible = False
+            owned = True
+        document = app.Documents.Open(str(source.resolve()))
+        try:
+            document.SaveAs(str(output_path.resolve()), FileFormat=17)
         finally:
             document.Close(False)
-            application.Quit()
+            if owned:
+                app.Quit()
         return True
 
     if suffix in {".xlsx", ".xlsm", ".xls"}:
-        application = win32com.client.Dispatch("Excel.Application")
-        workbook = application.Workbooks.Open(str(source))
         try:
-            workbook.ExportAsFixedFormat(0, str(output_path))
+            app = win32com.client.GetActiveObject("Excel.Application")
+            owned = False
+        except Exception:
+            app = win32com.client.Dispatch("Excel.Application")
+            app.Visible = False
+            owned = True
+        workbook = app.Workbooks.Open(str(source.resolve()))
+        try:
+            workbook.ExportAsFixedFormat(0, str(output_path.resolve()))
         finally:
             workbook.Close(False)
-            application.Quit()
+            if owned:
+                app.Quit()
         return True
 
     return False
