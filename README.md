@@ -6,23 +6,21 @@ ConvertX is a fully offline Python CLI for document conversion with an interacti
 
 ### System-wide install
 
-Open an elevated PowerShell window and run:
+Open a terminal and run:
 
 ```bash
-python -m pip install .
+pip install .
 ```
 
-This installs `convertx` so it is available from any terminal on the machine. If you do not have administrator access, install it for your user instead:
-
-```bash
-python -m pip install --user .
-```
+This installs `convertx` so it is available from any terminal on the machine.
 
 ### Development install
 
 ```bash
-python -m pip install -e .
+pip install -e .
 ```
+
+This installs ConvertX in editable mode, allowing you to make changes to the source code and have them reflected immediately without needing to reinstall.
 
 ## Usage
 
