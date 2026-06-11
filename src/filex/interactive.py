@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
-from InquirerPy.inquirer import select, text, secret, confirm, filepath
+from InquirerPy.inquirer import select, secret, confirm, filepath
 from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
@@ -109,7 +109,7 @@ def _convert_interactive() -> int:
 
     # Special handling for image output format
     if dst_fmt == "image":
-        output_dir = text(message="Output directory:", default=str(Path.cwd() / f"{Path(file_path).stem}_images")).execute()
+        output_dir = filepath(message="Output directory:", default=str(Path.cwd() / f"{Path(file_path).stem}_images"), only_directories=True).execute()
         args = SimpleNamespace(command="pdf-to-image", input=str(discovered.path), output_dir=output_dir or str(Path.cwd() / f"{Path(file_path).stem}_images"), verbose=False)
         result = run_operation(args)
         console.print()
@@ -135,11 +135,17 @@ def _merge_interactive() -> int:
     """Merge multiple PDF files."""
     console.print(Panel("[bold]Merge PDFs[/bold]"))
 
-    files_input = text(message="Enter PDF file paths (comma-separated):").execute()
-    if not files_input:
+    files: list[str] = []
+    while True:
+        f = filepath(message=f"Add PDF file ({len(files)} added so far — leave blank to finish):" if files else "Enter first PDF file path:").execute()
+        if not f:
+            break
+        files.append(f.strip())
+        if not confirm(message="Add another PDF?", default=True).execute():
+            break
+    if len(files) < 2:
+        console.print("[red]At least 2 PDF files are required to merge[/red]")
         return 1
-
-    files = [p.strip() for p in files_input.split(",")]
     output_path = filepath(message="Output PDF path:", default=str(Path.cwd() / "merged.pdf")).execute()
 
     args = SimpleNamespace(command="merge", inputs=files, output=output_path or str(Path.cwd() / "merged.pdf"), verbose=False)
@@ -192,11 +198,17 @@ def _image_to_pdf_interactive() -> int:
     """Convert images to PDF."""
     console.print(Panel("[bold]Images to PDF[/bold]"))
 
-    files_input = text(message="Enter image file paths (comma-separated):").execute()
-    if not files_input:
+    files: list[str] = []
+    while True:
+        f = filepath(message=f"Add image file ({len(files)} added so far — leave blank to finish):" if files else "Enter first image file path:").execute()
+        if not f:
+            break
+        files.append(f.strip())
+        if not confirm(message="Add another image?", default=True).execute():
+            break
+    if not files:
+        console.print("[red]At least one image file is required[/red]")
         return 1
-
-    files = [p.strip() for p in files_input.split(",")]
     output_path = filepath(message="Output PDF path:", default=str(Path.cwd() / "images.pdf")).execute()
 
     args = SimpleNamespace(command="image-to-pdf", inputs=files, output=output_path or str(Path.cwd() / "images.pdf"), verbose=False)
