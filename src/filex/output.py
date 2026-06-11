@@ -7,7 +7,7 @@ from pathlib import Path
 from .utils import ensure_parent, safe_stem
 
 BANNER = """╔══════════════════════════════════╗
-║           FileX               ║
+║           FileX                  ║
 ║   Document Conversion Suite      ║
 ║  PDF, Word, Excel, Images, OCR   ║
 ╚══════════════════════════════════╝"""
