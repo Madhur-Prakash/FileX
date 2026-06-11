@@ -1,6 +1,6 @@
 <div align="center">
 
-
+<img width="572" height="212" alt="ascii-art-text" src="https://github.com/user-attachments/assets/d6cba9e3-56f6-4207-be05-d60d92bfd904" />
 
 ![Offline](https://img.shields.io/badge/Offline-Ready-2E8B57?style=for-the-badge)
 ![CLI](https://img.shields.io/badge/CLI-Interactive-0F766E?style=for-the-badge)
