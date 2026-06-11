@@ -8,8 +8,8 @@ from .utils import ensure_parent, safe_stem
 
 BANNER = """╔══════════════════════════════════╗
 ║           ConvertX               ║
-║     PDF → Word Converter         ║
-║       Fully Offline Mode         ║
+║   Document Conversion Suite      ║
+║  PDF, Word, Excel, Images, OCR   ║
 ╚══════════════════════════════════╝"""
 
 
