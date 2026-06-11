@@ -23,7 +23,12 @@ def images_to_pdf(image_paths: Sequence[Path], output_path: Path) -> None:
 
     ensure_parent(output_path)
     first_image, remaining_images = converted_images[0], converted_images[1:]
-    first_image.save(output_path, save_all=True, append_images=remaining_images)
+    first_image.save(
+        output_path,
+        format="PDF",
+        save_all=True,
+        append_images=remaining_images,
+    )
 
     for image in converted_images:
         image.close()
