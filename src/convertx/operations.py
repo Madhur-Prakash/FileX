@@ -1,0 +1,210 @@
+"""High-level operation dispatcher for ConvertX subcommands."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from types import SimpleNamespace
+
+from .discovery import discover_input
+from .exceptions import ConvertXError, UnsupportedFormatError
+from .output import default_output_path, prepare_output_path
+from .converter import convert
+from .services.image_tools import images_to_pdf
+from .services.ocr import extract_text_from_image
+from .services.pdf_tools import compress_pdf, extract_pdf_text, lock_pdf, merge_pdfs, split_pdf, unlock_pdf
+
+
+@dataclass(slots=True)
+class OperationResult:
+    output_paths: list[Path]
+    message: str
+
+
+def _resolve_output_path(value: str | None, fallback: Path) -> Path:
+    return Path(value).expanduser().resolve() if value else fallback
+
+
+def run_operation(args: SimpleNamespace) -> OperationResult:
+    command = getattr(args, "command", None)
+
+    if command == "convert":
+        discovered = discover_input(args.input)
+        default_suffix = ".pdf" if discovered.input_format == "image" else ".docx"
+        output_path = _resolve_output_path(args.output, default_output_path(discovered.path, default_suffix))
+        if discovered.input_format == "pdf" and output_path.suffix.lower() != ".docx":
+            output_path = output_path.with_suffix(".docx")
+        if discovered.input_format == "image" and output_path.suffix.lower() != ".pdf":
+            output_path = output_path.with_suffix(".pdf")
+        prepare_output_path(output_path)
+        if discovered.input_format == "pdf":
+            convert(discovered.path, output_path, discovered.input_format, "docx")
+        elif discovered.input_format == "image":
+            images_to_pdf([discovered.path], output_path)
+        else:
+            raise UnsupportedFormatError(f"Unsupported convert source: {discovered.path.suffix}")
+        return OperationResult([output_path], f"Converted {discovered.path.name}")
+
+    if command == "merge":
+        input_paths = [discover_input(value).path for value in args.inputs]
+        output_path = _resolve_output_path(args.output, default_output_path(input_paths[0], ".pdf"))
+        prepare_output_path(output_path)
+        merge_pdfs(input_paths, output_path)
+        return OperationResult([output_path], f"Merged {len(input_paths)} PDFs")
+
+    if command == "split":
+        discovered = discover_input(args.input)
+        output_dir = Path(args.output_dir).expanduser().resolve() if args.output_dir else Path.cwd() / f"{discovered.path.stem}_split"
+        output_paths = split_pdf(discovered.path, output_dir)
+        return OperationResult(output_paths, f"Split into {len(output_paths)} files")
+
+    if command == "compress":
+        discovered = discover_input(args.input)
+        output_path = _resolve_output_path(args.output, default_output_path(discovered.path, ".pdf"))
+        prepare_output_path(output_path)
+        compress_pdf(discovered.path, output_path)
+        return OperationResult([output_path], f"Compressed {discovered.path.name}")
+
+    if command == "excel-to-pdf":
+        source = Path(args.input).expanduser().resolve()
+        output_path = _resolve_output_path(args.output, default_output_path(source, ".pdf"))
+        prepare_output_path(output_path)
+        _convert_with_libreoffice(source, output_path)
+        return OperationResult([output_path], f"Converted {source.name} to PDF")
+
+    if command == "word-to-pdf":
+        source = Path(args.input).expanduser().resolve()
+        output_path = _resolve_output_path(args.output, default_output_path(source, ".pdf"))
+        prepare_output_path(output_path)
+        _convert_with_libreoffice(source, output_path)
+        return OperationResult([output_path], f"Converted {source.name} to PDF")
+
+    if command == "image-to-pdf":
+        image_paths = [Path(value).expanduser().resolve() for value in args.inputs]
+        output_path = _resolve_output_path(args.output, default_output_path(image_paths[0], ".pdf"))
+        prepare_output_path(output_path)
+        images_to_pdf(image_paths, output_path)
+        return OperationResult([output_path], f"Created PDF from {len(image_paths)} image(s)")
+
+    if command == "pdf-to-image":
+        discovered = discover_input(args.input)
+        output_dir = Path(args.output_dir).expanduser().resolve() if args.output_dir else Path.cwd() / f"{discovered.path.stem}_images"
+        output_paths = _pdf_to_images(discovered.path, output_dir)
+        return OperationResult(output_paths, f"Rendered {len(output_paths)} image(s)")
+
+    if command == "lock":
+        discovered = discover_input(args.input)
+        output_path = _resolve_output_path(args.output, default_output_path(discovered.path, ".pdf"))
+        prepare_output_path(output_path)
+        lock_pdf(discovered.path, output_path, args.password)
+        return OperationResult([output_path], "PDF locked")
+
+    if command == "unlock":
+        discovered = discover_input(args.input)
+        output_path = _resolve_output_path(args.output, default_output_path(discovered.path, ".pdf"))
+        prepare_output_path(output_path)
+        unlock_pdf(discovered.path, output_path, args.password)
+        return OperationResult([output_path], "PDF unlocked")
+
+    if command == "ocr":
+        return _run_ocr(args)
+
+    raise ConvertXError(f"Unsupported command: {command}")
+
+
+def _run_ocr(args: SimpleNamespace) -> OperationResult:
+    source = Path(args.input).expanduser().resolve()
+    suffix = source.suffix.lower()
+
+    if args.mode == "pdf" or (args.mode == "auto" and suffix == ".pdf"):
+        text = extract_pdf_text(source)
+    elif args.mode == "image" or args.mode == "auto":
+        text = extract_text_from_image(source)
+    else:
+        raise UnsupportedFormatError(f"Unsupported OCR source: {source.suffix}")
+
+    output_path = _resolve_output_path(args.output, default_output_path(source, ".txt"))
+    prepare_output_path(output_path)
+    output_path.write_text(text + ("\n" if text and not text.endswith("\n") else ""), encoding="utf-8")
+    return OperationResult([output_path], f"Extracted text to {output_path.name}")
+
+
+def _convert_with_libreoffice(source: Path, output_path: Path) -> None:
+    import subprocess
+
+    if _convert_with_windows_office(source, output_path):
+        return
+
+    soffice_candidates = [
+        Path(r"C:\Program Files\LibreOffice\program\soffice.exe"),
+        Path(r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"),
+    ]
+    for candidate in soffice_candidates:
+        if candidate.exists():
+            subprocess.run(
+                [
+                    str(candidate),
+                    "--headless",
+                    "--convert-to",
+                    output_path.suffix.lstrip("."),
+                    "--outdir",
+                    str(output_path.parent),
+                    str(source),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            converted_path = output_path.parent / f"{source.stem}{output_path.suffix}"
+            if converted_path.exists() and converted_path != output_path:
+                converted_path.replace(output_path)
+            return
+    raise ConvertXError("LibreOffice not found. Install LibreOffice to enable Excel/Word to PDF conversion.")
+
+
+def _convert_with_windows_office(source: Path, output_path: Path) -> bool:
+    try:
+        import win32com.client  # type: ignore[import-not-found]
+    except Exception:
+        return False
+
+    suffix = source.suffix.lower()
+    if suffix == ".docx":
+        application = win32com.client.Dispatch("Word.Application")
+        document = application.Documents.Open(str(source))
+        try:
+            document.SaveAs(str(output_path), FileFormat=17)
+        finally:
+            document.Close(False)
+            application.Quit()
+        return True
+
+    if suffix in {".xlsx", ".xlsm", ".xls"}:
+        application = win32com.client.Dispatch("Excel.Application")
+        workbook = application.Workbooks.Open(str(source))
+        try:
+            workbook.ExportAsFixedFormat(0, str(output_path))
+        finally:
+            workbook.Close(False)
+            application.Quit()
+        return True
+
+    return False
+
+
+def _pdf_to_images(source: Path, output_dir: Path) -> list[Path]:
+    try:
+        import fitz
+    except Exception as exc:  # pragma: no cover - optional dependency
+        raise ConvertXError("PDF to image conversion requires the 'PyMuPDF' package") from exc
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    doc = fitz.open(str(source))
+    output_paths: list[Path] = []
+    for index, page in enumerate(doc, start=1):
+        pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+        output_path = output_dir / f"{source.stem}_page_{index:03d}.png"
+        pixmap.save(str(output_path))
+        output_paths.append(output_path)
+    doc.close()
+    return output_paths
