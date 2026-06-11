@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
-from InquirerPy.inquirer import select, text, secret, confirm
+from InquirerPy.inquirer import select, text, secret, confirm, filepath
 from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
@@ -86,7 +86,7 @@ def _convert_interactive() -> int:
     """Convert a file to another format."""
     console.print(Panel("[bold]Convert Format[/bold]"))
 
-    file_path = text(message="Enter file path to convert:").execute()
+    file_path = filepath(message="Enter file path to convert:").execute()
     if not file_path:
         return 1
 
@@ -119,7 +119,7 @@ def _convert_interactive() -> int:
         return 0
 
     output_default = discovered.path.parent / f"{discovered.path.stem}.{dst_fmt}"
-    output_path = text(message="Output file path:", default=str(output_default)).execute()
+    output_path = filepath(message="Output file path:", default=str(output_default)).execute()
 
     args = SimpleNamespace(command="convert", input=str(discovered.path), output=output_path or str(output_default), verbose=False)
     result = run_operation(args)
@@ -140,7 +140,7 @@ def _merge_interactive() -> int:
         return 1
 
     files = [p.strip() for p in files_input.split(",")]
-    output_path = text(message="Output PDF path:", default=str(Path.cwd() / "merged.pdf")).execute()
+    output_path = filepath(message="Output PDF path:", default=str(Path.cwd() / "merged.pdf")).execute()
 
     args = SimpleNamespace(command="merge", inputs=files, output=output_path or str(Path.cwd() / "merged.pdf"), verbose=False)
     result = run_operation(args)
@@ -155,11 +155,11 @@ def _split_interactive() -> int:
     """Split a PDF into pages."""
     console.print(Panel("[bold]Split PDF[/bold]"))
 
-    file_path = text(message="Enter PDF file path:").execute()
+    file_path = filepath(message="Enter PDF file path:").execute()
     if not file_path:
         return 1
 
-    output_dir = text(message="Output directory:", default=str(Path.cwd() / f"{Path(file_path).stem}_split")).execute()
+    output_dir = filepath(message="Output directory:", default=str(Path.cwd() / f"{Path(file_path).stem}_split"), only_directories=True).execute()
 
     args = SimpleNamespace(command="split", input=file_path, output_dir=output_dir or str(Path.cwd() / f"{Path(file_path).stem}_split"), verbose=False)
     result = run_operation(args)
@@ -173,11 +173,11 @@ def _compress_interactive() -> int:
     """Compress a PDF."""
     console.print(Panel("[bold]Compress PDF[/bold]"))
 
-    file_path = text(message="Enter PDF file path:").execute()
+    file_path = filepath(message="Enter PDF file path:").execute()
     if not file_path:
         return 1
 
-    output_path = text(message="Output PDF path:", default=str(Path(file_path).parent / f"{Path(file_path).stem}_compressed.pdf")).execute()
+    output_path = filepath(message="Output PDF path:", default=str(Path(file_path).parent / f"{Path(file_path).stem}_compressed.pdf")).execute()
 
     args = SimpleNamespace(command="compress", input=file_path, output=output_path or str(Path(file_path).parent / f"{Path(file_path).stem}_compressed.pdf"), verbose=False)
     result = run_operation(args)
@@ -197,7 +197,7 @@ def _image_to_pdf_interactive() -> int:
         return 1
 
     files = [p.strip() for p in files_input.split(",")]
-    output_path = text(message="Output PDF path:", default=str(Path.cwd() / "images.pdf")).execute()
+    output_path = filepath(message="Output PDF path:", default=str(Path.cwd() / "images.pdf")).execute()
 
     args = SimpleNamespace(command="image-to-pdf", inputs=files, output=output_path or str(Path.cwd() / "images.pdf"), verbose=False)
     result = run_operation(args)
@@ -212,11 +212,11 @@ def _pdf_to_image_interactive() -> int:
     """Convert PDF to images."""
     console.print(Panel("[bold]PDF to Images[/bold]"))
 
-    file_path = text(message="Enter PDF file path:").execute()
+    file_path = filepath(message="Enter PDF file path:").execute()
     if not file_path:
         return 1
 
-    output_dir = text(message="Output directory:", default=str(Path.cwd() / f"{Path(file_path).stem}_images")).execute()
+    output_dir = filepath(message="Output directory:", default=str(Path.cwd() / f"{Path(file_path).stem}_images"), only_directories=True).execute()
 
     args = SimpleNamespace(command="pdf-to-image", input=file_path, output_dir=output_dir or str(Path.cwd() / f"{Path(file_path).stem}_images"), verbose=False)
     result = run_operation(args)
@@ -230,11 +230,11 @@ def _excel_to_pdf_interactive() -> int:
     """Convert Excel to PDF."""
     console.print(Panel("[bold]Excel to PDF[/bold]"))
 
-    file_path = text(message="Enter Excel file path:").execute()
+    file_path = filepath(message="Enter Excel file path:").execute()
     if not file_path:
         return 1
 
-    output_path = text(message="Output PDF path:", default=str(Path(file_path).parent / f"{Path(file_path).stem}.pdf")).execute()
+    output_path = filepath(message="Output PDF path:", default=str(Path(file_path).parent / f"{Path(file_path).stem}.pdf")).execute()
 
     args = SimpleNamespace(command="excel-to-pdf", input=file_path, output=output_path or str(Path(file_path).parent / f"{Path(file_path).stem}.pdf"), verbose=False)
     result = run_operation(args)
@@ -249,11 +249,11 @@ def _word_to_pdf_interactive() -> int:
     """Convert Word to PDF."""
     console.print(Panel("[bold]Word to PDF[/bold]"))
 
-    file_path = text(message="Enter Word document path:").execute()
+    file_path = filepath(message="Enter Word document path:").execute()
     if not file_path:
         return 1
 
-    output_path = text(message="Output PDF path:", default=str(Path(file_path).parent / f"{Path(file_path).stem}.pdf")).execute()
+    output_path = filepath(message="Output PDF path:", default=str(Path(file_path).parent / f"{Path(file_path).stem}.pdf")).execute()
 
     args = SimpleNamespace(command="word-to-pdf", input=file_path, output=output_path or str(Path(file_path).parent / f"{Path(file_path).stem}.pdf"), verbose=False)
     result = run_operation(args)
@@ -268,7 +268,7 @@ def _lock_interactive() -> int:
     """Lock a PDF with password."""
     console.print(Panel("[bold]Lock PDF[/bold]"))
 
-    file_path = text(message="Enter PDF file path:").execute()
+    file_path = filepath(message="Enter PDF file path:").execute()
     if not file_path:
         return 1
 
@@ -277,7 +277,7 @@ def _lock_interactive() -> int:
         console.print("[red]Password required[/red]")
         return 1
 
-    output_path = text(message="Output PDF path:", default=str(Path(file_path).parent / f"{Path(file_path).stem}_locked.pdf")).execute()
+    output_path = filepath(message="Output PDF path:", default=str(Path(file_path).parent / f"{Path(file_path).stem}_locked.pdf")).execute()
 
     args = SimpleNamespace(command="lock", input=file_path, output=output_path or str(Path(file_path).parent / f"{Path(file_path).stem}_locked.pdf"), password=pwd, verbose=False)
     result = run_operation(args)
@@ -292,7 +292,7 @@ def _unlock_interactive() -> int:
     """Unlock a password-protected PDF."""
     console.print(Panel("[bold]Unlock PDF[/bold]"))
 
-    file_path = text(message="Enter encrypted PDF path:").execute()
+    file_path = filepath(message="Enter encrypted PDF path:").execute()
     if not file_path:
         return 1
 
@@ -301,7 +301,7 @@ def _unlock_interactive() -> int:
         console.print("[red]Password required[/red]")
         return 1
 
-    output_path = text(message="Output PDF path:", default=str(Path(file_path).parent / f"{Path(file_path).stem}_unlocked.pdf")).execute()
+    output_path = filepath(message="Output PDF path:", default=str(Path(file_path).parent / f"{Path(file_path).stem}_unlocked.pdf")).execute()
 
     args = SimpleNamespace(command="unlock", input=file_path, output=output_path or str(Path(file_path).parent / f"{Path(file_path).stem}_unlocked.pdf"), password=pwd, verbose=False)
     result = run_operation(args)
@@ -316,7 +316,7 @@ def _ocr_interactive() -> int:
     """Extract text from images or PDFs."""
     console.print(Panel("[bold]Extract Text (OCR)[/bold]"))
 
-    file_path = text(message="Enter image or PDF path:").execute()
+    file_path = filepath(message="Enter image or PDF path:").execute()
     if not file_path:
         return 1
 
@@ -328,7 +328,7 @@ def _ocr_interactive() -> int:
     mode_map = {"Auto-detect": "auto", "Image": "image", "PDF": "pdf"}
     mode = mode_map[mode_choice]
 
-    output_path = text(message="Output text file path:", default=str(Path(file_path).parent / f"{Path(file_path).stem}.txt")).execute()
+    output_path = filepath(message="Output text file path:", default=str(Path(file_path).parent / f"{Path(file_path).stem}.txt")).execute()
 
     args = SimpleNamespace(command="ocr", input=file_path, output=output_path or str(Path(file_path).parent / f"{Path(file_path).stem}.txt"), mode=mode, verbose=False)
     result = run_operation(args)
