@@ -1,6 +1,25 @@
-# ConvertX
+<div align="center">
 
-ConvertX is a fully offline Python CLI for document conversion with an interactive menu, a full command-line interface, and a plugin-style architecture.
+▐▀▀▀▀▀▀▀▀▀▀▀▀█▀▀▀▀▀▀▀▀▐▀▀▀▀█        ▐▀▀▀▀▀▀▀▀▀▀▀▀█▐▀▀▀▀█     █▀▀▀▀█
+▐ ████████████▀▀▀▀▀▀▀▀▐ ████        ▐ ████████████▐ ████     █ ████
+▐ ████▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▐ ████        ▐ ████▀▀▀▀▀▀▀▀▐ ████     █ ████
+▐ ████▄▄▄▄▄▄▄▄ █▀▀▀▀█ ▐ ████        ▐ ████▄▄▄▄▄▄▄▄▐██████▄▄▄█▀▄███▌
+▐ ████▄▄▄▄▄▄▄█ █ ████ ▐ ████        ▐ ████▄▄▄▄▄▄▄█ ▀█████▄▄▄▄████▀ 
+▐ ████████████ █ ████ ▐ ████        ▐ ████████████▀ ▄███████████▄ ▀
+▐▄████ ▄▄▄▄▄▄▄ █ ████ ▐▄████        ▐▄████         ▄████▀▀ ▀▀████▄▄
+▄▄▄▄▄▄         █ ████ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄  ▀▄  █████
+▄▄▄▄▄▄         █ ████ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄   █ ▄▄▄▄▄▄
+▄▄▄▄▄▄         █▄████ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄   █ ▄▄▄▄▄▄
+▄▄▄▄▄▄         ▄▄▄▄▄▄ ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄   █▄▄▄▄▄▄▄
+
+![Offline](https://img.shields.io/badge/Offline-Ready-2E8B57?style=for-the-badge)
+![CLI](https://img.shields.io/badge/CLI-Interactive-0F766E?style=for-the-badge)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![FileX](https://img.shields.io/badge/FileX-Document%20Suite-111827?style=for-the-badge)
+
+</div>
+
+FileX is a fully offline Python CLI for document conversion with an interactive menu, a full command-line interface, and a plugin-style architecture.
 
 ## Installation
 
@@ -12,7 +31,7 @@ Open a terminal and run:
 pip install .
 ```
 
-This installs `convertx` so it is available from any terminal on the machine.
+This installs `filex` so it is available from any terminal on the machine.
 
 ### Development install
 
@@ -20,26 +39,26 @@ This installs `convertx` so it is available from any terminal on the machine.
 pip install -e .
 ```
 
-This installs ConvertX in editable mode, allowing you to make changes to the source code and have them reflected immediately without needing to reinstall.
+This installs FileX in editable mode, allowing you to make changes to the source code and have them reflected immediately without needing to reinstall.
 
 ## Usage
 
-Run ConvertX with no arguments to open the interactive menu:
+Run FileX with no arguments to open the interactive menu:
 
 ```bash
-convertx
+filex
 ```
 
 Show the version:
 
 ```bash
-convertx -v
+filex -v
 ```
 
 Show verbose output for a command:
 
 ```bash
-convertx --verbose convert report.pdf
+filex --verbose convert report.pdf
 ```
 
 ## Command Reference
@@ -47,9 +66,9 @@ convertx --verbose convert report.pdf
 ### Convert files
 
 ```bash
-convertx convert input.pdf -o output.docx
-convertx c input.pdf -o output.docx
-convertx convert image.png -o image.pdf
+filex convert input.pdf -o output.docx
+filex c input.pdf -o output.docx
+filex convert image.png -o image.pdf
 ```
 
 Supported source formats in convert mode:
@@ -61,71 +80,71 @@ Supported source formats in convert mode:
 ### Merge PDFs
 
 ```bash
-convertx merge one.pdf two.pdf -o merged.pdf
-convertx m one.pdf two.pdf -o merged.pdf
+filex merge one.pdf two.pdf -o merged.pdf
+filex m one.pdf two.pdf -o merged.pdf
 ```
 
 ### Split a PDF
 
 ```bash
-convertx split report.pdf -o report_split/
-convertx sp report.pdf -o report_split/
+filex split report.pdf -o report_split/
+filex sp report.pdf -o report_split/
 ```
 
 ### Compress a PDF
 
 ```bash
-convertx compress report.pdf -o report_compressed.pdf
-convertx cmp report.pdf -o report_compressed.pdf
+filex compress report.pdf -o report_compressed.pdf
+filex cmp report.pdf -o report_compressed.pdf
 ```
 
 ### Excel to PDF
 
 ```bash
-convertx excel-to-pdf workbook.xlsx -o workbook.pdf
-convertx etp workbook.xlsx -o workbook.pdf
+filex excel-to-pdf workbook.xlsx -o workbook.pdf
+filex etp workbook.xlsx -o workbook.pdf
 ```
 
 ### Word to PDF
 
 ```bash
-convertx word-to-pdf document.docx -o document.pdf
-convertx wtp document.docx -o document.pdf
+filex word-to-pdf document.docx -o document.pdf
+filex wtp document.docx -o document.pdf
 ```
 
 ### Image to PDF
 
 ```bash
-convertx image-to-pdf page1.png page2.jpg -o images.pdf
-convertx itp page1.png page2.jpg -o images.pdf
+filex image-to-pdf page1.png page2.jpg -o images.pdf
+filex itp page1.png page2.jpg -o images.pdf
 ```
 
 ### PDF to Image
 
 ```bash
-convertx pdf-to-image report.pdf -o report_images/
-convertx pti report.pdf -o report_images/
+filex pdf-to-image report.pdf -o report_images/
+filex pti report.pdf -o report_images/
 ```
 
 ### Lock a PDF
 
 ```bash
-convertx lock report.pdf --password secret -o report_locked.pdf
-convertx lk report.pdf --password secret -o report_locked.pdf
+filex lock report.pdf --password secret -o report_locked.pdf
+filex lk report.pdf --password secret -o report_locked.pdf
 ```
 
 ### Unlock a PDF
 
 ```bash
-convertx unlock report_locked.pdf --password secret -o report_unlocked.pdf
-convertx ul report_locked.pdf --password secret -o report_unlocked.pdf
+filex unlock report_locked.pdf --password secret -o report_unlocked.pdf
+filex ul report_locked.pdf --password secret -o report_unlocked.pdf
 ```
 
 ### OCR text extraction
 
 ```bash
-convertx ocr scan.png -o scan.txt
-convertx txt scan.pdf -o scan.txt --mode pdf
+filex ocr scan.png -o scan.txt
+filex txt scan.pdf -o scan.txt --mode pdf
 ```
 
 OCR source modes:
@@ -136,7 +155,7 @@ OCR source modes:
 
 ## Interactive Menu
 
-Launch `convertx` with no arguments to open the Rich-based interactive menu. It currently exposes:
+Launch `filex` with no arguments to open the Rich-based interactive menu. It currently exposes:
 
 - Convert Format
 - Merge PDFs

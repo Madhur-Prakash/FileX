@@ -1,4 +1,4 @@
-"""Builtin converters for ConvertX."""
+"""Builtin converters for FileX."""
 
 from __future__ import annotations
 

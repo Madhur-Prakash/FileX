@@ -1,4 +1,4 @@
-"""Command line entrypoint for ConvertX."""
+"""Command line entrypoint for FileX."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from .interactive import interactive_mode
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="convertx", description="Offline document conversion CLI")
+    parser = argparse.ArgumentParser(prog="filex", description="Offline document conversion CLI")
     subparsers = parser.add_subparsers(dest="command")
 
     convert_parser = subparsers.add_parser("convert", aliases=["c"], help="Convert one file to another format")
@@ -98,7 +98,7 @@ def app(argv: Sequence[str] | None = None) -> int:
 
         result = run_operation(args)
     except ConvertXError as exc:
-        parser.exit(1, f"convertx: {exc}\n")
+        parser.exit(1, f"filex: {exc}\n")
 
     if getattr(args, "verbose", False):
         print(result.message)

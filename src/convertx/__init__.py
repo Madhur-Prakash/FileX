@@ -1,4 +1,4 @@
-"""ConvertX package."""
+"""FileX package."""
 
 from .converter import BaseConverter, ConverterRegistry
 from .exceptions import ConvertXError

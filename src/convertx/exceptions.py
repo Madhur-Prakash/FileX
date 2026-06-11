@@ -1,8 +1,8 @@
-"""Custom exceptions for ConvertX."""
+"""Custom exceptions for FileX."""
 
 
 class ConvertXError(Exception):
-    """Base class for all ConvertX errors."""
+    """Base class for all FileX errors."""
 
 
 class InputNotFoundError(ConvertXError):

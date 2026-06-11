@@ -1,4 +1,4 @@
-"""High-level operation dispatcher for ConvertX subcommands."""
+"""High-level operation dispatcher for FileX subcommands."""
 
 from __future__ import annotations
 

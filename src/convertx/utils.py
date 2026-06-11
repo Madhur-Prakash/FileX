@@ -1,4 +1,4 @@
-"""Utility helpers for ConvertX."""
+"""Utility helpers for FileX."""
 
 from __future__ import annotations
 

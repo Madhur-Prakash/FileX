@@ -1,4 +1,4 @@
-"""Interactive CLI for ConvertX with rich output."""
+"""Interactive CLI for FileX with rich output."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ console = Console()
 def interactive_mode() -> int:
     """Launch an interactive CLI with main menu."""
     console.print()
-    console.print(Panel("[bold cyan]ConvertX - Document Conversion Suite[/bold cyan]", expand=False))
+    console.print(Panel("[bold cyan]FileX - Document Conversion Suite[/bold cyan]", expand=False))
     console.print("[yellow]Fully offline document converter with multiple format support[/yellow]")
     console.print()
 

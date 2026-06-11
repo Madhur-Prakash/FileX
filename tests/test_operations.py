@@ -6,7 +6,7 @@ import unittest
 from PIL import Image
 from pypdf import PdfWriter
 
-from convertx.operations import run_operation
+from filex.operations import run_operation
 
 
 class OperationTests(unittest.TestCase):

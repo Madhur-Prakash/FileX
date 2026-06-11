@@ -2,11 +2,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from convertx.cli import build_parser
-from convertx.converter import registry
-from convertx.converters import load_builtin_converters
-from convertx.discovery import discover_input
-from convertx.output import default_output_path
+from filex.cli import build_parser
+from filex.converter import registry
+from filex.converters import load_builtin_converters
+from filex.discovery import discover_input
+from filex.output import default_output_path
 
 
 class ConvertXTests(unittest.TestCase):

@@ -1,1 +1,1 @@
-"""Service helpers for ConvertX."""
+"""Service helpers for FileX."""
