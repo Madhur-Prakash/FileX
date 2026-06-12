@@ -428,22 +428,10 @@ def _ocr_interactive() -> int:
     if not file_path:
         return 1
 
-    try:
-        mode_choice = select(
-            message="Detection mode:",
-            choices=["Auto-detect", "Image", "PDF"],
-            keybindings={"interrupt": [{"key": "c-c"}, {"key": "escape"}]},
-        ).execute()
-    except KeyboardInterrupt:
-        raise _GoBack
-
-    mode_map = {"Auto-detect": "auto", "Image": "image", "PDF": "pdf"}
-    mode = mode_map[mode_choice]
-
     default_out = str(Path(file_path).parent / f"{Path(file_path).stem}.txt")
     output_path = _filepath_input("Output text file path:", default=default_out)
 
-    args = SimpleNamespace(command="ocr", input=file_path, output=output_path or default_out, mode=mode, verbose=False)
+    args = SimpleNamespace(command="ocr", input=file_path, output=output_path or default_out, mode="auto", verbose=False)
     result = _run(args, "Extracting text…")
 
     console.print()

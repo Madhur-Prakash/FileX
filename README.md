@@ -168,7 +168,7 @@ filex ocr <input> --mode pdf -o <output>
 # eg: filex txt report.pdf --mode pdf -o report.txt
 ```
 
-OCR source modes:
+OCR source modes (CLI only — the interactive menu always uses `auto`):
 
 - `auto` *(default)* — detects source type from the file extension
 - `image` — always run Tesseract OCR on the file
