@@ -96,16 +96,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     config_parser.set_defaults(command="config")
 
-    tess_parser = subparsers.add_parser("tess", help="Shorthand for Tesseract path config")
-    tess_sub = tess_parser.add_subparsers(dest="tess_action")
+    tesseract_parser = subparsers.add_parser("tesseract", help="Manage the Tesseract binary path")
+    tesseract_sub = tesseract_parser.add_subparsers(dest="tesseract_action")
 
-    tess_set = tess_sub.add_parser("set", help="Save Tesseract path")
-    tess_set.add_argument("path", metavar="PATH", help="Path to tesseract.exe")
+    tesseract_set = tesseract_sub.add_parser("set-path", help="Save the Tesseract binary path")
+    tesseract_set.add_argument("path", metavar="PATH", help="Path to tesseract.exe")
 
-    tess_sub.add_parser("check", help="Show the resolved Tesseract path and whether it exists")
-    tess_sub.add_parser("unset", help="Remove saved Tesseract path")
+    tesseract_sub.add_parser("check", help="Show the resolved Tesseract path and whether it exists")
+    tesseract_sub.add_parser("unset-path", help="Remove the saved Tesseract path")
 
-    tess_parser.set_defaults(command="tess")
+    tesseract_parser.set_defaults(command="tesseract")
 
     parser.add_argument("input", nargs="?", help="File to convert (legacy shorthand for convert)")
     parser.add_argument("-o", "--output", help="Output file path")
@@ -128,7 +128,7 @@ def _print_tesseract_check() -> None:
         print("Tesseract not found. Checked:")
         for candidate, source in _candidate_paths():
             print(f"  [{source}] {candidate}")
-        print("Set a path with:  filex tess set <path>")
+        print("Set a path with:  filex tesseract set-path <path>")
 
 
 def _handle_config(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
@@ -173,24 +173,24 @@ def _handle_config(args: argparse.Namespace, parser: argparse.ArgumentParser) ->
     return 0
 
 
-def _handle_tess(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    action = getattr(args, "tess_action", None)
+def _handle_tesseract(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    action = getattr(args, "tesseract_action", None)
 
-    if action == "set":
+    if action == "set-path":
         _cfg.set_value(_cfg.TESSERACT_PATH_KEY, args.path)
-        print(f"Saved tesseract-path = {args.path}")
+        print(f"Saved tesseract path = {args.path}")
         return 0
 
     if action == "check" or action is None:
         _print_tesseract_check()
         return 0
 
-    if action == "unset":
+    if action == "unset-path":
         removed = _cfg.unset(_cfg.TESSERACT_PATH_KEY)
-        print("Removed tesseract-path" if removed else "tesseract-path was not set")
+        print("Removed tesseract path" if removed else "tesseract path was not set")
         return 0
 
-    parser.parse_args(["tess", "--help"])
+    parser.parse_args(["tesseract", "--help"])
     return 0
 
 
@@ -207,8 +207,8 @@ def app(argv: Sequence[str] | None = None) -> int:
     if getattr(args, "command", None) == "config":
         return _handle_config(args, parser)
 
-    if getattr(args, "command", None) == "tess":
-        return _handle_tess(args, parser)
+    if getattr(args, "command", None) == "tesseract":
+        return _handle_tesseract(args, parser)
 
     try:
         if getattr(args, "command", None) is None:

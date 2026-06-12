@@ -158,26 +158,80 @@ FileX resolves the Tesseract binary in this order:
 3. `TESSERACT_CMD` / `TESSERACT_PATH` environment variables
 4. Default install location (`C:\Program Files\Tesseract-OCR\tesseract.exe`)
 
-Use the `tess` command (or the longer `config` form) to manage the saved path:
+#### `filex tesseract` commands
+
+**Save your Tesseract path** (persists across all future runs):
 
 ```bash
-# Save your Tesseract path (persists across runs)
-filex tess set "C:\Program Files\Tesseract-OCR\tesseract.exe"
+filex tesseract set-path <path>
 
-# Show which binary will be used and where it was found
-filex tess check
+# eg: filex tesseract set-path "C:\Program Files\Tesseract-OCR\tesseract.exe"
+```
 
-# Remove the saved path
-filex tess unset
+**Check which binary will be used** and where it was found:
 
-# Same operations via the config subcommand
-filex config set tesseract-path "C:\Program Files\Tesseract-OCR\tesseract.exe"
-filex config check
+```bash
+filex tesseract check
+
+# eg: filex tesseract check
+# Tesseract found (config): C:\Program Files\Tesseract-OCR\tesseract.exe
+```
+
+**Remove the saved path**:
+
+```bash
+filex tesseract unset-path
+
+# eg: filex tesseract unset-path
+# Removed tesseract path
+```
+
+#### `filex config` commands
+
+The `config` subcommand manages all saved settings, including the Tesseract path:
+
+**Set a value**:
+
+```bash
+filex config set tesseract-path <path>
+
+# eg: filex config set tesseract-path "C:\Program Files\Tesseract-OCR\tesseract.exe"
+```
+
+**Get a value**:
+
+```bash
 filex config get tesseract-path
+
+# eg: filex config get tesseract-path
+# C:\Program Files\Tesseract-OCR\tesseract.exe
+```
+
+**Check the resolved Tesseract path** (same as `filex tesseract check`):
+
+```bash
+filex config check
+
+# eg: filex config check
+# Tesseract found (config): C:\Program Files\Tesseract-OCR\tesseract.exe
+```
+
+**Remove a saved value**:
+
+```bash
 filex config unset tesseract-path
 
-# Show all saved configuration
+# eg: filex config unset tesseract-path
+# Removed tesseract-path
+```
+
+**Show all saved configuration**:
+
+```bash
 filex config show
+
+# eg: filex config show
+# tesseract-path = C:\Program Files\Tesseract-OCR\tesseract.exe
 ```
 
 ## Interactive Menu
@@ -199,5 +253,5 @@ Launch `filex` with no arguments to open the Rich-based interactive menu. It cur
 ## Notes
 
 - Excel and Word to PDF conversion uses LibreOffice or Windows Office automation when available.
-- OCR requires Tesseract to be installed locally. Run `filex tess set <path>` to point FileX at your installation, or `filex tess check` to confirm which binary will be used.
+- OCR requires Tesseract to be installed locally. Run `filex tesseract set-path <path>` to point FileX at your installation, or `filex tesseract check` to confirm which binary will be used.
 - All conversions run offline once the required local tools are installed.
