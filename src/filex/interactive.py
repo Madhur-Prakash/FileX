@@ -100,7 +100,7 @@ def interactive_mode() -> int:
         ("[*] Convert Format",   "convert",      "Convert between file formats"),
         ("[*] Merge PDFs",       "merge",         "Combine multiple PDF files into one"),
         ("[*] Split PDF",        "split",         "Split a PDF into individual pages"),
-        ("[*] Compress File",    "compress",      "Reduce size of PDF, image, or DOCX"),
+        ("[*] Compress File",    "compress",      "Reduce size of PDF, image, DOCX, or video"),
         ("[*] Image to PDF",     "image-to-pdf",  "Convert JPG, PNG to PDF"),
         ("[*] PDF to Image",     "pdf-to-image",  "Render PDF pages as PNG images"),
         ("[*] Excel to PDF",     "excel-to-pdf",  "Convert Excel workbooks to PDF"),
@@ -290,7 +290,7 @@ def _compress_interactive() -> int:
     """Compress a PDF, image, or DOCX."""
     console.print(Panel("[bold]Compress File[/bold]"))
 
-    file_path = _filepath_input("Enter PDF, image, or DOCX path:")
+    file_path = _filepath_input("Enter PDF, image, DOCX, or video path:")
     if not file_path:
         return 1
 

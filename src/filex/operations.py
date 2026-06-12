@@ -11,6 +11,7 @@ from .exceptions import ConvertXError, UnsupportedFormatError
 from .output import default_output_path, prepare_output_path
 from .converter import convert
 from .services.image_tools import compress_docx, compress_image, images_to_docx, images_to_pdf
+from .services.video_tools import VIDEO_EXTS, compress_video
 from .services.ocr import extract_text_from_image
 from .services.pdf_tools import compress_pdf, extract_pdf_text, lock_pdf, merge_pdfs, split_pdf, unlock_pdf
 
@@ -92,8 +93,13 @@ def run_operation(args: SimpleNamespace) -> OperationResult:
             prepare_output_path(output_path)
             orig_size = source.stat().st_size
             compress_docx(source, output_path, quality=quality)
+        elif suffix in VIDEO_EXTS:
+            output_path = _resolve_output_path(args.output, default_output_path(source, suffix))
+            prepare_output_path(output_path)
+            orig_size = source.stat().st_size
+            compress_video(source, output_path, quality=quality)
         else:
-            raise UnsupportedFormatError(f"Compress does not support {suffix!r} files — use PDF, DOCX, or an image")
+            raise UnsupportedFormatError(f"Compress does not support {suffix!r} files — use PDF, DOCX, image, or video")
 
         new_size = output_path.stat().st_size
         pct = max(0, 100 - round(new_size * 100 / orig_size)) if orig_size else 0
@@ -167,35 +173,33 @@ def _run_ocr(args: SimpleNamespace) -> OperationResult:
 
 def _convert_with_libreoffice(source: Path, output_path: Path) -> None:
     import subprocess
+    from .services.libreoffice_tools import find_soffice
 
     if _convert_with_windows_office(source, output_path):
         return
 
-    soffice_candidates = [
-        Path(r"C:\Program Files\LibreOffice\program\soffice.exe"),
-        Path(r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"),
-    ]
-    for candidate in soffice_candidates:
-        if candidate.exists():
-            subprocess.run(
-                [
-                    str(candidate),
-                    "--headless",
-                    "--convert-to",
-                    output_path.suffix.lstrip("."),
-                    "--outdir",
-                    str(output_path.parent),
-                    str(source),
-                ],
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-            converted_path = output_path.parent / f"{source.stem}{output_path.suffix}"
-            if converted_path.exists() and converted_path != output_path:
-                converted_path.replace(output_path)
-            return
-    raise ConvertXError("LibreOffice not found. Install LibreOffice to enable Excel/Word to PDF conversion.")
+    try:
+        soffice = find_soffice()
+    except FileNotFoundError as exc:
+        raise ConvertXError(str(exc)) from exc
+
+    subprocess.run(
+        [
+            soffice,
+            "--headless",
+            "--convert-to",
+            output_path.suffix.lstrip("."),
+            "--outdir",
+            str(output_path.parent),
+            str(source),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    converted_path = output_path.parent / f"{source.stem}{output_path.suffix}"
+    if converted_path.exists() and converted_path != output_path:
+        converted_path.replace(output_path)
 
 
 def _convert_with_windows_office(source: Path, output_path: Path) -> bool:

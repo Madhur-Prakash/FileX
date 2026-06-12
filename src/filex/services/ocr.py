@@ -7,7 +7,12 @@ from pathlib import Path
 
 
 TESSERACT_DEFAULT_PATHS = [
+    # Windows
     Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
+    Path(r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe"),
+    # macOS (Homebrew)
+    Path("/opt/homebrew/bin/tesseract"),
+    Path("/usr/local/bin/tesseract"),
 ]
 
 

@@ -20,6 +20,14 @@ SUPPORTED_FORMATS = {
     ".tiff": "image",
     ".bmp": "image",
     ".webp": "image",
+    ".mp4": "video",
+    ".mov": "video",
+    ".avi": "video",
+    ".mkv": "video",
+    ".webm": "video",
+    ".m4v": "video",
+    ".flv": "video",
+    ".wmv": "video",
 }
 
 

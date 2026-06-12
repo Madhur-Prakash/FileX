@@ -104,6 +104,7 @@ filex --verbose convert report.pdf
 | Word | `.docx` |
 | Excel | `.xlsx` `.xls` `.xlsm` |
 | Image | `.jpg` `.jpeg` `.png` `.bmp` `.tiff` `.tif` `.webp` |
+| Video | `.mp4` `.mov` `.avi` `.mkv` `.webm` `.m4v` `.flv` `.wmv` |
 
 ## Command Reference
 
@@ -162,7 +163,7 @@ filex sp report.pdf -o report_split/
 
 ### Compress a file
 
-Supports PDF, images (JPEG, PNG, WebP, BMP, TIFF), and DOCX.
+Supports PDF, images (JPEG, PNG, WebP, BMP, TIFF), DOCX, and video (MP4, MOV, AVI, MKV…).
 
 ```bash
 filex compress report.pdf -o report_compressed.pdf
@@ -174,6 +175,10 @@ filex compress screenshot.png -o screenshot_compressed.png
 
 # Word document
 filex compress document.docx -o document_compressed.docx
+
+# Video (requires ffmpeg)
+filex compress clip.mp4 -o clip_compressed.mp4
+filex compress recording.mov -o recording_compressed.mov
 ```
 
 The output shows the before/after size and percentage saved:
@@ -204,6 +209,8 @@ For **PDF**, embedded images are re-encoded as JPEG at the given quality, then a
 For **DOCX**, embedded media in `word/media/` is re-encoded and the ZIP container is repacked at maximum compression.
 
 For **images**, the file is re-encoded by Pillow at the given quality (PNG uses lossless compression levels).
+
+For **video**, ffmpeg re-encodes using H.264 (`libx264`). The quality maps to H.264 CRF — quality 85 ≈ CRF 22, quality 40 ≈ CRF 31, quality 100 ≈ CRF 18 (near-lossless). Audio is re-encoded as AAC 128 kbps. Requires `ffmpeg` to be installed and on your PATH.
 
 ### Excel to PDF
 
@@ -307,7 +314,7 @@ FileX resolves the Tesseract binary in this order:
 1. `--tesseract-path` flag on the `ocr` command (per-run override)
 2. Saved config (`~/.filex/config.json`)
 3. `TESSERACT_CMD` / `TESSERACT_PATH` environment variables
-4. Default install location (`C:\Program Files\Tesseract-OCR\tesseract.exe`)
+4. Default install locations — `C:\Program Files\Tesseract-OCR\tesseract.exe` (Windows), `/opt/homebrew/bin/tesseract` (macOS Homebrew)
 
 #### `filex tesseract` commands
 
@@ -337,43 +344,124 @@ filex tesseract unset-path
 # Removed tesseract path
 ```
 
+### ffmpeg path configuration
+
+ffmpeg is required for video compression. FileX resolves it in this order:
+
+1. Saved config (`~/.filex/config.json`)
+2. `FFMPEG_PATH` / `FFMPEG_CMD` environment variables
+3. System PATH (`ffmpeg` on PATH)
+4. Default install locations — `C:\ffmpeg\bin\ffmpeg.exe` / `C:\Program Files\ffmpeg\bin\ffmpeg.exe` (Windows), `/opt/homebrew/bin/ffmpeg` (macOS Homebrew)
+
+#### `filex ffmpeg` commands
+
+**Save your ffmpeg path** (persists across all future runs):
+
+```bash
+filex ffmpeg set-path <path>
+
+# eg: filex ffmpeg set-path "C:\ffmpeg\bin\ffmpeg.exe"
+```
+
+**Check which binary will be used** and where it was found:
+
+```bash
+filex ffmpeg check
+
+# eg: filex ffmpeg check
+# ffmpeg found (PATH): C:\ffmpeg\bin\ffmpeg.exe
+```
+
+**Remove the saved path**:
+
+```bash
+filex ffmpeg unset-path
+
+# eg: filex ffmpeg unset-path
+# Removed ffmpeg path
+```
+
+### LibreOffice path configuration
+
+LibreOffice is required for Word and Excel to PDF conversion. FileX resolves it in this order:
+
+1. Saved config (`~/.filex/config.json`)
+2. `LIBREOFFICE_PATH` / `SOFFICE_PATH` environment variables
+3. System PATH (`soffice` on PATH)
+4. Default install locations — `C:\Program Files\LibreOffice\program\soffice.exe` (Windows), `/Applications/LibreOffice.app/Contents/MacOS/soffice` (macOS)
+
+#### `filex libreoffice` commands
+
+**Save your LibreOffice path**:
+
+```bash
+filex libreoffice set-path <path>
+
+# eg: filex libreoffice set-path "C:\Program Files\LibreOffice\program\soffice.exe"
+```
+
+**Check which binary will be used**:
+
+```bash
+filex libreoffice check
+
+# eg: filex libreoffice check
+# LibreOffice found (default): C:\Program Files\LibreOffice\program\soffice.exe
+```
+
+**Remove the saved path**:
+
+```bash
+filex libreoffice unset-path
+
+# eg: filex libreoffice unset-path
+# Removed libreoffice path
+```
+
 #### `filex config` commands
 
-The `config` subcommand manages all saved settings, including the Tesseract path:
+The `config` subcommand manages all saved settings:
 
 **Set a value**:
 
 ```bash
-filex config set tesseract-path <path>
+filex config set <key> <value>
 
-# eg: filex config set tesseract-path "C:\Program Files\Tesseract-OCR\tesseract.exe"
+# Keys: tesseract-path, ffmpeg-path, libreoffice-path
+filex config set tesseract-path "C:\Program Files\Tesseract-OCR\tesseract.exe"
+filex config set ffmpeg-path "C:\ffmpeg\bin\ffmpeg.exe"
+filex config set libreoffice-path "C:\Program Files\LibreOffice\program\soffice.exe"
 ```
 
 **Get a value**:
 
 ```bash
-filex config get tesseract-path
+filex config get ffmpeg-path
 
-# eg: filex config get tesseract-path
-# C:\Program Files\Tesseract-OCR\tesseract.exe
+# eg: filex config get ffmpeg-path
+# C:\ffmpeg\bin\ffmpeg.exe
 ```
 
-**Check the resolved Tesseract path** (same as `filex tesseract check`):
+**Check resolved paths for all tools**:
 
 ```bash
 filex config check
 
 # eg: filex config check
 # Tesseract found (config): C:\Program Files\Tesseract-OCR\tesseract.exe
+#
+# ffmpeg found (PATH): C:\ffmpeg\bin\ffmpeg.exe
+#
+# LibreOffice found (default): C:\Program Files\LibreOffice\program\soffice.exe
 ```
 
 **Remove a saved value**:
 
 ```bash
-filex config unset tesseract-path
+filex config unset ffmpeg-path
 
-# eg: filex config unset tesseract-path
-# Removed tesseract-path
+# eg: filex config unset ffmpeg-path
+# Removed ffmpeg-path
 ```
 
 **Show all saved configuration**:
@@ -383,6 +471,7 @@ filex config show
 
 # eg: filex config show
 # tesseract-path = C:\Program Files\Tesseract-OCR\tesseract.exe
+# ffmpeg-path = C:\ffmpeg\bin\ffmpeg.exe
 ```
 
 ## Interactive Menu
@@ -400,7 +489,7 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - Convert Format
 - Merge PDFs
 - Split PDF
-- Compress File (PDF, image, or DOCX)
+- Compress File (PDF, image, DOCX, or video)
 - Image to PDF
 - PDF to Image
 - Excel to PDF
@@ -427,6 +516,7 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 
 ## Notes
 
-- Excel and Word to PDF conversion uses LibreOffice or Windows Office automation when available.
+- Excel and Word to PDF conversion uses Windows Office automation (if available) or LibreOffice. Run `filex libreoffice set-path <path>` if it isn't found automatically.
 - OCR requires Tesseract to be installed locally. Run `filex tesseract set-path <path>` to point FileX at your installation, or `filex tesseract check` to confirm which binary will be used.
 - All conversions run offline once the required local tools are installed.
+- Video compression requires `ffmpeg`. Download from [ffmpeg.org](https://ffmpeg.org/download.html), then either add it to your PATH or run `filex ffmpeg set-path <path>` to point FileX at the binary.

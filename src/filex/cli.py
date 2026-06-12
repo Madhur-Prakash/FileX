@@ -33,8 +33,8 @@ def build_parser() -> argparse.ArgumentParser:
     split_parser.add_argument("-o", "--output-dir", help="Directory to write split pages")
     split_parser.set_defaults(command="split")
 
-    compress_parser = subparsers.add_parser("compress", aliases=["cmp"], help="Reduce file size of a PDF, image, or DOCX")
-    compress_parser.add_argument("input", help="PDF, image (JPEG/PNG/WebP/BMP/TIFF), or DOCX file to compress")
+    compress_parser = subparsers.add_parser("compress", aliases=["cmp"], help="Reduce file size of a PDF, image, DOCX, or video")
+    compress_parser.add_argument("input", help="PDF, image (JPEG/PNG/WebP/BMP/TIFF), DOCX, or video (MP4/MOV/AVI/MKV…) file to compress")
     compress_parser.add_argument("-o", "--output", help="Output file path")
     compress_parser.add_argument("--quality", type=int, default=85, metavar="1-100",
                                  help="Image quality for lossy compression (default: 85; 100 = structure-only, no image re-encoding)")
@@ -82,19 +82,21 @@ def build_parser() -> argparse.ArgumentParser:
     config_parser = subparsers.add_parser("config", aliases=["cfg"], help="Manage FileX configuration")
     config_sub = config_parser.add_subparsers(dest="config_action")
 
+    _config_keys = ["tesseract-path", "ffmpeg-path", "libreoffice-path"]
+
     config_set = config_sub.add_parser("set", help="Set a configuration value")
-    config_set.add_argument("key", choices=["tesseract-path"], help="Configuration key")
+    config_set.add_argument("key", choices=_config_keys, help="Configuration key")
     config_set.add_argument("value", help="Value to store")
 
     config_get = config_sub.add_parser("get", help="Get a configuration value")
-    config_get.add_argument("key", choices=["tesseract-path"], help="Configuration key")
+    config_get.add_argument("key", choices=_config_keys, help="Configuration key")
 
     config_sub.add_parser("show", help="Show all saved configuration")
 
     config_unset = config_sub.add_parser("unset", help="Remove a configuration value")
-    config_unset.add_argument("key", choices=["tesseract-path"], help="Configuration key to remove")
+    config_unset.add_argument("key", choices=_config_keys, help="Configuration key to remove")
 
-    config_sub.add_parser("check", help="Show the resolved Tesseract path and whether it exists")
+    config_sub.add_parser("check", help="Show the resolved paths for all tools")
 
     config_parser.set_defaults(command="config")
 
@@ -109,6 +111,28 @@ def build_parser() -> argparse.ArgumentParser:
 
     tesseract_parser.set_defaults(command="tesseract")
 
+    ffmpeg_parser = subparsers.add_parser("ffmpeg", help="Manage the ffmpeg binary path")
+    ffmpeg_sub = ffmpeg_parser.add_subparsers(dest="ffmpeg_action")
+
+    ffmpeg_set = ffmpeg_sub.add_parser("set-path", help="Save the ffmpeg binary path")
+    ffmpeg_set.add_argument("path", metavar="PATH", help="Path to ffmpeg executable")
+
+    ffmpeg_sub.add_parser("check", help="Show the resolved ffmpeg path and whether it exists")
+    ffmpeg_sub.add_parser("unset-path", help="Remove the saved ffmpeg path")
+
+    ffmpeg_parser.set_defaults(command="ffmpeg")
+
+    lo_parser = subparsers.add_parser("libreoffice", help="Manage the LibreOffice soffice binary path")
+    lo_sub = lo_parser.add_subparsers(dest="libreoffice_action")
+
+    lo_set = lo_sub.add_parser("set-path", help="Save the soffice binary path")
+    lo_set.add_argument("path", metavar="PATH", help="Path to soffice executable")
+
+    lo_sub.add_parser("check", help="Show the resolved soffice path and whether it exists")
+    lo_sub.add_parser("unset-path", help="Remove the saved soffice path")
+
+    lo_parser.set_defaults(command="libreoffice")
+
     parser.add_argument("input", nargs="?", help="File to convert (legacy shorthand for convert)")
     parser.add_argument("-o", "--output", help="Output file path")
     parser.add_argument("-v", "--version", action="version", version="%(prog)s 0.1.0", help="Show version")
@@ -116,7 +140,39 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-_KEY_MAP = {"tesseract-path": _cfg.TESSERACT_PATH_KEY}
+_KEY_MAP = {
+    "tesseract-path": _cfg.TESSERACT_PATH_KEY,
+    "ffmpeg-path": _cfg.FFMPEG_PATH_KEY,
+    "libreoffice-path": _cfg.LIBREOFFICE_PATH_KEY,
+}
+
+
+def _print_libreoffice_check() -> None:
+    from .services.libreoffice_tools import _candidate_paths, resolve_libreoffice_path
+
+    resolved = resolve_libreoffice_path()
+    if resolved:
+        path, source = resolved
+        print(f"LibreOffice found ({source}): {path}")
+    else:
+        print("LibreOffice not found. Checked:")
+        for candidate, source in _candidate_paths():
+            print(f"  [{source}] {candidate}")
+        print("Set a path with:  filex libreoffice set-path <path>")
+
+
+def _print_ffmpeg_check() -> None:
+    from .services.video_tools import _candidate_paths, resolve_ffmpeg_path
+
+    resolved = resolve_ffmpeg_path()
+    if resolved:
+        path, source = resolved
+        print(f"ffmpeg found ({source}): {path}")
+    else:
+        print("ffmpeg not found. Checked:")
+        for candidate, source in _candidate_paths():
+            print(f"  [{source}] {candidate}")
+        print("Set a path with:  filex ffmpeg set-path <path>")
 
 
 def _print_tesseract_check() -> None:
@@ -169,9 +225,55 @@ def _handle_config(args: argparse.Namespace, parser: argparse.ArgumentParser) ->
 
     if action == "check":
         _print_tesseract_check()
+        print()
+        _print_ffmpeg_check()
+        print()
+        _print_libreoffice_check()
         return 0
 
     parser.parse_args(["config", "--help"])
+    return 0
+
+
+def _handle_ffmpeg(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    action = getattr(args, "ffmpeg_action", None)
+
+    if action == "set-path":
+        _cfg.set_value(_cfg.FFMPEG_PATH_KEY, args.path)
+        print(f"Saved ffmpeg path = {args.path}")
+        return 0
+
+    if action == "check" or action is None:
+        _print_ffmpeg_check()
+        return 0
+
+    if action == "unset-path":
+        removed = _cfg.unset(_cfg.FFMPEG_PATH_KEY)
+        print("Removed ffmpeg path" if removed else "ffmpeg path was not set")
+        return 0
+
+    parser.parse_args(["ffmpeg", "--help"])
+    return 0
+
+
+def _handle_libreoffice(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    action = getattr(args, "libreoffice_action", None)
+
+    if action == "set-path":
+        _cfg.set_value(_cfg.LIBREOFFICE_PATH_KEY, args.path)
+        print(f"Saved libreoffice path = {args.path}")
+        return 0
+
+    if action == "check" or action is None:
+        _print_libreoffice_check()
+        return 0
+
+    if action == "unset-path":
+        removed = _cfg.unset(_cfg.LIBREOFFICE_PATH_KEY)
+        print("Removed libreoffice path" if removed else "libreoffice path was not set")
+        return 0
+
+    parser.parse_args(["libreoffice", "--help"])
     return 0
 
 
@@ -212,6 +314,12 @@ def app(argv: Sequence[str] | None = None) -> int:
 
     if getattr(args, "command", None) == "tesseract":
         return _handle_tesseract(args, parser)
+
+    if getattr(args, "command", None) == "ffmpeg":
+        return _handle_ffmpeg(args, parser)
+
+    if getattr(args, "command", None) == "libreoffice":
+        return _handle_libreoffice(args, parser)
 
     try:
         if getattr(args, "command", None) is None:

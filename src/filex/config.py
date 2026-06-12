@@ -49,3 +49,5 @@ def all_values() -> dict[str, Any]:
 
 
 TESSERACT_PATH_KEY = "tesseract_path"
+FFMPEG_PATH_KEY = "ffmpeg_path"
+LIBREOFFICE_PATH_KEY = "libreoffice_path"
