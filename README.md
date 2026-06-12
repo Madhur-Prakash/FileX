@@ -270,7 +270,15 @@ filex config show
 
 ## Interactive Menu
 
-Launch `filex` with no arguments to open the Rich-based interactive menu. It currently exposes:
+Launch `filex` with no arguments to open the interactive menu:
+
+```bash
+filex
+```
+
+On startup, a large animated **FileX** ASCII banner plays, then stays visible at the top of the terminal while the menu is active.
+
+### Available operations
 
 - Convert Format
 - Merge PDFs
@@ -283,6 +291,22 @@ Launch `filex` with no arguments to open the Rich-based interactive menu. It cur
 - Lock PDF
 - Unlock PDF
 - OCR / Extract Text
+- Exit
+
+### Navigation
+
+| Key | Action |
+|-----|--------|
+| `↑` / `↓` | Move between menu options |
+| `Enter` | Select an operation |
+| `Esc` | Go back to the menu from any prompt mid-operation |
+| `Esc` on the main menu | Exit FileX |
+
+### Behaviour
+
+- After a task completes successfully the tool exits automatically.
+- Pressing `Esc` at any file path or password prompt cancels the current operation and returns to the menu so you can pick a different one.
+- Selecting **Exit** or pressing `Esc` on the main menu prints `Goodbye!` and exits.
 
 ## Notes
 
