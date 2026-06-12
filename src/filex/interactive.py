@@ -14,6 +14,26 @@ from .operations import run_operation
 
 console = Console()
 
+# Reduce prompt_toolkit's ESC latency.
+# In pt 3.0.x, timeoutlen (default 1.0 s) and ttimeoutlen (default 0.5 s)
+# are plain instance attributes set inside Application.__init__, so we wrap
+# __init__ and overwrite them immediately after the original runs.
+try:
+    import functools
+    from prompt_toolkit.application import Application as _PTApp
+
+    _orig_app_init = _PTApp.__init__
+
+    @functools.wraps(_orig_app_init)
+    def _fast_esc_init(self, *args, **kwargs):
+        _orig_app_init(self, *args, **kwargs)
+        self.timeoutlen = 0.025
+        self.ttimeoutlen = 0.025
+
+    _PTApp.__init__ = _fast_esc_init
+except Exception:
+    pass
+
 
 def _filepath_input(message: str, default: str = "", only_directories: bool = False) -> str:
     """filepath() wrapper: re-prompts when a directory is selected instead of submitting it.
@@ -21,6 +41,7 @@ def _filepath_input(message: str, default: str = "", only_directories: bool = Fa
     The default is set WITHOUT a trailing separator so InquirerPy's autocomplete
     fires as soon as the user types '\\' — no backspace required.
     """
+    _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
     current = default
     nav = False
     while True:
@@ -28,11 +49,15 @@ def _filepath_input(message: str, default: str = "", only_directories: bool = Fa
             display_msg = f"Inside '{Path(current).name}' — type \\ to browse files:"
         else:
             display_msg = message
-        result = filepath(
-            message=display_msg,
-            default=current,
-            only_directories=only_directories,
-        ).execute()
+        try:
+            result = filepath(
+                message=display_msg,
+                default=current,
+                only_directories=only_directories,
+                keybindings=_ESC,
+            ).execute()
+        except KeyboardInterrupt:
+            raise _GoBack
         if not result:
             return ""
         stripped = result.rstrip("/\\")
@@ -43,8 +68,12 @@ def _filepath_input(message: str, default: str = "", only_directories: bool = Fa
         return result
 
 
+class _GoBack(Exception):
+    """Raised by any handler to abort and return to the main menu."""
+
+
 def _collect_filepaths(noun: str) -> list[str]:
-    """Prompt for multiple file paths one at a time. Empty input finishes collection."""
+    """Prompt for multiple file paths one at a time. Empty input finishes collection; ESC goes back."""
     files: list[str] = []
     while True:
         count = len(files)
@@ -66,40 +95,48 @@ def _run(args: SimpleNamespace, status: str):
 
 
 def interactive_mode() -> int:
-    """Launch an interactive CLI with main menu."""
-    console.print()
-    console.print(Panel("[bold cyan]FileX - Document Conversion Suite[/bold cyan]", expand=False))
-    console.print("[yellow]Fully offline document converter with multiple format support[/yellow]")
-    console.print()
-
+    """Launch an interactive CLI with main menu. Loops until the user exits."""
     operations = [
-        ("[*] Convert Format", "convert", "Convert PDF to DOCX, images to PDF, etc."),
-        ("[*] Merge PDFs", "merge", "Combine multiple PDF files into one"),
-        ("[*] Split PDF", "split", "Split a PDF into individual pages"),
-        ("[*] Compress PDF", "compress", "Reduce PDF file size"),
-        ("[*] Image to PDF", "image-to-pdf", "Convert JPG, PNG to PDF"),
-        ("[*] PDF to Image", "pdf-to-image", "Render PDF pages as PNG images"),
-        ("[*] Excel to PDF", "excel-to-pdf", "Convert Excel workbooks to PDF"),
-        ("[*] Word to PDF", "word-to-pdf", "Convert Word documents to PDF"),
-        ("[*] Lock PDF", "lock", "Encrypt PDF with password"),
-        ("[*] Unlock PDF", "unlock", "Decrypt password-protected PDF"),
-        ("[*] OCR/Extract Text", "ocr", "Extract text from images or PDFs"),
+        ("[*] Convert Format",   "convert",      "Convert PDF to DOCX, images to PDF, etc."),
+        ("[*] Merge PDFs",       "merge",         "Combine multiple PDF files into one"),
+        ("[*] Split PDF",        "split",         "Split a PDF into individual pages"),
+        ("[*] Compress PDF",     "compress",      "Reduce PDF file size"),
+        ("[*] Image to PDF",     "image-to-pdf",  "Convert JPG, PNG to PDF"),
+        ("[*] PDF to Image",     "pdf-to-image",  "Render PDF pages as PNG images"),
+        ("[*] Excel to PDF",     "excel-to-pdf",  "Convert Excel workbooks to PDF"),
+        ("[*] Word to PDF",      "word-to-pdf",   "Convert Word documents to PDF"),
+        ("[*] Lock PDF",         "lock",          "Encrypt PDF with password"),
+        ("[*] Unlock PDF",       "unlock",        "Decrypt password-protected PDF"),
+        ("[*] OCR/Extract Text", "ocr",           "Extract text from images or PDFs"),
+        ("[x] Exit",             "exit",          "Quit FileX"),
     ]
+    choices = [f"{op[0]:26} {op[2]}" for op in operations]
 
-    choices = [f"{op[0]:25} {op[2]}" for op in operations]
-    selected = select(
-        message="Select an operation:",
-        choices=choices,
-        border=True,
-    ).execute()
+    _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
 
-    selected_op = next((op[1] for op in operations if op[0] in selected), None)
-    if not selected_op:
-        console.print("[red]Invalid selection[/red]")
-        return 1
+    while True:
+        console.print()
+        console.print("[dim]  Esc to exit[/dim]")
+        try:
+            selected = select(
+                message="Select an operation:",
+                choices=choices,
+                border=True,
+                keybindings=_ESC,
+            ).execute()
+        except KeyboardInterrupt:
+            console.print("[dim]Goodbye![/dim]")
+            return 0
 
-    console.print()
-    return _handle_operation(selected_op)
+        selected_op = next((op[1] for op in operations if op[0] in selected), None)
+
+        if selected_op == "exit" or selected_op is None:
+            console.print("[dim]Goodbye![/dim]")
+            return 0
+
+        console.print()
+        _handle_operation(selected_op)
+        console.print()
 
 
 def _handle_operation(operation: str) -> int:
@@ -120,8 +157,12 @@ def _handle_operation(operation: str) -> int:
 
     handler = handlers.get(operation)
     if handler:
+        console.print("[dim]  Press Esc at any prompt to go back to the menu[/dim]")
         try:
             return handler()
+        except _GoBack:
+            console.print("[yellow]↩  Back to menu[/yellow]")
+            return 0
         except Exception as exc:
             console.print(f"[red]Error: {exc}[/red]")
             return 1
@@ -323,7 +364,13 @@ def _lock_interactive() -> int:
     if not file_path:
         return 1
 
-    pwd = secret(message="Enter password:").execute()
+    try:
+        pwd = secret(
+            message="Enter password:",
+            keybindings={"interrupt": [{"key": "c-c"}, {"key": "escape"}]},
+        ).execute()
+    except KeyboardInterrupt:
+        raise _GoBack
     if not pwd:
         console.print("[red]Password required[/red]")
         return 1
@@ -348,7 +395,13 @@ def _unlock_interactive() -> int:
     if not file_path:
         return 1
 
-    pwd = secret(message="Enter password:").execute()
+    try:
+        pwd = secret(
+            message="Enter password:",
+            keybindings={"interrupt": [{"key": "c-c"}, {"key": "escape"}]},
+        ).execute()
+    except KeyboardInterrupt:
+        raise _GoBack
     if not pwd:
         console.print("[red]Password required[/red]")
         return 1
@@ -373,10 +426,14 @@ def _ocr_interactive() -> int:
     if not file_path:
         return 1
 
-    mode_choice = select(
-        message="Detection mode:",
-        choices=["Auto-detect", "Image", "PDF"],
-    ).execute()
+    try:
+        mode_choice = select(
+            message="Detection mode:",
+            choices=["Auto-detect", "Image", "PDF"],
+            keybindings={"interrupt": [{"key": "c-c"}, {"key": "escape"}]},
+        ).execute()
+    except KeyboardInterrupt:
+        raise _GoBack
 
     mode_map = {"Auto-detect": "auto", "Image": "image", "PDF": "pdf"}
     mode = mode_map[mode_choice]

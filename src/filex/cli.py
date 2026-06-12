@@ -199,9 +199,10 @@ def app(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
 
-    startup_animation()
+    is_interactive = getattr(args, "command", None) is None and not args.input
+    startup_animation(keep_art=is_interactive)
 
-    if getattr(args, "command", None) is None and not args.input:
+    if is_interactive:
         return interactive_mode()
 
     if getattr(args, "command", None) == "config":
