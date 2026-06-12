@@ -31,17 +31,71 @@ pip install -e .
 
 This installs FileX in editable mode, allowing you to make changes to the source code and have them reflected immediately without needing to reinstall.
 
-## Installing Tesseract
+## Installing optional dependencies
 
-Tesseract is required for OCR operations. Install it for your platform, then use `filex tesseract set-path` to point FileX at the binary if it isn't on your PATH.
+Some FileX features require external tools to be installed separately.
+
+| Tool | Required for |
+|------|-------------|
+| Tesseract | OCR / text extraction from images |
+| ffmpeg | Video compression |
+| LibreOffice | Word / Excel to PDF conversion (when MS Office is not available) |
+
+---
+
+### Chocolatey (Windows package manager)
+
+The easiest way to install all optional dependencies on Windows is via **Chocolatey**.
+
+Check if it is already installed:
+
+```powershell
+choco --version
+```
+
+If not installed:
+
+1. Open PowerShell **as Administrator**
+2. Run:
+
+```powershell
+Set-ExecutionPolicy Bypass -Scope Process -Force
+[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
+iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
+```
+
+3. Verify: `choco --version`
+
+> For alternative install methods (offline, non-admin, etc.) see the [official Chocolatey setup docs](https://docs.chocolatey.org/en-us/choco/setup/#more-install-options).
+
+Once Chocolatey is installed you can install any tool with a single command (see sections below).
+
+---
+
+### Installing Tesseract
+
+Tesseract is required for OCR operations. After installing, use `filex tesseract set-path` to point FileX at the binary if it isn't found automatically.
 
 <details>
 <summary><strong>Windows</strong></summary>
 
-1. Download the installer from the [UB Mannheim Tesseract wiki](https://github.com/UB-Mannheim/tesseract/wiki)
+**Option A — Chocolatey** (recommended, installs and adds to PATH automatically):
+
+```powershell
+choco install tesseract
+```
+
+**Option B — Installer**:
+
+1. Download from the [UB Mannheim Tesseract wiki](https://github.com/UB-Mannheim/tesseract/wiki)
 2. Run with default settings
-3. Add to PATH: `C:\Program Files\Tesseract-OCR`
+3. Add to PATH manually: `C:\Program Files\Tesseract-OCR`
 4. Verify: `tesseract --version`
+
+If FileX can't find it automatically:
+```bash
+filex tesseract set-path "C:\Program Files\Tesseract-OCR\tesseract.exe"
+```
 
 </details>
 
@@ -70,6 +124,127 @@ sudo dnf install tesseract
 Arch Linux:
 ```bash
 sudo pacman -S tesseract
+```
+
+</details>
+
+---
+
+### Installing ffmpeg
+
+ffmpeg is required for video compression. After installing, use `filex ffmpeg set-path` to point FileX at the binary if it isn't found automatically.
+
+<details>
+<summary><strong>Windows</strong></summary>
+
+**Option A — Chocolatey** (recommended):
+
+```powershell
+choco install ffmpeg
+```
+
+**Option B — Manual**:
+
+1. Download a Windows build from [ffmpeg.org/download.html](https://ffmpeg.org/download.html) → Windows → select a build (e.g. gyan.dev or BtbN)
+2. Extract the archive to a folder, e.g. `C:\ffmpeg`
+3. Add `C:\ffmpeg\bin` to your PATH, or point FileX directly:
+
+```bash
+filex ffmpeg set-path "C:\ffmpeg\bin\ffmpeg.exe"
+```
+
+Verify: `ffmpeg -version`
+
+</details>
+
+<details>
+<summary><strong>macOS</strong></summary>
+
+```bash
+brew install ffmpeg
+```
+
+</details>
+
+<details>
+<summary><strong>Linux</strong></summary>
+
+Ubuntu / Debian:
+```bash
+sudo apt install ffmpeg
+```
+
+Fedora / RHEL:
+```bash
+sudo dnf install ffmpeg
+```
+
+Arch Linux:
+```bash
+sudo pacman -S ffmpeg
+```
+
+</details>
+
+---
+
+### Installing LibreOffice
+
+LibreOffice is required for Word and Excel to PDF conversion when Microsoft Office is not installed. After installing, use `filex libreoffice set-path` if it isn't found automatically.
+
+<details>
+<summary><strong>Windows</strong></summary>
+
+**Option A — Chocolatey**:
+
+```powershell
+choco install libreoffice-fresh
+```
+
+**Option B — Installer**:
+
+1. Download from [libreoffice.org](https://www.libreoffice.org/download/download-libreoffice/)
+2. Run the installer with default settings
+
+If FileX can't find it:
+```bash
+filex libreoffice set-path "C:\Program Files\LibreOffice\program\soffice.exe"
+```
+
+</details>
+
+<details>
+<summary><strong>macOS</strong></summary>
+
+```bash
+brew install --cask libreoffice
+```
+
+Or download the `.dmg` from [libreoffice.org](https://www.libreoffice.org/download/download-libreoffice/) and drag to Applications.
+
+If FileX can't find it:
+```bash
+filex libreoffice set-path "/Applications/LibreOffice.app/Contents/MacOS/soffice"
+```
+
+</details>
+
+<details>
+<summary><strong>Linux</strong></summary>
+
+Ubuntu / Debian:
+```bash
+sudo apt install libreoffice
+```
+
+Fedora / RHEL:
+```bash
+sudo dnf install libreoffice
+```
+
+Arch Linux:
+```bash
+sudo pacman -S libreoffice-fresh
 ```
 
 </details>
@@ -198,11 +373,11 @@ filex compress photo.jpg --quality 40 -o photo_small.jpg
 
 | Quality | Effect |
 |---------|--------|
-| `100` | Structure-only — removes unused data; recompresses streams; images untouched |
-| `95` | Near-lossless — barely any visual difference |
-| `85` | Default — good balance of size and quality |
-| `65` | Noticeable reduction — smaller file, slight quality loss |
 | `40` | Aggressive — smallest file, visible quality loss |
+| `65` | Noticeable reduction — smaller file, slight quality loss |
+| `85` | Default — good balance of size and quality |
+| `95` | Near-lossless — barely any visual difference |
+| `100` | Structure-only — removes unreferenced fonts, resources, and old revision data; recompresses streams; images untouched |
 
 For **PDF**, embedded images are re-encoded as JPEG at the given quality, then all streams are deflate-compressed and duplicate objects are removed.
 
@@ -210,7 +385,7 @@ For **DOCX**, embedded media in `word/media/` is re-encoded and the ZIP containe
 
 For **images**, the file is re-encoded by Pillow at the given quality (PNG uses lossless compression levels).
 
-For **video**, ffmpeg re-encodes using H.264 (`libx264`). The quality maps to H.264 CRF — quality 85 ≈ CRF 22, quality 40 ≈ CRF 31, quality 100 ≈ CRF 18 (near-lossless). Audio is re-encoded as AAC 128 kbps. Requires `ffmpeg` to be installed and on your PATH.
+For **video**, ffmpeg re-encodes using H.264 + AAC (`libx264`) or VP9 + Opus for `.webm`. The quality value maps to H.264 CRF (quality 100 → CRF 18 near-lossless, quality 85 → CRF 21, quality 65 → CRF 25, quality 40 → CRF 31). At quality below 50 the resolution is also scaled down to a maximum of 720p, which is the biggest lever for file size. The `slow` encoder preset is used for 20–30% better compression than the ffmpeg default at the same quality level. Audio bitrate is 128 kbps for quality ≥ 70, 96 kbps below that. Requires `ffmpeg` to be installed and on your PATH.
 
 ### Excel to PDF
 
@@ -472,6 +647,7 @@ filex config show
 # eg: filex config show
 # tesseract-path = C:\Program Files\Tesseract-OCR\tesseract.exe
 # ffmpeg-path = C:\ffmpeg\bin\ffmpeg.exe
+# libreoffice-path = C:\Program Files\LibreOffice\program\soffice.exe
 ```
 
 ## Interactive Menu
@@ -516,7 +692,8 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 
 ## Notes
 
-- Excel and Word to PDF conversion uses Windows Office automation (if available) or LibreOffice. Run `filex libreoffice set-path <path>` if it isn't found automatically.
-- OCR requires Tesseract to be installed locally. Run `filex tesseract set-path <path>` to point FileX at your installation, or `filex tesseract check` to confirm which binary will be used.
-- All conversions run offline once the required local tools are installed.
-- Video compression requires `ffmpeg`. Download from [ffmpeg.org](https://ffmpeg.org/download.html), then either add it to your PATH or run `filex ffmpeg set-path <path>` to point FileX at the binary.
+- All conversions run fully offline once the required local tools are installed.
+- **OCR** requires Tesseract — see [Installing Tesseract](#installing-tesseract).
+- **Video compression** requires ffmpeg — see [Installing ffmpeg](#installing-ffmpeg).
+- **Word / Excel to PDF** uses MS Office automation when available, otherwise LibreOffice — see [Installing LibreOffice](#installing-libreoffice).
+- Use `filex config check` to verify all three tools are found and see where each was resolved from.

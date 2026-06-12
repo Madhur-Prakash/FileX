@@ -58,20 +58,42 @@ def _find_ffmpeg(explicit_path: str | None = None) -> str:
 
 
 def compress_video(input_path: Path, output_path: Path, quality: int = 85) -> None:
-    # Map quality 1–100 → CRF 40–18 (lower CRF = better quality for H.264)
+    # Map quality 1–100 → CRF 40–18 (lower CRF = better quality)
     crf = round(40 - (quality - 1) * 22 / 99)
     ffmpeg = _find_ffmpeg()
+    suffix = output_path.suffix.lower()
+
+    # WebM must use VP9 + Opus; everything else uses H.264 + AAC
+    is_webm = suffix == ".webm"
+    vcodec = "libvpx-vp9" if is_webm else "libx264"
+    acodec = "libopus" if is_webm else "aac"
+    audio_bitrate = "96k" if quality < 70 else "128k"
+
     cmd = [
         ffmpeg,
         "-i", str(input_path),
-        "-vcodec", "libx264",
+        "-map", "0:v:0",    # first video stream
+        "-map", "0:a:0?",   # first audio stream — ? makes it optional (handles no-audio files)
+        "-c:v", vcodec,
         "-crf", str(crf),
-        "-preset", "medium",
-        "-acodec", "aac",
-        "-b:a", "128k",
-        "-y",
-        str(output_path),
     ]
+
+    if is_webm:
+        cmd += ["-b:v", "0"]           # required for CRF mode in VP9
+    else:
+        cmd += ["-preset", "slow"]     # slow = 20–30% better compression than medium at same CRF
+
+    cmd += ["-c:a", acodec, "-b:a", audio_bitrate]
+
+    # Scale down resolution for aggressive quality settings (biggest size lever)
+    if quality < 50:
+        cmd += ["-vf", "scale=-2:'min(720,ih)'"]
+
+    if suffix in (".mp4", ".m4v"):
+        cmd += ["-movflags", "+faststart"]  # enables progressive download / web playback
+
+    cmd += ["-y", str(output_path)]
+
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"ffmpeg error:\n{result.stderr[-800:]}")
