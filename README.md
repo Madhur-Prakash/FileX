@@ -132,21 +132,55 @@ filex ul report_locked.pdf --password secret -o report_unlocked.pdf
 
 ### OCR text extraction
 
+Extract text from an image or PDF and save it to a `.txt` file.
+
+**Basic usage** — auto-detects whether the input is an image or PDF:
+
 ```bash
-filex ocr scan.png -o scan.txt
-filex txt scan.pdf -o scan.txt --mode pdf
+filex ocr <input> -o <output>
+
+# eg: filex ocr scan.png -o scan.txt
+# eg: filex ocr invoice.pdf -o invoice.txt
+```
+
+Alias:
+
+```bash
+filex txt <input> -o <output>
+
+# eg: filex txt scan.png -o scan.txt
+```
+
+**Force image mode** — treat the input as an image even if the extension is ambiguous:
+
+```bash
+filex ocr <input> --mode image -o <output>
+
+# eg: filex ocr page.tiff --mode image -o page.txt
+```
+
+**Force PDF mode** — extract embedded text from a PDF without Tesseract:
+
+```bash
+filex ocr <input> --mode pdf -o <output>
+
+# eg: filex ocr report.pdf --mode pdf -o report.txt
+# eg: filex txt report.pdf --mode pdf -o report.txt
 ```
 
 OCR source modes:
 
-- `auto` - Detect source type automatically
-- `image` - Treat input as an image
-- `pdf` - Treat input as a PDF
+- `auto` *(default)* — detects source type from the file extension
+- `image` — always run Tesseract OCR on the file
+- `pdf` — extract embedded text directly from the PDF (no Tesseract needed)
 
-Override the Tesseract binary for a single run:
+**Override the Tesseract binary for a single run** — useful when testing a different installation without changing saved config:
 
 ```bash
-filex ocr scan.png --tesseract-path "C:\Program Files\Tesseract-OCR\tesseract.exe"
+filex ocr <input> --tesseract-path <path> -o <output>
+
+# eg: filex ocr scan.png --tesseract-path "C:\Program Files\Tesseract-OCR\tesseract.exe" -o scan.txt
+# eg: filex ocr scan.png --tesseract-path "D:\tools\tesseract\tesseract.exe" -o scan.txt
 ```
 
 ### Tesseract path configuration
