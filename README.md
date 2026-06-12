@@ -35,42 +35,46 @@ This installs FileX in editable mode, allowing you to make changes to the source
 
 Tesseract is required for OCR operations. Install it for your platform, then use `filex tesseract set-path` to point FileX at the binary if it isn't on your PATH.
 
-### Windows
+<details>
+<summary><strong>Windows</strong></summary>
 
 1. Download the installer from the [UB Mannheim Tesseract wiki](https://github.com/UB-Mannheim/tesseract/wiki)
-2. Run the installer with default settings
-3. Add the install directory to your PATH: `C:\Program Files\Tesseract-OCR`
+2. Run with default settings
+3. Add to PATH: `C:\Program Files\Tesseract-OCR`
 4. Verify: `tesseract --version`
 
-### macOS
+</details>
+
+<details>
+<summary><strong>macOS</strong></summary>
 
 ```bash
 brew install tesseract
 ```
 
-Verify: `tesseract --version`
+</details>
 
-### Linux
+<details>
+<summary><strong>Linux</strong></summary>
 
-**Ubuntu / Debian:**
-
+Ubuntu / Debian:
 ```bash
 sudo apt install tesseract-ocr
 ```
 
-**Fedora / RHEL:**
-
+Fedora / RHEL:
 ```bash
 sudo dnf install tesseract
 ```
 
-**Arch Linux:**
-
+Arch Linux:
 ```bash
 sudo pacman -S tesseract
 ```
 
-Verify: `tesseract --version`
+</details>
+
+---
 
 ## Usage
 
