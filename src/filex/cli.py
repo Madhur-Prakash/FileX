@@ -11,6 +11,7 @@ from .output import print_banner
 from .converters import load_builtin_converters
 from .operations import run_operation
 from .interactive import interactive_mode
+from . import config as _cfg
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -73,13 +74,124 @@ def build_parser() -> argparse.ArgumentParser:
     ocr_parser.add_argument("input", help="Image or PDF file to OCR")
     ocr_parser.add_argument("-o", "--output", help="Output text file path")
     ocr_parser.add_argument("--mode", choices=["auto", "image", "pdf"], default="auto", help="OCR source mode")
+    ocr_parser.add_argument("--tesseract-path", dest="tesseract_path", metavar="PATH", help="Path to tesseract.exe (overrides saved config and env vars)")
     ocr_parser.set_defaults(command="ocr")
+
+    config_parser = subparsers.add_parser("config", aliases=["cfg"], help="Manage FileX configuration")
+    config_sub = config_parser.add_subparsers(dest="config_action")
+
+    config_set = config_sub.add_parser("set", help="Set a configuration value")
+    config_set.add_argument("key", choices=["tesseract-path"], help="Configuration key")
+    config_set.add_argument("value", help="Value to store")
+
+    config_get = config_sub.add_parser("get", help="Get a configuration value")
+    config_get.add_argument("key", choices=["tesseract-path"], help="Configuration key")
+
+    config_sub.add_parser("show", help="Show all saved configuration")
+
+    config_unset = config_sub.add_parser("unset", help="Remove a configuration value")
+    config_unset.add_argument("key", choices=["tesseract-path"], help="Configuration key to remove")
+
+    config_sub.add_parser("check", help="Show the resolved Tesseract path and whether it exists")
+
+    config_parser.set_defaults(command="config")
+
+    tess_parser = subparsers.add_parser("tess", help="Shorthand for Tesseract path config")
+    tess_sub = tess_parser.add_subparsers(dest="tess_action")
+
+    tess_set = tess_sub.add_parser("set", help="Save Tesseract path")
+    tess_set.add_argument("path", metavar="PATH", help="Path to tesseract.exe")
+
+    tess_sub.add_parser("check", help="Show the resolved Tesseract path and whether it exists")
+    tess_sub.add_parser("unset", help="Remove saved Tesseract path")
+
+    tess_parser.set_defaults(command="tess")
 
     parser.add_argument("input", nargs="?", help="File to convert (legacy shorthand for convert)")
     parser.add_argument("-o", "--output", help="Output file path")
     parser.add_argument("-v", "--version", action="version", version="%(prog)s 0.1.0", help="Show version")
     parser.add_argument("--verbose", action="store_true", help="Show verbose logs")
     return parser
+
+
+_KEY_MAP = {"tesseract-path": _cfg.TESSERACT_PATH_KEY}
+
+
+def _print_tesseract_check() -> None:
+    from .services.ocr import _candidate_paths, resolve_tesseract_path
+
+    resolved = resolve_tesseract_path()
+    if resolved:
+        path, source = resolved
+        print(f"Tesseract found ({source}): {path}")
+    else:
+        print("Tesseract not found. Checked:")
+        for candidate, source in _candidate_paths():
+            print(f"  [{source}] {candidate}")
+        print("Set a path with:  filex tess set <path>")
+
+
+def _handle_config(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    action = getattr(args, "config_action", None)
+
+    if action == "set":
+        internal_key = _KEY_MAP[args.key]
+        _cfg.set_value(internal_key, args.value)
+        print(f"Saved {args.key} = {args.value}")
+        return 0
+
+    if action == "get":
+        internal_key = _KEY_MAP[args.key]
+        value = _cfg.get(internal_key)
+        if value is None:
+            print(f"{args.key} is not set")
+        else:
+            print(value)
+        return 0
+
+    if action == "show":
+        data = _cfg.all_values()
+        if not data:
+            print("No configuration saved.")
+        else:
+            for k, v in data.items():
+                display_key = next((dk for dk, ik in _KEY_MAP.items() if ik == k), k)
+                print(f"{display_key} = {v}")
+        return 0
+
+    if action == "unset":
+        internal_key = _KEY_MAP[args.key]
+        removed = _cfg.unset(internal_key)
+        print(f"Removed {args.key}" if removed else f"{args.key} was not set")
+        return 0
+
+    if action == "check":
+        _print_tesseract_check()
+        return 0
+
+    parser.parse_args(["config", "--help"])
+    return 0
+
+
+def _handle_tess(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    action = getattr(args, "tess_action", None)
+
+    if action == "set":
+        _cfg.set_value(_cfg.TESSERACT_PATH_KEY, args.path)
+        print(f"Saved tesseract-path = {args.path}")
+        return 0
+
+    if action == "check" or action is None:
+        _print_tesseract_check()
+        return 0
+
+    if action == "unset":
+        removed = _cfg.unset(_cfg.TESSERACT_PATH_KEY)
+        print("Removed tesseract-path" if removed else "tesseract-path was not set")
+        return 0
+
+    parser.parse_args(["tess", "--help"])
+    return 0
 
 
 def app(argv: Sequence[str] | None = None) -> int:
@@ -91,6 +203,12 @@ def app(argv: Sequence[str] | None = None) -> int:
 
     if getattr(args, "command", None) is None and not args.input:
         return interactive_mode()
+
+    if getattr(args, "command", None) == "config":
+        return _handle_config(args, parser)
+
+    if getattr(args, "command", None) == "tess":
+        return _handle_tess(args, parser)
 
     try:
         if getattr(args, "command", None) is None:

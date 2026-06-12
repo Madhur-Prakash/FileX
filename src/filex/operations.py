@@ -116,10 +116,12 @@ def _run_ocr(args: SimpleNamespace) -> OperationResult:
     source = Path(args.input).expanduser().resolve()
     suffix = source.suffix.lower()
 
+    tesseract_path = getattr(args, "tesseract_path", None)
+
     if args.mode == "pdf" or (args.mode == "auto" and suffix == ".pdf"):
         text = extract_pdf_text(source)
     elif args.mode == "image" or args.mode == "auto":
-        text = extract_text_from_image(source)
+        text = extract_text_from_image(source, tesseract_path=tesseract_path)
     else:
         raise UnsupportedFormatError(f"Unsupported OCR source: {source.suffix}")
 

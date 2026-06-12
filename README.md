@@ -143,6 +143,43 @@ OCR source modes:
 - `image` - Treat input as an image
 - `pdf` - Treat input as a PDF
 
+Override the Tesseract binary for a single run:
+
+```bash
+filex ocr scan.png --tesseract-path "C:\Program Files\Tesseract-OCR\tesseract.exe"
+```
+
+### Tesseract path configuration
+
+FileX resolves the Tesseract binary in this order:
+
+1. `--tesseract-path` flag on the `ocr` command (per-run override)
+2. Saved config (`~/.filex/config.json`)
+3. `TESSERACT_CMD` / `TESSERACT_PATH` environment variables
+4. Default install location (`C:\Program Files\Tesseract-OCR\tesseract.exe`)
+
+Use the `tess` command (or the longer `config` form) to manage the saved path:
+
+```bash
+# Save your Tesseract path (persists across runs)
+filex tess set "C:\Program Files\Tesseract-OCR\tesseract.exe"
+
+# Show which binary will be used and where it was found
+filex tess check
+
+# Remove the saved path
+filex tess unset
+
+# Same operations via the config subcommand
+filex config set tesseract-path "C:\Program Files\Tesseract-OCR\tesseract.exe"
+filex config check
+filex config get tesseract-path
+filex config unset tesseract-path
+
+# Show all saved configuration
+filex config show
+```
+
 ## Interactive Menu
 
 Launch `filex` with no arguments to open the Rich-based interactive menu. It currently exposes:
@@ -162,5 +199,5 @@ Launch `filex` with no arguments to open the Rich-based interactive menu. It cur
 ## Notes
 
 - Excel and Word to PDF conversion uses LibreOffice or Windows Office automation when available.
-- OCR requires Tesseract to be installed locally.
+- OCR requires Tesseract to be installed locally. Run `filex tess set <path>` to point FileX at your installation, or `filex tess check` to confirm which binary will be used.
 - All conversions run offline once the required local tools are installed.
