@@ -399,11 +399,11 @@ filex compress photo.jpg --quality 40 -o photo_small.jpg
 
 | Quality | Effect |
 |---------|--------|
-| `40` | Aggressive — smallest file, visible quality loss |
-| `65` | Noticeable reduction — smaller file, slight quality loss |
-| `85` | Default — good balance of size and quality |
-| `95` | Near-lossless — barely any visual difference |
 | `100` | Structure-only — removes unreferenced fonts, resources, and old revision data; recompresses streams; images untouched |
+| `95` | Near-lossless — barely any visual difference |
+| `85` | Default — good balance of size and quality |
+| `65` | Noticeable reduction — smaller file, slight quality loss |
+| `40` | Aggressive — smallest file, visible quality loss |
 
 For **PDF**, embedded images are re-encoded as JPEG at the given quality, then all streams are deflate-compressed and duplicate objects are removed.
 
