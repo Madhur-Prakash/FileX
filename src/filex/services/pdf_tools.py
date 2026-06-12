@@ -22,15 +22,24 @@ def merge_pdfs(input_paths: Sequence[Path], output_path: Path) -> None:
         writer.write(output_stream)
 
 
-def split_pdf(input_path: Path, output_dir: Path) -> list[Path]:
+def split_pdf(input_path: Path, output_dir: Path, chunk_size: int = 1) -> list[Path]:
     reader = PdfReader(str(input_path))
     output_dir.mkdir(parents=True, exist_ok=True)
     output_paths: list[Path] = []
+    total = len(reader.pages)
+    chunk_size = max(1, chunk_size)
 
-    for index, page in enumerate(reader.pages, start=1):
+    for chunk_num, start in enumerate(range(0, total, chunk_size), start=1):
+        end = min(start + chunk_size, total)
         writer = PdfWriter()
-        writer.add_page(page)
-        output_path = output_dir / f"{input_path.stem}_page_{index:03d}.pdf"
+        for i in range(start, end):
+            writer.add_page(reader.pages[i])
+
+        if chunk_size == 1:
+            output_path = output_dir / f"{input_path.stem}_page_{start + 1:03d}.pdf"
+        else:
+            output_path = output_dir / f"{input_path.stem}_part_{chunk_num:03d}_p{start + 1}-{end}.pdf"
+
         with output_path.open("wb") as output_stream:
             writer.write(output_stream)
         output_paths.append(output_path)

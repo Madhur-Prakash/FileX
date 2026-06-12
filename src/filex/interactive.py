@@ -88,6 +88,30 @@ def _collect_filepaths(noun: str) -> list[str]:
     return files
 
 
+def _optional_int_input(message: str, default: int = 1) -> int:
+    """Prompt for a positive integer, falling back to default when left blank."""
+    while True:
+        try:
+            value = console.input(f"{message} ").strip()
+        except KeyboardInterrupt:
+            raise _GoBack
+
+        if not value:
+            return default
+
+        try:
+            number = int(value)
+        except ValueError:
+            console.print("[red]Please enter a whole number or leave it blank.[/red]")
+            continue
+
+        if number < 1:
+            console.print("[red]Pages per file must be at least 1.[/red]")
+            continue
+
+        return number
+
+
 def _run(args: SimpleNamespace, status: str):
     """Run an operation with a spinner."""
     with console.status(f"[cyan]{status}[/cyan]", spinner="dots"):
@@ -99,7 +123,7 @@ def interactive_mode() -> int:
     operations = [
         ("[*] Convert Format",   "convert",      "Convert between file formats"),
         ("[*] Merge PDFs",       "merge",         "Combine multiple PDF files into one"),
-        ("[*] Split PDF",        "split",         "Split a PDF into individual pages"),
+        ("[*] Split PDF",        "split",         "Split a PDF into pages or chunks"),
         ("[*] Compress File",    "compress",      "Reduce size of PDF, image, DOCX, or video"),
         ("[*] Image to PDF",     "image-to-pdf",  "Convert JPG, PNG to PDF"),
         ("[*] PDF to Image",     "pdf-to-image",  "Render PDF pages as PNG images"),
@@ -259,7 +283,7 @@ def _merge_interactive() -> int:
 
 
 def _split_interactive() -> int:
-    """Split a PDF into pages."""
+    """Split a PDF into pages or page chunks."""
     console.print(Panel("[bold]Split PDF[/bold]"))
 
     file_path = _filepath_input("Enter PDF file path:")
@@ -267,13 +291,24 @@ def _split_interactive() -> int:
         return 1
 
     default_dir = str(Path.cwd() / f"{Path(file_path).stem}_split")
+    pages_per_file = _optional_int_input("Pages per file (leave blank for per page splits):", default=1)
     output_dir = _filepath_input("Output directory:", default=default_dir, only_directories=True)
 
-    args = SimpleNamespace(command="split", input=file_path, output_dir=output_dir or default_dir, verbose=False)
+    args = SimpleNamespace(
+        command="split",
+        input=file_path,
+        output_dir=output_dir or default_dir,
+        chunk=pages_per_file,
+        verbose=False,
+    )
     result = _run(args, "Splitting PDF into pages…")
 
     console.print()
-    console.print(Panel(f"[bold green]Split Complete: {len(result.output_paths)} pages[/bold green]"))
+    if pages_per_file == 1:
+        summary = f"Split Complete: {len(result.output_paths)} pages"
+    else:
+        summary = f"Split Complete: {len(result.output_paths)} files ({pages_per_file} pages each)"
+    console.print(Panel(f"[bold green]{summary}[/bold green]"))
     return 0
 
 

@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 from typing import Sequence
 
 from .exceptions import ConvertXError
-from .output import startup_animation, print_banner
+from .output import startup_animation
 from .converters import load_builtin_converters
 from .operations import run_operation
 from .interactive import interactive_mode
@@ -28,9 +27,18 @@ def build_parser() -> argparse.ArgumentParser:
     merge_parser.add_argument("-o", "--output", help="Output PDF path")
     merge_parser.set_defaults(command="merge")
 
-    split_parser = subparsers.add_parser("split", aliases=["sp"], help="Split a PDF into single-page PDFs")
+    split_parser = subparsers.add_parser("split", aliases=["sp"], help="Split a PDF into pages or page chunks")
     split_parser.add_argument("input", help="PDF file to split")
-    split_parser.add_argument("-o", "--output-dir", help="Directory to write split pages")
+    split_parser.add_argument("-o", "--output-dir", help="Directory to write split files")
+    split_parser.add_argument(
+        "--pages-per-file",
+        "--chunk",
+        dest="chunk",
+        type=int,
+        default=1,
+        metavar="N",
+        help="Pages per output file (default: 1 — one file per page)",
+    )
     split_parser.set_defaults(command="split")
 
     compress_parser = subparsers.add_parser("compress", aliases=["cmp"], help="Reduce file size of a PDF, image, DOCX, or video")

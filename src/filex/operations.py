@@ -70,8 +70,10 @@ def run_operation(args: SimpleNamespace) -> OperationResult:
     if command == "split":
         discovered = discover_input(args.input)
         output_dir = Path(args.output_dir).expanduser().resolve() if args.output_dir else Path.cwd() / f"{discovered.path.stem}_split"
-        output_paths = split_pdf(discovered.path, output_dir)
-        return OperationResult(output_paths, f"Split into {len(output_paths)} files")
+        chunk_size = max(1, getattr(args, "chunk", 1) or 1)
+        output_paths = split_pdf(discovered.path, output_dir, chunk_size=chunk_size)
+        label = "page" if chunk_size == 1 else f"{chunk_size}-page chunk"
+        return OperationResult(output_paths, f"Split into {len(output_paths)} files ({label} per file)")
 
     if command == "compress":
         source = Path(args.input).expanduser().resolve()

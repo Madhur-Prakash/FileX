@@ -28,12 +28,24 @@ class OperationTests(unittest.TestCase):
             self._make_pdf(pdf1)
             self._make_pdf(pdf2)
 
+            multi_page_pdf = base / "three_pages.pdf"
+            writer = PdfWriter()
+            for _ in range(3):
+                writer.add_blank_page(width=72, height=72)
+            with multi_page_pdf.open("wb") as stream:
+                writer.write(stream)
+
             merge_result = run_operation(SimpleNamespace(command="merge", inputs=[str(pdf1), str(pdf2)], output=str(base / "merged.pdf")))
             self.assertTrue(merge_result.output_paths[0].exists())
 
             split_result = run_operation(SimpleNamespace(command="split", input=str(pdf1), output_dir=str(base / "split")))
             self.assertGreaterEqual(len(split_result.output_paths), 1)
             self.assertTrue(split_result.output_paths[0].exists())
+
+            chunked_split_result = run_operation(SimpleNamespace(command="split", input=str(multi_page_pdf), output_dir=str(base / "split_chunks"), chunk=2))
+            self.assertEqual(len(chunked_split_result.output_paths), 2)
+            self.assertTrue(chunked_split_result.output_paths[0].exists())
+            self.assertTrue(chunked_split_result.output_paths[1].exists())
 
             compress_result = run_operation(SimpleNamespace(command="compress", input=str(pdf1), output=str(base / "compressed.pdf")))
             self.assertTrue(compress_result.output_paths[0].exists())

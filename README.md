@@ -331,9 +331,13 @@ filex m one.pdf two.pdf -o merged.pdf
 
 ### Split a PDF
 
+Leave pages per file blank in the interactive flow to split one page per file.
+
 ```bash
 filex split report.pdf -o report_split/
+filex split report.pdf -o report_split/ --pages-per-file 3
 filex sp report.pdf -o report_split/
+filex sp report.pdf -o report_split/ --pages-per-file 3
 ```
 
 ### Compress a file
