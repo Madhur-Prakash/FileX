@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Sequence
 
 from .exceptions import ConvertXError
-from .output import startup_animation
+from .output import startup_animation, print_banner
 from .converters import load_builtin_converters
 from .operations import run_operation
 from .interactive import interactive_mode
@@ -200,9 +200,9 @@ def app(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     is_interactive = getattr(args, "command", None) is None and not args.input
-    startup_animation(keep_art=is_interactive)
 
     if is_interactive:
+        startup_animation(keep_art=True)
         return interactive_mode()
 
     if getattr(args, "command", None) == "config":

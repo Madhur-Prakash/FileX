@@ -31,6 +31,47 @@ pip install -e .
 
 This installs FileX in editable mode, allowing you to make changes to the source code and have them reflected immediately without needing to reinstall.
 
+## Installing Tesseract
+
+Tesseract is required for OCR operations. Install it for your platform, then use `filex tesseract set-path` to point FileX at the binary if it isn't on your PATH.
+
+### Windows
+
+1. Download the installer from the [UB Mannheim Tesseract wiki](https://github.com/UB-Mannheim/tesseract/wiki)
+2. Run the installer with default settings
+3. Add the install directory to your PATH: `C:\Program Files\Tesseract-OCR`
+4. Verify: `tesseract --version`
+
+### macOS
+
+```bash
+brew install tesseract
+```
+
+Verify: `tesseract --version`
+
+### Linux
+
+**Ubuntu / Debian:**
+
+```bash
+sudo apt install tesseract-ocr
+```
+
+**Fedora / RHEL:**
+
+```bash
+sudo dnf install tesseract
+```
+
+**Arch Linux:**
+
+```bash
+sudo pacman -S tesseract
+```
+
+Verify: `tesseract --version`
+
 ## Usage
 
 Run FileX with no arguments to open the interactive menu:
