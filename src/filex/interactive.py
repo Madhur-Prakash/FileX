@@ -95,7 +95,7 @@ def _run(args: SimpleNamespace, status: str):
 
 
 def interactive_mode() -> int:
-    """Launch an interactive CLI with main menu. Loops until the user exits."""
+    """Launch an interactive CLI with main menu."""
     operations = [
         ("[*] Convert Format",   "convert",      "Convert PDF to DOCX, images to PDF, etc."),
         ("[*] Merge PDFs",       "merge",         "Combine multiple PDF files into one"),
@@ -135,8 +135,11 @@ def interactive_mode() -> int:
             return 0
 
         console.print()
-        _handle_operation(selected_op)
-        console.print()
+        try:
+            return _handle_operation(selected_op)  # task done → exit
+        except _GoBack:
+            console.print("[yellow]↩  Back to menu[/yellow]")
+            continue  # ESC pressed → show menu again
 
 
 def _handle_operation(operation: str) -> int:
@@ -161,8 +164,7 @@ def _handle_operation(operation: str) -> int:
         try:
             return handler()
         except _GoBack:
-            console.print("[yellow]↩  Back to menu[/yellow]")
-            return 0
+            raise  # propagate up to interactive_mode to loop back
         except Exception as exc:
             console.print(f"[red]Error: {exc}[/red]")
             return 1
