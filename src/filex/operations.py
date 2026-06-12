@@ -36,6 +36,13 @@ def _resolve_output_path(value: str | None, fallback: Path) -> Path:
     return Path(value).expanduser().resolve() if value else fallback
 
 
+def _resolve_source(value: str) -> Path:
+    path = Path(value).expanduser().resolve()
+    if not path.exists():
+        raise ConvertXError(f"File not found: {path}")
+    return path
+
+
 def run_operation(args: SimpleNamespace) -> OperationResult:
     command = getattr(args, "command", None)
 
@@ -76,7 +83,7 @@ def run_operation(args: SimpleNamespace) -> OperationResult:
         return OperationResult(output_paths, f"Split into {len(output_paths)} files ({label} per file)")
 
     if command == "compress":
-        source = Path(args.input).expanduser().resolve()
+        source = _resolve_source(args.input)
         quality = max(1, min(100, getattr(args, "quality", 85)))
         suffix = source.suffix.lower()
 
@@ -108,14 +115,14 @@ def run_operation(args: SimpleNamespace) -> OperationResult:
         return OperationResult([output_path], f"Compressed {source.name}: {_fmt_size(orig_size)} → {_fmt_size(new_size)} ({pct}% smaller)")
 
     if command == "excel-to-pdf":
-        source = Path(args.input).expanduser().resolve()
+        source = _resolve_source(args.input)
         output_path = _resolve_output_path(args.output, default_output_path(source, ".pdf"))
         prepare_output_path(output_path)
         _convert_with_libreoffice(source, output_path)
         return OperationResult([output_path], f"Converted {source.name} to PDF")
 
     if command == "word-to-pdf":
-        source = Path(args.input).expanduser().resolve()
+        source = _resolve_source(args.input)
         output_path = _resolve_output_path(args.output, default_output_path(source, ".pdf"))
         prepare_output_path(output_path)
         _convert_with_libreoffice(source, output_path)
@@ -155,7 +162,7 @@ def run_operation(args: SimpleNamespace) -> OperationResult:
 
 
 def _run_ocr(args: SimpleNamespace) -> OperationResult:
-    source = Path(args.input).expanduser().resolve()
+    source = _resolve_source(args.input)
     suffix = source.suffix.lower()
 
     tesseract_path = getattr(args, "tesseract_path", None)
