@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from typing import Sequence
 
 from .exceptions import ConvertXError
@@ -141,8 +142,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     lo_parser.set_defaults(command="libreoffice")
 
-    parser.add_argument("input", nargs="?", help="File to convert (legacy shorthand for convert)")
-    parser.add_argument("-o", "--output", help="Output file path")
     parser.add_argument("-v", "--version", action="version", version="%(prog)s 0.1.0", help="Show version")
     parser.add_argument("--verbose", action="store_true", help="Show verbose logs")
     return parser
@@ -306,12 +305,28 @@ def _handle_tesseract(args: argparse.Namespace, parser: argparse.ArgumentParser)
     return 0
 
 
+_SUBCOMMANDS = {
+    "convert", "c", "merge", "m", "split", "sp", "compress", "cmp",
+    "excel-to-pdf", "etp", "word-to-pdf", "wtp", "image-to-pdf", "itp",
+    "pdf-to-image", "pti", "lock", "lk", "unlock", "ul", "ocr", "txt",
+    "config", "cfg", "tesseract", "ffmpeg", "libreoffice",
+}
+
+
 def app(argv: Sequence[str] | None = None) -> int:
     load_builtin_converters()
-    parser = build_parser()
-    args = parser.parse_args(list(argv) if argv is not None else None)
 
-    is_interactive = getattr(args, "command", None) is None and not args.input
+    raw = list(argv) if argv is not None else sys.argv[1:]
+
+    # Legacy shorthand: `filex file.pdf` → inject "convert" before the file
+    first_pos = next((i for i, a in enumerate(raw) if not a.startswith("-")), None)
+    if first_pos is not None and raw[first_pos] not in _SUBCOMMANDS:
+        raw = raw[:first_pos] + ["convert"] + raw[first_pos:]
+
+    parser = build_parser()
+    args = parser.parse_args(raw)
+
+    is_interactive = getattr(args, "command", None) is None
 
     if is_interactive:
         startup_animation(keep_art=True)
@@ -330,9 +345,6 @@ def app(argv: Sequence[str] | None = None) -> int:
         return _handle_libreoffice(args, parser)
 
     try:
-        if getattr(args, "command", None) is None:
-            args = argparse.Namespace(command="convert", input=args.input, output=args.output, verbose=getattr(args, "verbose", False))
-
         result = run_operation(args)
     except ConvertXError as exc:
         parser.exit(1, f"filex: {exc}\n")

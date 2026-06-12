@@ -287,8 +287,13 @@ filex --verbose convert report.pdf
 
 ```bash
 filex convert input.pdf -o output.docx
-filex c input.pdf -o output.docx
 filex convert image.png -o image.pdf
+```
+
+Alias:
+
+```bash
+filex c input.pdf -o output.docx
 ```
 
 Supported conversions:
@@ -317,15 +322,22 @@ filex convert scan.jpg -o scan.docx
 
 # DOCX → PDF  (requires LibreOffice or MS Word)
 filex word-to-pdf document.docx -o document.pdf
+# or: filex wtp document.docx -o document.pdf
 
 # XLSX → PDF  (requires LibreOffice or MS Excel)
 filex excel-to-pdf workbook.xlsx -o workbook.pdf
+# or: filex etp workbook.xlsx -o workbook.pdf
 ```
 
 ### Merge PDFs
 
 ```bash
 filex merge one.pdf two.pdf -o merged.pdf
+```
+
+Alias:
+
+```bash
 filex m one.pdf two.pdf -o merged.pdf
 ```
 
@@ -336,6 +348,11 @@ Leave pages per file blank in the interactive flow to split one page per file.
 ```bash
 filex split report.pdf -o report_split/
 filex split report.pdf -o report_split/ --pages-per-file 3
+```
+
+Alias:
+
+```bash
 filex sp report.pdf -o report_split/
 filex sp report.pdf -o report_split/ --pages-per-file 3
 ```
@@ -346,7 +363,6 @@ Supports PDF, images (JPEG, PNG, WebP, BMP, TIFF), DOCX, and video (MP4, MOV, AV
 
 ```bash
 filex compress report.pdf -o report_compressed.pdf
-filex cmp report.pdf -o report_compressed.pdf
 
 # Image
 filex compress photo.jpg -o photo_compressed.jpg
@@ -358,6 +374,12 @@ filex compress document.docx -o document_compressed.docx
 # Video (requires ffmpeg)
 filex compress clip.mp4 -o clip_compressed.mp4
 filex compress recording.mov -o recording_compressed.mov
+```
+
+Alias:
+
+```bash
+filex cmp report.pdf -o report_compressed.pdf
 ```
 
 The output shows the before/after size and percentage saved:
@@ -395,6 +417,11 @@ For **video**, ffmpeg re-encodes using H.264 + AAC (`libx264`) or VP9 + Opus for
 
 ```bash
 filex excel-to-pdf workbook.xlsx -o workbook.pdf
+```
+
+Alias:
+
+```bash
 filex etp workbook.xlsx -o workbook.pdf
 ```
 
@@ -402,6 +429,11 @@ filex etp workbook.xlsx -o workbook.pdf
 
 ```bash
 filex word-to-pdf document.docx -o document.pdf
+```
+
+Alias:
+
+```bash
 filex wtp document.docx -o document.pdf
 ```
 
@@ -409,6 +441,11 @@ filex wtp document.docx -o document.pdf
 
 ```bash
 filex image-to-pdf page1.png page2.jpg -o images.pdf
+```
+
+Alias:
+
+```bash
 filex itp page1.png page2.jpg -o images.pdf
 ```
 
@@ -416,6 +453,11 @@ filex itp page1.png page2.jpg -o images.pdf
 
 ```bash
 filex pdf-to-image report.pdf -o report_images/
+```
+
+Alias:
+
+```bash
 filex pti report.pdf -o report_images/
 ```
 
@@ -423,6 +465,11 @@ filex pti report.pdf -o report_images/
 
 ```bash
 filex lock report.pdf --password secret -o report_locked.pdf
+```
+
+Alias:
+
+```bash
 filex lk report.pdf --password secret -o report_locked.pdf
 ```
 
@@ -430,6 +477,11 @@ filex lk report.pdf --password secret -o report_locked.pdf
 
 ```bash
 filex unlock report_locked.pdf --password secret -o report_unlocked.pdf
+```
+
+Alias:
+
+```bash
 filex ul report_locked.pdf --password secret -o report_unlocked.pdf
 ```
 
