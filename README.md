@@ -96,6 +96,15 @@ Show verbose output for a command:
 filex --verbose convert report.pdf
 ```
 
+## Supported formats
+
+| Format | Extensions |
+|--------|------------|
+| PDF | `.pdf` |
+| Word | `.docx` |
+| Excel | `.xlsx` `.xls` `.xlsm` |
+| Image | `.jpg` `.jpeg` `.png` `.bmp` `.tiff` `.tif` `.webp` |
+
 ## Command Reference
 
 ### Convert files
@@ -106,11 +115,36 @@ filex c input.pdf -o output.docx
 filex convert image.png -o image.pdf
 ```
 
-Supported source formats in convert mode:
+Supported conversions:
 
-- PDF to DOCX
-- PDF to TXT
-- Image to PDF
+| Input | Output |
+|-------|--------|
+| PDF | DOCX, Image (PNG per page) |
+| Image (JPG, PNG, BMP, TIFF, WebP) | PDF, DOCX |
+| DOCX (`.docx`) | PDF |
+| Excel (`.xlsx` `.xls` `.xlsm`) | PDF |
+
+In the interactive menu the format is detected automatically and you choose the target from a list. On the CLI the output format is inferred from the `-o` extension:
+
+```bash
+# PDF → DOCX
+filex convert report.pdf -o report.docx
+
+# PDF → TXT  (use the ocr command, not convert)
+filex ocr report.pdf --mode pdf -o report.txt
+
+# Image → PDF
+filex convert scan.png -o scan.pdf
+
+# Image → DOCX
+filex convert scan.jpg -o scan.docx
+
+# DOCX → PDF  (requires LibreOffice or MS Word)
+filex word-to-pdf document.docx -o document.pdf
+
+# XLSX → PDF  (requires LibreOffice or MS Excel)
+filex excel-to-pdf workbook.xlsx -o workbook.pdf
+```
 
 ### Merge PDFs
 
@@ -126,12 +160,50 @@ filex split report.pdf -o report_split/
 filex sp report.pdf -o report_split/
 ```
 
-### Compress a PDF
+### Compress a file
+
+Supports PDF, images (JPEG, PNG, WebP, BMP, TIFF), and DOCX.
 
 ```bash
 filex compress report.pdf -o report_compressed.pdf
 filex cmp report.pdf -o report_compressed.pdf
+
+# Image
+filex compress photo.jpg -o photo_compressed.jpg
+filex compress screenshot.png -o screenshot_compressed.png
+
+# Word document
+filex compress document.docx -o document_compressed.docx
 ```
+
+The output shows the before/after size and percentage saved:
+
+```
+Compressed report.pdf: 12.3 MB → 4.1 MB (67% smaller)
+```
+
+#### `--quality` flag
+
+Controls compression aggressiveness (1–100, default **85**):
+
+```bash
+filex compress report.pdf --quality 65 -o report_compressed.pdf
+filex compress photo.jpg --quality 40 -o photo_small.jpg
+```
+
+| Quality | Effect |
+|---------|--------|
+| `95` | Near-lossless — barely any visual difference |
+| `85` | Default — good balance of size and quality |
+| `65` | Noticeable reduction — smaller file, slight quality loss |
+| `40` | Aggressive — smallest file, visible quality loss |
+| `100` | Structure-only — no image re-encoding (PDF/DOCX deduplication and deflation only) |
+
+For **PDF**, embedded images are re-encoded as JPEG at the given quality, then all streams are deflate-compressed and duplicate objects are removed.
+
+For **DOCX**, embedded media in `word/media/` is re-encoded and the ZIP container is repacked at maximum compression.
+
+For **images**, the file is re-encoded by Pillow at the given quality (PNG uses lossless compression levels).
 
 ### Excel to PDF
 
@@ -328,7 +400,7 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - Convert Format
 - Merge PDFs
 - Split PDF
-- Compress PDF
+- Compress File (PDF, image, or DOCX)
 - Image to PDF
 - PDF to Image
 - Excel to PDF

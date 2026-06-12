@@ -33,9 +33,11 @@ def build_parser() -> argparse.ArgumentParser:
     split_parser.add_argument("-o", "--output-dir", help="Directory to write split pages")
     split_parser.set_defaults(command="split")
 
-    compress_parser = subparsers.add_parser("compress", aliases=["cmp"], help="Reduce a PDF by removing unused objects and metadata")
-    compress_parser.add_argument("input", help="PDF file to compress")
-    compress_parser.add_argument("-o", "--output", help="Output PDF path")
+    compress_parser = subparsers.add_parser("compress", aliases=["cmp"], help="Reduce file size of a PDF, image, or DOCX")
+    compress_parser.add_argument("input", help="PDF, image (JPEG/PNG/WebP/BMP/TIFF), or DOCX file to compress")
+    compress_parser.add_argument("-o", "--output", help="Output file path")
+    compress_parser.add_argument("--quality", type=int, default=85, metavar="1-100",
+                                 help="Image quality for lossy compression (default: 85; 100 = structure-only, no image re-encoding)")
     compress_parser.set_defaults(command="compress")
 
     excel_parser = subparsers.add_parser("excel-to-pdf", aliases=["etp"], help="Convert Excel workbooks to PDF")

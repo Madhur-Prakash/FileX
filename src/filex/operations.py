@@ -10,9 +10,19 @@ from .discovery import discover_input
 from .exceptions import ConvertXError, UnsupportedFormatError
 from .output import default_output_path, prepare_output_path
 from .converter import convert
-from .services.image_tools import images_to_pdf
+from .services.image_tools import compress_docx, compress_image, images_to_docx, images_to_pdf
 from .services.ocr import extract_text_from_image
 from .services.pdf_tools import compress_pdf, extract_pdf_text, lock_pdf, merge_pdfs, split_pdf, unlock_pdf
+
+_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff", ".tif"}
+
+
+def _fmt_size(n: int) -> str:
+    if n < 1024:
+        return f"{n} B"
+    if n < 1024 ** 2:
+        return f"{n / 1024:.1f} KB"
+    return f"{n / 1024 ** 2:.1f} MB"
 
 
 @dataclass(slots=True)
@@ -30,17 +40,21 @@ def run_operation(args: SimpleNamespace) -> OperationResult:
 
     if command == "convert":
         discovered = discover_input(args.input)
-        default_suffix = ".pdf" if discovered.input_format == "image" else ".docx"
-        output_path = _resolve_output_path(args.output, default_output_path(discovered.path, default_suffix))
-        if discovered.input_format == "pdf" and output_path.suffix.lower() != ".docx":
-            output_path = output_path.with_suffix(".docx")
-        if discovered.input_format == "image" and output_path.suffix.lower() != ".pdf":
-            output_path = output_path.with_suffix(".pdf")
-        prepare_output_path(output_path)
-        if discovered.input_format == "pdf":
-            convert(discovered.path, output_path, discovered.input_format, "docx")
-        elif discovered.input_format == "image":
-            images_to_pdf([discovered.path], output_path)
+        src_fmt = discovered.input_format
+
+        if src_fmt == "pdf":
+            output_path = _resolve_output_path(args.output, default_output_path(discovered.path, ".docx"))
+            prepare_output_path(output_path)
+            convert(discovered.path, output_path, src_fmt, "docx")
+        elif src_fmt == "image":
+            dst_suffix = Path(args.output).suffix.lower() if args.output else ".pdf"
+            default_suffix = ".docx" if dst_suffix == ".docx" else ".pdf"
+            output_path = _resolve_output_path(args.output, default_output_path(discovered.path, default_suffix))
+            prepare_output_path(output_path)
+            if output_path.suffix.lower() == ".docx":
+                images_to_docx([discovered.path], output_path)
+            else:
+                images_to_pdf([discovered.path], output_path)
         else:
             raise UnsupportedFormatError(f"Unsupported convert source: {discovered.path.suffix}")
         return OperationResult([output_path], f"Converted {discovered.path.name}")
@@ -59,11 +73,31 @@ def run_operation(args: SimpleNamespace) -> OperationResult:
         return OperationResult(output_paths, f"Split into {len(output_paths)} files")
 
     if command == "compress":
-        discovered = discover_input(args.input)
-        output_path = _resolve_output_path(args.output, default_output_path(discovered.path, ".pdf"))
-        prepare_output_path(output_path)
-        compress_pdf(discovered.path, output_path)
-        return OperationResult([output_path], f"Compressed {discovered.path.name}")
+        source = Path(args.input).expanduser().resolve()
+        quality = max(1, min(100, getattr(args, "quality", 85)))
+        suffix = source.suffix.lower()
+
+        if suffix == ".pdf":
+            output_path = _resolve_output_path(args.output, default_output_path(source, ".pdf"))
+            prepare_output_path(output_path)
+            orig_size = source.stat().st_size
+            compress_pdf(source, output_path, quality=quality)
+        elif suffix in _IMAGE_EXTS:
+            output_path = _resolve_output_path(args.output, default_output_path(source, suffix))
+            prepare_output_path(output_path)
+            orig_size = source.stat().st_size
+            compress_image(source, output_path, quality=quality)
+        elif suffix == ".docx":
+            output_path = _resolve_output_path(args.output, default_output_path(source, ".docx"))
+            prepare_output_path(output_path)
+            orig_size = source.stat().st_size
+            compress_docx(source, output_path, quality=quality)
+        else:
+            raise UnsupportedFormatError(f"Compress does not support {suffix!r} files — use PDF, DOCX, or an image")
+
+        new_size = output_path.stat().st_size
+        pct = max(0, 100 - round(new_size * 100 / orig_size)) if orig_size else 0
+        return OperationResult([output_path], f"Compressed {source.name}: {_fmt_size(orig_size)} → {_fmt_size(new_size)} ({pct}% smaller)")
 
     if command == "excel-to-pdf":
         source = Path(args.input).expanduser().resolve()

@@ -97,10 +97,10 @@ def _run(args: SimpleNamespace, status: str):
 def interactive_mode() -> int:
     """Launch an interactive CLI with main menu."""
     operations = [
-        ("[*] Convert Format",   "convert",      "Convert PDF to DOCX, images to PDF, etc."),
+        ("[*] Convert Format",   "convert",      "Convert between file formats"),
         ("[*] Merge PDFs",       "merge",         "Combine multiple PDF files into one"),
         ("[*] Split PDF",        "split",         "Split a PDF into individual pages"),
-        ("[*] Compress PDF",     "compress",      "Reduce PDF file size"),
+        ("[*] Compress File",    "compress",      "Reduce size of PDF, image, or DOCX"),
         ("[*] Image to PDF",     "image-to-pdf",  "Convert JPG, PNG to PDF"),
         ("[*] PDF to Image",     "pdf-to-image",  "Render PDF pages as PNG images"),
         ("[*] Excel to PDF",     "excel-to-pdf",  "Convert Excel workbooks to PDF"),
@@ -173,9 +173,16 @@ def _handle_operation(operation: str) -> int:
         return 1
 
 
+_CONVERT_SUMMARY = """\
+  [bold green]PDF[/bold green]      →  [bold #eb8034]DOCX, TXT, Image (PNG per page)[/bold #eb8034]
+  [bold green]Image[/bold green]    →  [bold #eb8034]PDF, DOCX (JPEG · PNG · BMP · TIFF · WebP)[/bold #eb8034]
+  [bold green]DOCX[/bold green]     →  [bold #eb8034]PDF[/bold #eb8034]
+  [bold green]XLSX[/bold green]     →  [bold #eb8034]PDF[/bold #eb8034]  [bold #eb8034](also XLS · XLSM)[/bold #eb8034]"""
+
+
 def _convert_interactive() -> int:
     """Convert a file to another format."""
-    console.print(Panel("[bold]Convert Format[/bold]"))
+    console.print(Panel(f"[bold]Convert Format[/bold]\n\n{_CONVERT_SUMMARY}"))
 
     file_path = _filepath_input("Enter file path to convert:")
     if not file_path:
@@ -211,8 +218,18 @@ def _convert_interactive() -> int:
 
     output_default = discovered.path.parent / f"{discovered.path.stem}.{dst_fmt}"
     output_path = _filepath_input("Output file path:", default=str(output_default))
+    out = output_path or str(output_default)
 
-    args = SimpleNamespace(command="convert", input=str(discovered.path), output=output_path or str(output_default), verbose=False)
+    src_fmt = discovered.input_format
+    if src_fmt == "docx" and dst_fmt == "pdf":
+        args = SimpleNamespace(command="word-to-pdf", input=str(discovered.path), output=out, verbose=False)
+    elif src_fmt == "xlsx" and dst_fmt == "pdf":
+        args = SimpleNamespace(command="excel-to-pdf", input=str(discovered.path), output=out, verbose=False)
+    elif dst_fmt == "txt":
+        args = SimpleNamespace(command="ocr", input=str(discovered.path), output=out, mode="pdf", verbose=False)
+    else:
+        args = SimpleNamespace(command="convert", input=str(discovered.path), output=out, verbose=False)
+
     result = _run(args, f"Converting to {dst_fmt.upper()}…")
 
     console.print()
@@ -260,22 +277,44 @@ def _split_interactive() -> int:
     return 0
 
 
-def _compress_interactive() -> int:
-    """Compress a PDF."""
-    console.print(Panel("[bold]Compress PDF[/bold]"))
+_QUALITY_PRESETS = [
+    ("Maximum  (95) — near-lossless",          95),
+    ("High     (85) — default",                85),
+    ("Medium   (65) — smaller, slight loss",   65),
+    ("Low      (40) — smallest file",          40),
+    ("Structure only (100) — no re-encoding", 100),
+]
 
-    file_path = _filepath_input("Enter PDF file path:")
+
+def _compress_interactive() -> int:
+    """Compress a PDF, image, or DOCX."""
+    console.print(Panel("[bold]Compress File[/bold]"))
+
+    file_path = _filepath_input("Enter PDF, image, or DOCX path:")
     if not file_path:
         return 1
 
-    default_out = str(Path(file_path).parent / f"{Path(file_path).stem}_compressed.pdf")
-    output_path = _filepath_input("Output PDF path:", default=default_out)
+    _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
+    try:
+        quality_label = select(
+            message="Compression quality:",
+            choices=[label for label, _ in _QUALITY_PRESETS],
+            keybindings=_ESC,
+        ).execute()
+    except KeyboardInterrupt:
+        raise _GoBack
+    quality = next(q for label, q in _QUALITY_PRESETS if label == quality_label)
 
-    args = SimpleNamespace(command="compress", input=file_path, output=output_path or default_out, verbose=False)
-    result = _run(args, "Compressing PDF…")
+    stem = Path(file_path).stem
+    suffix = Path(file_path).suffix
+    default_out = str(Path(file_path).parent / f"{stem}_compressed{suffix}")
+    output_path = _filepath_input("Output path:", default=default_out)
+
+    args = SimpleNamespace(command="compress", input=file_path, output=output_path or default_out, quality=quality, verbose=False)
+    result = _run(args, "Compressing…")
 
     console.print()
-    console.print(Panel("[bold green]Compression Complete[/bold green]"))
+    console.print(Panel(f"[bold green]Compression Complete[/bold green]\n{result.message}"))
     console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
     return 0
 

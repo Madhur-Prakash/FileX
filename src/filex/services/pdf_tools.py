@@ -38,9 +38,39 @@ def split_pdf(input_path: Path, output_dir: Path) -> list[Path]:
     return output_paths
 
 
-def compress_pdf(input_path: Path, output_path: Path) -> None:
+def compress_pdf(input_path: Path, output_path: Path, quality: int = 85) -> None:
+    import io
+    from PIL import Image
+
     ensure_parent(output_path)
     doc = fitz.open(str(input_path))
+
+    if quality < 100:
+        for xref in range(1, doc.xref_length()):
+            if doc.xref_get_key(xref, "Subtype")[1] != "/Image":
+                continue
+            # Skip images with a transparency mask — lossy re-encode would drop the alpha
+            if doc.xref_get_key(xref, "SMask")[1] not in ("null", ""):
+                continue
+            try:
+                img_info = doc.extract_image(xref)
+                if not img_info:
+                    continue
+                pil_img = Image.open(io.BytesIO(img_info["image"]))
+                if pil_img.width * pil_img.height < 4096:
+                    continue  # skip tiny images, not worth the overhead
+                if pil_img.mode not in ("RGB", "L"):
+                    pil_img = pil_img.convert("RGB")
+                buf = io.BytesIO()
+                pil_img.save(buf, format="JPEG", quality=quality, optimize=True)
+                doc.update_stream(xref, buf.getvalue(), compress=False)
+                doc.xref_set_key(xref, "Filter", "/DCTDecode")
+                colorspace = "/DeviceGray" if pil_img.mode == "L" else "/DeviceRGB"
+                doc.xref_set_key(xref, "ColorSpace", colorspace)
+                doc.xref_set_key(xref, "BitsPerComponent", "8")
+            except Exception:
+                pass
+
     doc.save(
         str(output_path),
         garbage=4,     # remove unused objects, deduplicate, compact xref table

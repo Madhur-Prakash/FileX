@@ -10,11 +10,16 @@ from .exceptions import InputNotFoundError, UnsupportedFormatError
 SUPPORTED_FORMATS = {
     ".pdf": "pdf",
     ".docx": "docx",
+    ".xlsx": "xlsx",
+    ".xls": "xlsx",
+    ".xlsm": "xlsx",
     ".png": "image",
     ".jpg": "image",
     ".jpeg": "image",
     ".tif": "image",
     ".tiff": "image",
+    ".bmp": "image",
+    ".webp": "image",
 }
 
 

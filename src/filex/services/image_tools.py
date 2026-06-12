@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+import zipfile
 from pathlib import Path
 from typing import Sequence
 
@@ -10,6 +12,48 @@ from docx.shared import Inches
 from PIL import Image
 
 from ..utils import ensure_parent
+
+_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff", ".tif"}
+
+
+def compress_image(input_path: Path, output_path: Path, quality: int = 85) -> None:
+    ensure_parent(output_path)
+    with Image.open(input_path) as img:
+        suffix = output_path.suffix.lower()
+        if suffix in (".jpg", ".jpeg"):
+            out = img.convert("RGB") if img.mode not in ("RGB", "L") else img
+            out.save(output_path, format="JPEG", quality=quality, optimize=True)
+        elif suffix == ".webp":
+            img.save(output_path, format="WEBP", quality=quality, method=6)
+        elif suffix == ".png":
+            # PNG is lossless; map quality to compress_level (higher quality → less compression)
+            compress_level = max(1, min(9, 9 - round(quality * 8 / 100)))
+            img.save(output_path, format="PNG", optimize=True, compress_level=compress_level)
+        else:
+            img.save(output_path, optimize=True)
+
+
+def compress_docx(input_path: Path, output_path: Path, quality: int = 85) -> None:
+    ensure_parent(output_path)
+    with zipfile.ZipFile(input_path, "r") as src:
+        with zipfile.ZipFile(output_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as dst:
+            for item in src.infolist():
+                data = src.read(item.filename)
+                if quality < 100 and item.filename.startswith("word/media/"):
+                    ext = Path(item.filename).suffix.lower()
+                    if ext in (".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".tif"):
+                        try:
+                            pil_img = Image.open(io.BytesIO(data))
+                            buf = io.BytesIO()
+                            if ext in (".jpg", ".jpeg"):
+                                out = pil_img.convert("RGB") if pil_img.mode not in ("RGB", "L") else pil_img
+                                out.save(buf, format="JPEG", quality=quality, optimize=True)
+                            else:
+                                pil_img.save(buf, format=pil_img.format or "PNG", optimize=True)
+                            data = buf.getvalue()
+                        except Exception:
+                            pass
+                dst.writestr(item, data)
 
 
 def images_to_pdf(image_paths: Sequence[Path], output_path: Path) -> None:
