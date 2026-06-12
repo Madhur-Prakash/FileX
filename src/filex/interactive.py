@@ -278,11 +278,11 @@ def _split_interactive() -> int:
 
 
 _QUALITY_PRESETS = [
+    ("Structure only (100) — removes unused data, images untouched", 100),
     ("Maximum  (95) — near-lossless",          95),
     ("High     (85) — default",                85),
     ("Medium   (65) — smaller, slight loss",   65),
     ("Low      (40) — smallest file",          40),
-    ("Structure only (100) — no re-encoding", 100),
 ]
 
 
