@@ -290,6 +290,8 @@ filex convert input.pdf -o output.docx
 filex convert image.png -o image.pdf
 ```
 
+If `-o` is omitted, the output file is saved in your **current working directory** with the same stem as the input (e.g. `input.docx`).
+
 Alias:
 
 ```bash
@@ -335,6 +337,8 @@ filex excel-to-pdf workbook.xlsx -o workbook.pdf
 filex merge one.pdf two.pdf -o merged.pdf
 ```
 
+If `-o` is omitted, the output is saved in your **current working directory** named after the first input file (e.g. `one.pdf`).
+
 Alias:
 
 ```bash
@@ -350,6 +354,13 @@ filex split report.pdf -o report_split/
 filex split report.pdf -o report_split/ --pages-per-file 3
 ```
 
+If `-o` is omitted, a folder named `<stem>_split/` is created in your **current working directory**. Files inside are named `<stem>_page_001.pdf`, `<stem>_page_002.pdf`, … for per-page splits, or `<stem>_part_001_p1-3.pdf`, `<stem>_part_002_p4-6.pdf`, … for chunks. The CLI prints the summary and the output directory:
+
+```
+Split into 2 files (page per file)
+C:\Users\you\Downloads\report_split
+```
+
 Alias:
 
 ```bash
@@ -360,6 +371,8 @@ filex sp report.pdf -o report_split/ --pages-per-file 3
 ### Compress a file
 
 Supports PDF, images (JPEG, PNG, WebP, BMP, TIFF), DOCX, and video (MP4, MOV, AVI, MKV…).
+
+If `-o` is omitted, the compressed file is saved in your **current working directory** with the same filename as the input.
 
 ```bash
 filex compress report.pdf -o report_compressed.pdf
@@ -419,6 +432,8 @@ For **video**, ffmpeg re-encodes using H.264 + AAC (`libx264`) or VP9 + Opus for
 filex excel-to-pdf workbook.xlsx -o workbook.pdf
 ```
 
+If `-o` is omitted, the PDF is saved as `<stem>.pdf` in your **current working directory** (e.g. `workbook.pdf`).
+
 Alias:
 
 ```bash
@@ -430,6 +445,8 @@ filex etp workbook.xlsx -o workbook.pdf
 ```bash
 filex word-to-pdf document.docx -o document.pdf
 ```
+
+If `-o` is omitted, the PDF is saved as `<stem>.pdf` in your **current working directory** (e.g. `document.pdf`).
 
 Alias:
 
@@ -443,6 +460,8 @@ filex wtp document.docx -o document.pdf
 filex image-to-pdf page1.png page2.jpg -o images.pdf
 ```
 
+If `-o` is omitted, the PDF is saved as `<first_image_stem>.pdf` in your **current working directory** (e.g. `page1.pdf` for the example above).
+
 Alias:
 
 ```bash
@@ -453,6 +472,13 @@ filex itp page1.png page2.jpg -o images.pdf
 
 ```bash
 filex pdf-to-image report.pdf -o report_images/
+```
+
+If `-o` is omitted, a folder named `<stem>_images/` is created in your **current working directory**. Files inside are named `<stem>_page_001.png`, `<stem>_page_002.png`, …. The CLI prints the summary and the output directory:
+
+```
+Rendered 3 image(s)
+C:\Users\you\Downloads\report_images
 ```
 
 Alias:
@@ -467,6 +493,8 @@ filex pti report.pdf -o report_images/
 filex lock report.pdf --password secret -o report_locked.pdf
 ```
 
+If `-o` is omitted, the locked PDF is saved as `<stem>.pdf` in your **current working directory**.
+
 Alias:
 
 ```bash
@@ -479,6 +507,8 @@ filex lk report.pdf --password secret -o report_locked.pdf
 filex unlock report_locked.pdf --password secret -o report_unlocked.pdf
 ```
 
+If `-o` is omitted, the unlocked PDF is saved as `<stem>.pdf` in your **current working directory**.
+
 Alias:
 
 ```bash
@@ -488,6 +518,8 @@ filex ul report_locked.pdf --password secret -o report_unlocked.pdf
 ### OCR text extraction
 
 Extract text from an image or PDF and save it to a `.txt` file.
+
+If `-o` is omitted, the `.txt` file is saved as `<stem>.txt` in your **current working directory**.
 
 **Basic usage** — auto-detects whether the input is an image or PDF:
 

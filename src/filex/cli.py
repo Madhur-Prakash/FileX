@@ -355,9 +355,11 @@ def app(argv: Sequence[str] | None = None) -> int:
             print(output_path)
     else:
         if len(result.output_paths) == 1:
-            print(result.output_paths[0])
+            print(f"File saved to {result.output_paths[0]}")
         else:
             print(result.message)
+            if result.output_paths:
+                print(f"Files saved to {result.output_paths[0].parent}")
 
     return 0
 
