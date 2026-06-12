@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
+
+from rich.console import Console
+from rich.live import Live
+from rich.spinner import Spinner
+from rich.text import Text
 
 from .utils import ensure_parent, safe_stem
 
@@ -12,9 +18,18 @@ BANNER = """╔═════════════════════�
 ║  PDF, Word, Excel, Images, OCR   ║
 ╚══════════════════════════════════╝"""
 
+_console = Console()
+
 
 def print_banner() -> None:
-    print(BANNER)
+    _console.print(BANNER)
+
+
+def startup_animation() -> None:
+    spinner = Spinner("dots2", text=Text("  Starting FileX...", style="bold cyan"))
+    with Live(spinner, console=_console, refresh_per_second=20, transient=True):
+        time.sleep(0.6)
+    print_banner()
 
 
 def default_output_path(input_path: Path, suffix: str = ".docx") -> Path:
