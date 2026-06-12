@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Sequence
 
+import fitz  # PyMuPDF
 from pypdf import PdfReader, PdfWriter
 
 from ..utils import ensure_parent
@@ -38,17 +39,15 @@ def split_pdf(input_path: Path, output_dir: Path) -> list[Path]:
 
 
 def compress_pdf(input_path: Path, output_path: Path) -> None:
-    reader = PdfReader(str(input_path))
-    writer = PdfWriter()
-    for page in reader.pages:
-        try:
-            page.compress_content_streams()
-        except Exception:
-            pass
-        writer.add_page(page)
     ensure_parent(output_path)
-    with output_path.open("wb") as output_stream:
-        writer.write(output_stream)
+    doc = fitz.open(str(input_path))
+    doc.save(
+        str(output_path),
+        garbage=4,     # remove unused objects, deduplicate, compact xref table
+        deflate=True,  # deflate-compress all streams including image data
+        clean=True,    # sanitise content streams
+    )
+    doc.close()
 
 
 def lock_pdf(input_path: Path, output_path: Path, password: str) -> None:
