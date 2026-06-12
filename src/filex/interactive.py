@@ -116,7 +116,7 @@ def interactive_mode() -> int:
 
     while True:
         console.print()
-        console.print("[dim]  Esc to exit[/dim]")
+        console.print("[bold yellow]  Esc to exit[/bold yellow]")
         try:
             selected = select(
                 message="Select an operation:",
@@ -125,13 +125,13 @@ def interactive_mode() -> int:
                 keybindings=_ESC,
             ).execute()
         except KeyboardInterrupt:
-            console.print("[dim]Goodbye![/dim]")
+            console.print("[bold cyan]Goodbye![/bold cyan]")
             return 0
 
         selected_op = next((op[1] for op in operations if op[0] in selected), None)
 
         if selected_op == "exit" or selected_op is None:
-            console.print("[dim]Goodbye![/dim]")
+            console.print("[bold cyan]Goodbye![/bold cyan]")
             return 0
 
         console.print()
@@ -157,7 +157,7 @@ def _handle_operation(operation: str) -> int:
 
     handler = handlers.get(operation)
     if handler:
-        console.print("[dim]  Press Esc at any prompt to go back to the menu[/dim]")
+        console.print("[bold yellow]  Press Esc at any prompt to go back to the menu[/bold yellow]")
         try:
             return handler()
         except _GoBack:

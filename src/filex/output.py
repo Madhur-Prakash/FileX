@@ -94,11 +94,9 @@ def startup_animation(keep_art: bool = False) -> None:
             _console.print(Text(line, style=color), justify="center")
         _console.print()
         _console.print(
-            Text(
-                "Document Conversion Suite  ·  PDF · Word · Excel · Images · OCR",
-                style="dim white",
-                justify="center",
-            )
+            "Document Conversion Suite  ·  PDF · Word · Excel · Images · OCR",
+            style="dim white",
+            justify="center",
         )
         _console.print()
     else:
