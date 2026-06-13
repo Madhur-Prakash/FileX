@@ -5,6 +5,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Real-time compression progress bar** — the interactive `Compress File` flow now displays a live tqdm progress bar with percentage and elapsed time instead of a static spinner:
+  ```
+  Compressing…:  67%|████████████████████░░░░░░░░░░| [00:04]
+  ```
+- `tqdm >= 4.66` added as a runtime dependency.
+
+### Changed
+
+- **PDF compression progress** — fires on every xref object iterated, giving smooth 0 → 100 % movement for image-heavy PDFs.
+- **DOCX compression progress** — fires on every ZIP entry, reflecting actual work done per file in the container.
+- **Video compression progress** — switched from `subprocess.run` (blocking, no progress) to `subprocess.Popen` with `-progress pipe:1`; progress is driven by ffmpeg's own `out_time_ms` output, giving true frame-by-frame accuracy. A pre-flight `_probe_duration_ms` call via `ffmpeg -i` establishes the total duration.
+- **Image compression progress** — fires a single callback after the Pillow save completes (image compression is a single-step operation with no internal sub-steps).
+- `on_progress(completed, total)` callback threaded through `run_operation` → each `compress_*` function so progress is reported without coupling the service layer to any specific UI library.
+
+### Fixed
+
+- `out_time_ms` units bug: ffmpeg's `-progress` field is named `_ms` but carries **microseconds**. Dividing by 1 000 before comparing against the millisecond duration from `_probe_duration_ms` prevents the bar from jumping to 100 % on the very first progress event.
+- Malformed `progress_cmd` that duplicated the `-y` flag due to a stale slice of the original command list; rebuilt as `[ffmpeg, -progress, pipe:1, -nostats] + cmd[1:]`.
+
+---
+
 ## [0.1.0](https://github.com/Madhur-Prakash/FileX/releases/tag/v0.1.0) - 2026-06-13
 
 First public release of FileX — a fully offline document conversion CLI for Windows, macOS, and Linux.

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Sequence
+from typing import Callable, Sequence
 
 import fitz  # PyMuPDF
 from pypdf import PdfReader, PdfWriter
@@ -47,15 +47,23 @@ def split_pdf(input_path: Path, output_dir: Path, chunk_size: int = 1) -> list[P
     return output_paths
 
 
-def compress_pdf(input_path: Path, output_path: Path, quality: int = 85) -> None:
+def compress_pdf(
+    input_path: Path,
+    output_path: Path,
+    quality: int = 85,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> None:
     import io
     from PIL import Image
 
     ensure_parent(output_path)
     doc = fitz.open(str(input_path))
+    total = max(1, doc.xref_length() - 1)
 
     if quality < 100:
-        for xref in range(1, doc.xref_length()):
+        for i, xref in enumerate(range(1, doc.xref_length()), 1):
+            if on_progress:
+                on_progress(i, total)
             if doc.xref_get_key(xref, "Subtype")[1] != "/Image":
                 continue
             # Skip images with a transparency mask — lossy re-encode would drop the alpha
@@ -87,6 +95,8 @@ def compress_pdf(input_path: Path, output_path: Path, quality: int = 85) -> None
         clean=True,    # sanitise content streams
     )
     doc.close()
+    if on_progress:
+        on_progress(total, total)
 
 
 def lock_pdf(input_path: Path, output_path: Path, password: str) -> None:

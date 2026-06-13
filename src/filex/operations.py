@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Callable
 
 from .discovery import discover_input
 from .exceptions import ConvertXError, UnsupportedFormatError
@@ -43,7 +44,10 @@ def _resolve_source(value: str) -> Path:
     return path
 
 
-def run_operation(args: SimpleNamespace) -> OperationResult:
+def run_operation(
+    args: SimpleNamespace,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> OperationResult:
     command = getattr(args, "command", None)
 
     if command == "convert":
@@ -91,22 +95,22 @@ def run_operation(args: SimpleNamespace) -> OperationResult:
             output_path = _resolve_output_path(args.output, default_output_path(source, ".pdf"))
             prepare_output_path(output_path)
             orig_size = source.stat().st_size
-            compress_pdf(source, output_path, quality=quality)
+            compress_pdf(source, output_path, quality=quality, on_progress=on_progress)
         elif suffix in _IMAGE_EXTS:
             output_path = _resolve_output_path(args.output, default_output_path(source, suffix))
             prepare_output_path(output_path)
             orig_size = source.stat().st_size
-            compress_image(source, output_path, quality=quality)
+            compress_image(source, output_path, quality=quality, on_progress=on_progress)
         elif suffix == ".docx":
             output_path = _resolve_output_path(args.output, default_output_path(source, ".docx"))
             prepare_output_path(output_path)
             orig_size = source.stat().st_size
-            compress_docx(source, output_path, quality=quality)
+            compress_docx(source, output_path, quality=quality, on_progress=on_progress)
         elif suffix in VIDEO_EXTS:
             output_path = _resolve_output_path(args.output, default_output_path(source, suffix))
             prepare_output_path(output_path)
             orig_size = source.stat().st_size
-            compress_video(source, output_path, quality=quality)
+            compress_video(source, output_path, quality=quality, on_progress=on_progress)
         else:
             raise UnsupportedFormatError(f"Compress does not support {suffix!r} files — use PDF, DOCX, image, or video")
 

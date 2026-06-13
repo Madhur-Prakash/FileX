@@ -11,25 +11,67 @@
 
 FileX is a fully offline Python CLI for document conversion with an interactive menu, a full command-line interface, and a plugin-style architecture.
 
+> See [CHANGELOG.md](CHANGELOG.md) for what's new.
+
 ## Installation
 
-### System-wide install
+Two options are supported: **uv** (recommended) and **pip**.
 
-Open a terminal and run:
+---
+
+### Option A — uv (recommended)
+
+uv is faster than pip and handles Windows paths correctly, including OneDrive folders and paths with spaces that cause `pip install` to fail with `Failed to canonicalize script path`.
+
+**Step 1 — Install uv** (skip if already installed):
+
+<details>
+<summary><strong>Windows</strong></summary>
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+</details>
+
+<details>
+<summary><strong>macOS / Linux</strong></summary>
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+</details>
+
+> For all install methods (pip, cargo, winget, brew, etc.) see the [official uv installation docs](https://docs.astral.sh/uv/getting-started/installation/).
+
+**Step 2 — Install FileX**:
+
+```bash
+uv pip install .
+```
+
+**Development install** (changes take effect immediately without reinstalling):
+
+```bash
+uv pip install -e .
+```
+
+---
+
+### Option B — pip
 
 ```bash
 pip install .
 ```
 
-This installs `filex` so it is available from any terminal on the machine.
-
-### Development install
+**Development install**:
 
 ```bash
 pip install -e .
 ```
 
-This installs FileX in editable mode, allowing you to make changes to the source code and have them reflected immediately without needing to reinstall.
+> **Windows note:** If your project is stored inside an OneDrive folder or any path with spaces, `pip install` will fail with `Failed to canonicalize script path`. Use **Option A** (uv) instead.
 
 ## Installing optional dependencies
 
@@ -371,6 +413,17 @@ filex sp report.pdf -o report_split/ --pages-per-file 3
 ### Compress a file
 
 Supports PDF, images (JPEG, PNG, WebP, BMP, TIFF), DOCX, and video (MP4, MOV, AVI, MKV…).
+
+A real-time progress bar is shown during compression:
+
+```
+Compressing…:  67%|████████████████████░░░░░░░░░░| [00:04]
+```
+
+- **PDF** — progress tracks each embedded image object processed
+- **DOCX** — progress tracks each entry in the ZIP container
+- **Video** — progress is driven by ffmpeg's own frame-by-frame output
+- **Image** — single-step operation, bar completes instantly
 
 If `-o` is omitted, the compressed file is saved in your **current working directory** with the same filename as the input.
 
@@ -785,6 +838,7 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - **Video compression** requires ffmpeg — see [Installing ffmpeg](#installing-ffmpeg).
 - **Word / Excel to PDF** uses MS Office automation when available, otherwise LibreOffice — see [Installing LibreOffice](#installing-libreoffice).
 - Use `filex config check` to verify all three tools are found and see where each was resolved from.
+- **Windows / OneDrive users:** always install with `uv pip install .` or `uv pip install -e .`. Standard `pip install` fails on paths containing spaces or OneDrive reparse points.
 
 ## License
 

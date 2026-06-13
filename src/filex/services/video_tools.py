@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
+import tempfile
 from pathlib import Path
+from typing import Callable
 
 VIDEO_EXTS = {".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v", ".flv", ".wmv"}
 
@@ -57,7 +60,21 @@ def _find_ffmpeg(explicit_path: str | None = None) -> str:
     )
 
 
-def compress_video(input_path: Path, output_path: Path, quality: int = 85) -> None:
+def _probe_duration_ms(input_path: Path, ffmpeg: str) -> int:
+    result = subprocess.run([ffmpeg, "-i", str(input_path)], capture_output=True, text=True)
+    match = re.search(r"Duration:\s*(\d+):(\d+):(\d+\.?\d*)", result.stderr)
+    if match:
+        h, m, s = int(match.group(1)), int(match.group(2)), float(match.group(3))
+        return int((h * 3600 + m * 60 + s) * 1000)
+    return 0
+
+
+def compress_video(
+    input_path: Path,
+    output_path: Path,
+    quality: int = 85,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> None:
     # Map quality 1–100 → CRF 40–18 (lower CRF = better quality)
     crf = round(40 - (quality - 1) * 22 / 99)
     ffmpeg = _find_ffmpeg()
@@ -94,6 +111,31 @@ def compress_video(input_path: Path, output_path: Path, quality: int = 85) -> No
 
     cmd += ["-y", str(output_path)]
 
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError(f"ffmpeg error:\n{result.stderr[-800:]}")
+    if on_progress:
+        duration_ms = _probe_duration_ms(input_path, ffmpeg)
+        total_ms = duration_ms or 1
+        # Rebuild cmd with -progress inserted as a global option (before -i)
+        progress_cmd = (
+            [ffmpeg, "-progress", "pipe:1", "-nostats"]
+            + cmd[1:]  # everything after ffmpeg: -i input -map ... -y output
+        )
+        with tempfile.TemporaryFile(mode="w+", suffix=".log") as stderr_tmp:
+            proc = subprocess.Popen(progress_cmd, stdout=subprocess.PIPE, stderr=stderr_tmp, text=True)
+            for line in proc.stdout:  # type: ignore[union-attr]
+                if line.startswith("out_time_ms="):
+                    try:
+                        # ffmpeg names this field "ms" but the value is in microseconds
+                        current_ms = max(0, int(line.split("=")[1].strip())) // 1000
+                        on_progress(current_ms, total_ms)
+                    except ValueError:
+                        pass
+            proc.stdout.close()  # type: ignore[union-attr]
+            proc.wait()
+            if proc.returncode != 0:
+                stderr_tmp.seek(0)
+                raise RuntimeError(f"ffmpeg error:\n{stderr_tmp.read()[-800:]}")
+        on_progress(total_ms, total_ms)
+    else:
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise RuntimeError(f"ffmpeg error:\n{result.stderr[-800:]}")

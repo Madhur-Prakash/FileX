@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import zipfile
 from pathlib import Path
-from typing import Sequence
+from typing import Callable, Sequence
 
 from docx import Document
 from docx.shared import Inches
@@ -16,7 +16,12 @@ from ..utils import ensure_parent
 _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff", ".tif"}
 
 
-def compress_image(input_path: Path, output_path: Path, quality: int = 85) -> None:
+def compress_image(
+    input_path: Path,
+    output_path: Path,
+    quality: int = 85,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> None:
     ensure_parent(output_path)
     with Image.open(input_path) as img:
         suffix = output_path.suffix.lower()
@@ -31,13 +36,22 @@ def compress_image(input_path: Path, output_path: Path, quality: int = 85) -> No
             img.save(output_path, format="PNG", optimize=True, compress_level=compress_level)
         else:
             img.save(output_path, optimize=True)
+    if on_progress:
+        on_progress(1, 1)
 
 
-def compress_docx(input_path: Path, output_path: Path, quality: int = 85) -> None:
+def compress_docx(
+    input_path: Path,
+    output_path: Path,
+    quality: int = 85,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> None:
     ensure_parent(output_path)
     with zipfile.ZipFile(input_path, "r") as src:
+        items = src.infolist()
+        total = max(1, len(items))
         with zipfile.ZipFile(output_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as dst:
-            for item in src.infolist():
+            for i, item in enumerate(items, 1):
                 data = src.read(item.filename)
                 if quality < 100 and item.filename.startswith("word/media/"):
                     ext = Path(item.filename).suffix.lower()
@@ -54,6 +68,8 @@ def compress_docx(input_path: Path, output_path: Path, quality: int = 85) -> Non
                         except Exception:
                             pass
                 dst.writestr(item, data)
+                if on_progress:
+                    on_progress(i, total)
 
 
 def images_to_pdf(image_paths: Sequence[Path], output_path: Path) -> None:

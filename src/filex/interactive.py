@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from InquirerPy.inquirer import select, secret, filepath
 from rich.console import Console
 from rich.panel import Panel
+from tqdm import tqdm
 
 from .discovery import discover_input
 from .operations import run_operation
@@ -113,9 +114,28 @@ def _optional_int_input(message: str, default: int = 1) -> int:
 
 
 def _run(args: SimpleNamespace, status: str):
-    """Run an operation with a spinner."""
-    with console.status(f"[cyan]{status}[/cyan]", spinner="dots"):
-        return run_operation(args)
+    bar = tqdm(
+        total=100,
+        desc=status,
+        unit="%",
+        bar_format="{desc}: {percentage:3.0f}%|{bar:30}| [{elapsed}]",
+        colour="cyan",
+        leave=False,
+    )
+    last: list[int] = [0]
+
+    def on_progress(completed: int, total: int) -> None:
+        if total > 0:
+            pct = min(100, round(completed * 100 / total))
+            bar.update(pct - last[0])
+            last[0] = pct
+
+    try:
+        result = run_operation(args, on_progress=on_progress)
+        bar.update(100 - last[0])
+        return result
+    finally:
+        bar.close()
 
 
 def interactive_mode() -> int:
