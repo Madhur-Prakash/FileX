@@ -190,7 +190,7 @@ sudo pacman -S ffmpeg
 
 ### Installing LibreOffice
 
-LibreOffice is required for Word and Excel to PDF conversion when Microsoft Office is not installed. After installing, use `filex libreoffice set-path` if it isn't found automatically.
+LibreOffice is **optional** if you already have Microsoft Word or Excel installed — FileX will use Microsoft Office first. It is only required when Microsoft Office is not available. After installing, use `filex libreoffice set-path` if it isn't found automatically.
 
 <details>
 <summary><strong>Windows</strong></summary>
@@ -646,7 +646,7 @@ filex ffmpeg unset-path
 
 ### LibreOffice path configuration
 
-LibreOffice is required for Word and Excel to PDF conversion. FileX resolves it in this order:
+LibreOffice is only needed if Microsoft Office is **not** installed. FileX resolves it in this order:
 
 1. Saved config (`~/.filex/config.json`)
 2. `LIBREOFFICE_PATH` / `SOFFICE_PATH` environment variables
