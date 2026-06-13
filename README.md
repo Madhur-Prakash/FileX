@@ -785,3 +785,7 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - **Video compression** requires ffmpeg — see [Installing ffmpeg](#installing-ffmpeg).
 - **Word / Excel to PDF** uses MS Office automation when available, otherwise LibreOffice — see [Installing LibreOffice](#installing-libreoffice).
 - Use `filex config check` to verify all three tools are found and see where each was resolved from.
+
+## License
+
+This project is **not open source**. All rights reserved by the original author. Any use — including personal or private use — requires explicit prior written approval from the author. See the [LICENSE](LICENSE) file for details.
