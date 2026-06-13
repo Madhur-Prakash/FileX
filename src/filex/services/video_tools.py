@@ -60,13 +60,36 @@ def _find_ffmpeg(explicit_path: str | None = None) -> str:
     )
 
 
-def _probe_duration_ms(input_path: Path, ffmpeg: str) -> int:
+def _probe_video_info(input_path: Path, ffmpeg: str) -> tuple[int, int, int]:
+    """Return (duration_ms, video_bps, audio_bps). Unknown values are 0."""
     result = subprocess.run([ffmpeg, "-i", str(input_path)], capture_output=True, text=True)
-    match = re.search(r"Duration:\s*(\d+):(\d+):(\d+\.?\d*)", result.stderr)
-    if match:
-        h, m, s = int(match.group(1)), int(match.group(2)), float(match.group(3))
-        return int((h * 3600 + m * 60 + s) * 1000)
-    return 0
+    stderr = result.stderr
+
+    duration_ms = 0
+    m = re.search(r"Duration:\s*(\d+):(\d+):(\d+\.?\d*)", stderr)
+    if m:
+        h, mn, s = int(m.group(1)), int(m.group(2)), float(m.group(3))
+        duration_ms = int((h * 3600 + mn * 60 + s) * 1000)
+
+    video_bps = 0
+    m = re.search(r"Video:.*?(\d+) kb/s", stderr)
+    if m:
+        video_bps = int(m.group(1)) * 1000
+
+    audio_bps = 0
+    m = re.search(r"Audio:.*?(\d+) kb/s", stderr)
+    if m:
+        audio_bps = int(m.group(1)) * 1000
+
+    # Fallback: overall container bitrate minus audio estimate
+    if not video_bps:
+        m = re.search(r"bitrate:\s*(\d+) kb/s", stderr)
+        if m:
+            total_bps = int(m.group(1)) * 1000
+            audio_bps = audio_bps or 128_000
+            video_bps = max(0, total_bps - audio_bps)
+
+    return duration_ms, video_bps, audio_bps
 
 
 def compress_video(
@@ -75,50 +98,51 @@ def compress_video(
     quality: int = 85,
     on_progress: Callable[[int, int], None] | None = None,
 ) -> None:
-    # Map quality 1–100 → CRF 40–18 (lower CRF = better quality)
-    crf = round(40 - (quality - 1) * 22 / 99)
     ffmpeg = _find_ffmpeg()
     suffix = output_path.suffix.lower()
-
-    # WebM must use VP9 + Opus; everything else uses H.264 + AAC
     is_webm = suffix == ".webm"
     vcodec = "libvpx-vp9" if is_webm else "libx264"
     acodec = "libopus" if is_webm else "aac"
-    audio_bitrate = "96k" if quality < 70 else "128k"
+
+    duration_ms, orig_video_bps, orig_audio_bps = _probe_video_info(input_path, ffmpeg)
 
     cmd = [
         ffmpeg,
         "-i", str(input_path),
-        "-map", "0:v:0",    # first video stream
-        "-map", "0:a:0?",   # first audio stream — ? makes it optional (handles no-audio files)
+        "-map", "0:v:0",
+        "-map", "0:a:0?",
         "-c:v", vcodec,
-        "-crf", str(crf),
     ]
 
-    if is_webm:
-        cmd += ["-b:v", "0"]           # required for CRF mode in VP9
+    if orig_video_bps > 0:
+        # Bitrate-based: target quality% of original → output is always smaller
+        target_video_bps = max(50_000, int(orig_video_bps * quality / 100))
+        target_audio_bps = max(32_000, min(128_000, int((orig_audio_bps or 128_000) * quality / 100)))
+        cmd += ["-b:v", str(target_video_bps)]
+        if not is_webm:
+            cmd += ["-preset", "slow"]
     else:
-        cmd += ["-preset", "slow"]     # slow = 20–30% better compression than medium at same CRF
+        # Probe failed — fall back to CRF (no size guarantee)
+        crf = round(40 - (quality - 1) * 22 / 99)
+        target_audio_bps = 96_000 if quality < 70 else 128_000
+        if is_webm:
+            cmd += ["-b:v", "0", "-crf", str(crf)]
+        else:
+            cmd += ["-crf", str(crf), "-preset", "slow"]
 
-    cmd += ["-c:a", acodec, "-b:a", audio_bitrate]
+    cmd += ["-c:a", acodec, "-b:a", str(target_audio_bps)]
 
-    # Scale down resolution for aggressive quality settings (biggest size lever)
     if quality < 50:
         cmd += ["-vf", "scale=-2:'min(720,ih)'"]
 
     if suffix in (".mp4", ".m4v"):
-        cmd += ["-movflags", "+faststart"]  # enables progressive download / web playback
+        cmd += ["-movflags", "+faststart"]
 
     cmd += ["-y", str(output_path)]
 
     if on_progress:
-        duration_ms = _probe_duration_ms(input_path, ffmpeg)
         total_ms = duration_ms or 1
-        # Rebuild cmd with -progress inserted as a global option (before -i)
-        progress_cmd = (
-            [ffmpeg, "-progress", "pipe:1", "-nostats"]
-            + cmd[1:]  # everything after ffmpeg: -i input -map ... -y output
-        )
+        progress_cmd = [ffmpeg, "-progress", "pipe:1", "-nostats"] + cmd[1:]
         with tempfile.TemporaryFile(mode="w+", suffix=".log") as stderr_tmp:
             proc = subprocess.Popen(progress_cmd, stdout=subprocess.PIPE, stderr=stderr_tmp, text=True)
             for line in proc.stdout:  # type: ignore[union-attr]

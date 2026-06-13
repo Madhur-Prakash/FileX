@@ -414,6 +414,8 @@ filex sp report.pdf -o report_split/ --pages-per-file 3
 
 Supports PDF, images (JPEG, PNG, WebP, BMP, TIFF), DOCX, and video (MP4, MOV, AVI, MKV…).
 
+Two modes are available: **quality-based** (choose a quality level) and **target size** (specify a maximum output size in MB).
+
 A real-time progress bar is shown during compression:
 
 ```
@@ -477,7 +479,37 @@ For **DOCX**, embedded media in `word/media/` is re-encoded and the ZIP containe
 
 For **images**, the file is re-encoded by Pillow at the given quality (PNG uses lossless compression levels).
 
-For **video**, ffmpeg re-encodes using H.264 + AAC (`libx264`) or VP9 + Opus for `.webm`. The quality value maps to H.264 CRF (quality 100 → CRF 18 near-lossless, quality 85 → CRF 21, quality 65 → CRF 25, quality 40 → CRF 31). At quality below 50 the resolution is also scaled down to a maximum of 720p, which is the biggest lever for file size. The `slow` encoder preset is used for 20–30% better compression than the ffmpeg default at the same quality level. Audio bitrate is 128 kbps for quality ≥ 70, 96 kbps below that. Requires `ffmpeg` to be installed and on your PATH.
+For **video**, ffmpeg encodes at a target bitrate derived from `quality%` of the original bitrate, guaranteeing a smaller output. At quality below 50 the resolution is also scaled down to a maximum of 720p. Requires `ffmpeg` to be installed and on your PATH.
+
+#### `--target-size` flag
+
+Automatically selects compression settings to fit within a given file size. Mutually exclusive with `--quality`.
+
+```bash
+# Video — compress to under 20 MB
+filex compress clip.mp4 --target-size 20 -o clip_small.mp4
+
+# PDF — compress to under 5 MB
+filex compress report.pdf --target-size 5 -o report_small.pdf
+
+# Image — compress to under 2 MB
+filex compress photo.jpg --target-size 2 -o photo_small.jpg
+
+# DOCX — compress to under 10 MB
+filex compress document.docx --target-size 10 -o document_small.docx
+```
+
+- **Video** — calculates the exact bitrate needed for the target size from the video duration: `target_bps = (target_bytes × 8) / duration_s`. Single encode pass.
+- **PDF / DOCX / Image** — steps through quality levels `85 → 70 → 55 → 40 → 25 → 10`, stopping as soon as the output fits within the target.
+- If the file already fits within the target, it is copied as-is.
+
+The result message tells you whether the target was reached:
+
+```
+Compressed clip.mp4: 45.2 MB → 18.7 MB (59% smaller, fits within 20 MB)
+```
+
+> `--target-size` and `--quality` cannot be used together.
 
 ### Excel to PDF
 
@@ -816,19 +848,31 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - OCR / Extract Text
 - Exit
 
+### Compress File flow
+
+The interactive compress flow walks you through these steps in order:
+
+1. **File path** — enter or browse to the file. The original file size is shown immediately after selection.
+2. **Compression mode** — choose between:
+   - *Quality-based* — pick a quality preset (Structure only / Maximum / High / Medium / Low)
+   - *Target file size* — enter a maximum output size in MB (e.g. `20`); settings are calculated automatically
+3. **Output path** — defaults to `<original_name>_compressed.<ext>` in the same folder
+
+`Esc` at step 2 (mode, quality, or MB prompt) steps back to the previous prompt. `Esc` at step 1 returns to the main menu.
+
 ### Navigation
 
 | Key | Action |
 |-----|--------|
 | `↑` / `↓` | Move between menu options |
 | `Enter` | Select an operation |
-| `Esc` | Go back to the menu from any prompt mid-operation |
+| `Esc` | Step back one prompt, or return to menu from the first prompt |
 | `Esc` on the main menu | Exit FileX |
 
 ### Behaviour
 
 - After a task completes successfully the tool exits automatically.
-- Pressing `Esc` at any file path or password prompt cancels the current operation and returns to the menu so you can pick a different one.
+- Pressing `Esc` steps back one level: from a sub-prompt back to the previous choice, or from the first prompt back to the main menu.
 - Selecting **Exit** or pressing `Esc` on the main menu prints `Goodbye!` and exits.
 
 ## Notes

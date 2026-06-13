@@ -80,6 +80,9 @@ def compress_pdf(
                     pil_img = pil_img.convert("RGB")
                 buf = io.BytesIO()
                 pil_img.save(buf, format="JPEG", quality=quality, optimize=True)
+                # Only replace if re-encoded stream is actually smaller
+                if len(buf.getvalue()) >= len(img_info["image"]):
+                    continue
                 doc.update_stream(xref, buf.getvalue(), compress=False)
                 doc.xref_set_key(xref, "Filter", "/DCTDecode")
                 colorspace = "/DeviceGray" if pil_img.mode == "L" else "/DeviceRGB"

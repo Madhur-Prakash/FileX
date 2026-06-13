@@ -23,19 +23,22 @@ def compress_image(
     on_progress: Callable[[int, int], None] | None = None,
 ) -> None:
     ensure_parent(output_path)
-    with Image.open(input_path) as img:
+    orig_bytes = input_path.read_bytes()
+    with Image.open(io.BytesIO(orig_bytes)) as img:
         suffix = output_path.suffix.lower()
+        buf = io.BytesIO()
         if suffix in (".jpg", ".jpeg"):
             out = img.convert("RGB") if img.mode not in ("RGB", "L") else img
-            out.save(output_path, format="JPEG", quality=quality, optimize=True)
+            out.save(buf, format="JPEG", quality=quality, optimize=True)
         elif suffix == ".webp":
-            img.save(output_path, format="WEBP", quality=quality, method=6)
+            img.save(buf, format="WEBP", quality=quality, method=6)
         elif suffix == ".png":
-            # PNG is lossless; map quality to compress_level (higher quality → less compression)
             compress_level = max(1, min(9, 9 - round(quality * 8 / 100)))
-            img.save(output_path, format="PNG", optimize=True, compress_level=compress_level)
+            img.save(buf, format="PNG", optimize=True, compress_level=compress_level)
         else:
-            img.save(output_path, optimize=True)
+            img.save(buf, optimize=True)
+    compressed = buf.getvalue()
+    output_path.write_bytes(compressed if len(compressed) < len(orig_bytes) else orig_bytes)
     if on_progress:
         on_progress(1, 1)
 
@@ -64,7 +67,9 @@ def compress_docx(
                                 out.save(buf, format="JPEG", quality=quality, optimize=True)
                             else:
                                 pil_img.save(buf, format=pil_img.format or "PNG", optimize=True)
-                            data = buf.getvalue()
+                            # Only replace if re-encoded bytes are actually smaller
+                            if len(buf.getvalue()) < len(data):
+                                data = buf.getvalue()
                         except Exception:
                             pass
                 dst.writestr(item, data)

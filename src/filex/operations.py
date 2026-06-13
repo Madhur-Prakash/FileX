@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -42,6 +43,47 @@ def _resolve_source(value: str) -> Path:
     if not path.exists():
         raise ConvertXError(f"File not found: {path}")
     return path
+
+
+def _compress_to_target_size(
+    source: Path,
+    output_path: Path,
+    suffix: str,
+    target_bytes: int,
+    on_progress: Callable[[int, int], None] | None,
+) -> int:
+    """Compress source towards target_bytes. Returns achieved output size in bytes."""
+    if suffix in VIDEO_EXTS:
+        from .services.video_tools import _find_ffmpeg, _probe_video_info
+
+        ffmpeg = _find_ffmpeg()
+        duration_ms, orig_video_bps, orig_audio_bps = _probe_video_info(source, ffmpeg)
+        duration_s = duration_ms / 1000
+
+        if duration_s > 0 and orig_video_bps > 0:
+            # Reserve a fixed audio budget, give the rest to video
+            target_audio_bps = max(32_000, min(128_000, orig_audio_bps or 128_000))
+            target_total_bps = int((target_bytes * 8) / duration_s)
+            target_video_bps = max(50_000, target_total_bps - target_audio_bps)
+            quality = max(1, min(99, int(target_video_bps * 100 / orig_video_bps)))
+        else:
+            quality = 50
+
+        compress_video(source, output_path, quality=quality, on_progress=on_progress)
+
+    else:
+        for quality in [85, 70, 55, 40, 25, 10]:
+            if suffix == ".pdf":
+                compress_pdf(source, output_path, quality=quality, on_progress=on_progress)
+            elif suffix in _IMAGE_EXTS:
+                compress_image(source, output_path, quality=quality, on_progress=on_progress)
+            elif suffix == ".docx":
+                compress_docx(source, output_path, quality=quality, on_progress=on_progress)
+
+            if output_path.stat().st_size <= target_bytes:
+                break
+
+    return output_path.stat().st_size
 
 
 def run_operation(
@@ -88,33 +130,63 @@ def run_operation(
 
     if command == "compress":
         source = _resolve_source(args.input)
-        quality = max(1, min(100, getattr(args, "quality", 85)))
         suffix = source.suffix.lower()
+        target_size_mb = getattr(args, "target_size_mb", None)
 
         if suffix == ".pdf":
             output_path = _resolve_output_path(args.output, default_output_path(source, ".pdf"))
-            prepare_output_path(output_path)
-            orig_size = source.stat().st_size
-            compress_pdf(source, output_path, quality=quality, on_progress=on_progress)
         elif suffix in _IMAGE_EXTS:
             output_path = _resolve_output_path(args.output, default_output_path(source, suffix))
-            prepare_output_path(output_path)
-            orig_size = source.stat().st_size
-            compress_image(source, output_path, quality=quality, on_progress=on_progress)
         elif suffix == ".docx":
             output_path = _resolve_output_path(args.output, default_output_path(source, ".docx"))
-            prepare_output_path(output_path)
-            orig_size = source.stat().st_size
-            compress_docx(source, output_path, quality=quality, on_progress=on_progress)
         elif suffix in VIDEO_EXTS:
             output_path = _resolve_output_path(args.output, default_output_path(source, suffix))
-            prepare_output_path(output_path)
-            orig_size = source.stat().st_size
-            compress_video(source, output_path, quality=quality, on_progress=on_progress)
         else:
             raise UnsupportedFormatError(f"Compress does not support {suffix!r} files — use PDF, DOCX, image, or video")
 
+        prepare_output_path(output_path)
+        orig_size = source.stat().st_size
+
+        if target_size_mb is not None:
+            target_bytes = int(target_size_mb * 1024 * 1024)
+            if orig_size <= target_bytes:
+                shutil.copy2(source, output_path)
+                return OperationResult(
+                    [output_path],
+                    f"{source.name} is already within {target_size_mb} MB ({_fmt_size(orig_size)}) — copied as-is",
+                )
+            new_size = _compress_to_target_size(source, output_path, suffix, target_bytes, on_progress)
+            if new_size >= orig_size:
+                shutil.copy2(source, output_path)
+                return OperationResult(
+                    [output_path],
+                    f"Compressed {source.name}: {_fmt_size(orig_size)} (compression produced no reduction — original copied as-is)",
+                )
+            pct = max(0, 100 - round(new_size * 100 / orig_size)) if orig_size else 0
+            fits_msg = f"fits within {target_size_mb} MB" if new_size <= target_bytes else f"target {target_size_mb} MB not reached"
+            return OperationResult(
+                [output_path],
+                f"Compressed {source.name}: {_fmt_size(orig_size)} → {_fmt_size(new_size)} ({pct}% smaller, {fits_msg})",
+            )
+
+        quality = max(1, min(100, getattr(args, "quality", 85)))
+
+        if suffix == ".pdf":
+            compress_pdf(source, output_path, quality=quality, on_progress=on_progress)
+        elif suffix in _IMAGE_EXTS:
+            compress_image(source, output_path, quality=quality, on_progress=on_progress)
+        elif suffix == ".docx":
+            compress_docx(source, output_path, quality=quality, on_progress=on_progress)
+        elif suffix in VIDEO_EXTS:
+            compress_video(source, output_path, quality=quality, on_progress=on_progress)
+
         new_size = output_path.stat().st_size
+        if new_size >= orig_size:
+            shutil.copy2(source, output_path)
+            return OperationResult(
+                [output_path],
+                f"Compressed {source.name}: {_fmt_size(orig_size)} (already optimal — original copied as-is)",
+            )
         pct = max(0, 100 - round(new_size * 100 / orig_size)) if orig_size else 0
         return OperationResult([output_path], f"Compressed {source.name}: {_fmt_size(orig_size)} → {_fmt_size(new_size)} ({pct}% smaller)")
 

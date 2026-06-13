@@ -5,13 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
-from InquirerPy.inquirer import select, secret, filepath
+from InquirerPy.inquirer import select, secret, filepath, text
 from rich.console import Console
 from rich.panel import Panel
 from tqdm import tqdm
 
 from .discovery import discover_input
-from .operations import run_operation
+from .operations import _fmt_size, run_operation
 
 console = Console()
 
@@ -127,6 +127,9 @@ def _run(args: SimpleNamespace, status: str):
     def on_progress(completed: int, total: int) -> None:
         if total > 0:
             pct = min(100, round(completed * 100 / total))
+            if pct < last[0]:  # new compression attempt started — reset bar
+                bar.reset()
+                last[0] = 0
             bar.update(pct - last[0])
             last[0] = pct
 
@@ -342,31 +345,81 @@ _QUALITY_PRESETS = [
 
 
 def _compress_interactive() -> int:
-    """Compress a PDF, image, or DOCX."""
+    """Compress a PDF, image, DOCX, or video."""
     console.print(Panel("[bold]Compress File[/bold]"))
 
     file_path = _filepath_input("Enter PDF, image, DOCX, or video path:")
     if not file_path:
         return 1
 
+    file_size = Path(file_path).stat().st_size
+    console.print(f"  [bold cyan]Original size: [bold]{_fmt_size(file_size)}[/bold][/bold cyan]")
+
     _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
-    try:
-        quality_label = select(
-            message="Compression quality:",
-            choices=[label for label, _ in _QUALITY_PRESETS],
-            keybindings=_ESC,
-        ).execute()
-    except KeyboardInterrupt:
-        raise _GoBack
-    quality = next(q for label, q in _QUALITY_PRESETS if label == quality_label)
+
+    target_size_mb = None
+    quality = 85
+
+    while True:
+        try:
+            mode = select(
+                message="Compression mode:",
+                choices=["Quality-based", "Target file size"],
+                keybindings=_ESC,
+            ).execute()
+        except KeyboardInterrupt:
+            raise _GoBack
+
+        if mode == "Target file size":
+            back = False
+            while True:
+                try:
+                    raw = text(
+                        message="Target size in MB (e.g. 20):",
+                        keybindings=_ESC,
+                    ).execute()
+                except KeyboardInterrupt:
+                    back = True
+                    break
+                try:
+                    val = float(raw.strip())
+                    if val <= 0:
+                        console.print("[red]Size must be greater than 0.[/red]")
+                        continue
+                    target_size_mb = val
+                    break
+                except ValueError:
+                    console.print("[red]Please enter a number, e.g. 20 or 4.5[/red]")
+            if back:
+                continue  # Esc at MB prompt → re-show mode selection
+        else:
+            try:
+                quality_label = select(
+                    message="Compression quality:",
+                    choices=[label for label, _ in _QUALITY_PRESETS],
+                    keybindings=_ESC,
+                ).execute()
+            except KeyboardInterrupt:
+                continue  # Esc at quality preset → re-show mode selection
+            quality = next(q for label, q in _QUALITY_PRESETS if label == quality_label)
+
+        break  # valid input received — proceed
 
     stem = Path(file_path).stem
     suffix = Path(file_path).suffix
     default_out = str(Path(file_path).parent / f"{stem}_compressed{suffix}")
     output_path = _filepath_input("Output path:", default=default_out)
 
-    args = SimpleNamespace(command="compress", input=file_path, output=output_path or default_out, quality=quality, verbose=False)
-    result = _run(args, "Compressing…")
+    args = SimpleNamespace(
+        command="compress",
+        input=file_path,
+        output=output_path or default_out,
+        quality=quality,
+        target_size_mb=target_size_mb,
+        verbose=False,
+    )
+    status = f"Compressing to {target_size_mb} MB…" if target_size_mb else "Compressing…"
+    result = _run(args, status)
 
     console.print()
     console.print(Panel(f"[bold green]Compression Complete[/bold green]\n{result.message}"))

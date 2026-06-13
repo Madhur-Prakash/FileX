@@ -9,6 +9,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Compress to target size** — new `--target-size <MB>` flag on the `compress` / `cmp` command, and a matching mode in the interactive `Compress File` flow. `--target-size` and `--quality` are mutually exclusive. The tool calculates compression settings automatically:
+  - **Video**: derives exact bitrate from `(target_bytes × 8) / duration_s`, giving a single precise encode pass.
+  - **PDF / DOCX / Image**: steps through quality levels `[85 → 70 → 55 → 40 → 25 → 10]`, stopping as soon as the output fits.
+  - If the file already fits within the target, it is copied as-is with an informational message.
+  - Result message reports whether the target was reached, e.g. `fits within 20 MB` or `target 20 MB not reached`.
+- **Original size display** — the interactive compress flow now shows the file's current size immediately after path selection, so you can make an informed choice before picking a mode.
 - **Real-time compression progress bar** — the interactive `Compress File` flow now displays a live tqdm progress bar with percentage and elapsed time instead of a static spinner:
   ```
   Compressing…  67%|████████████████████░░░░░░░░░░| [00:04]

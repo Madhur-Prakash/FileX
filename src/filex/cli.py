@@ -45,9 +45,12 @@ def build_parser() -> argparse.ArgumentParser:
     compress_parser = subparsers.add_parser("compress", aliases=["cmp"], help="Reduce file size of a PDF, image, DOCX, or video")
     compress_parser.add_argument("input", help="PDF, image (JPEG/PNG/WebP/BMP/TIFF), DOCX, or video (MP4/MOV/AVI/MKV…) file to compress")
     compress_parser.add_argument("-o", "--output", help="Output file path")
-    compress_parser.add_argument("--quality", type=int, default=85, metavar="1-100",
-                                 help="Image quality for lossy compression (default: 85; 100 = structure-only, no image re-encoding)")
-    compress_parser.set_defaults(command="compress")
+    compress_mode = compress_parser.add_mutually_exclusive_group()
+    compress_mode.add_argument("--quality", type=int, default=85, metavar="1-100",
+                               help="Image quality for lossy compression (default: 85; 100 = structure-only, no image re-encoding)")
+    compress_mode.add_argument("--target-size", dest="target_size_mb", type=float, metavar="MB",
+                               help="Compress to fit within this size in MB (e.g. 20). Auto-selects settings; mutually exclusive with --quality")
+    compress_parser.set_defaults(command="compress", target_size_mb=None)
 
     excel_parser = subparsers.add_parser("excel-to-pdf", aliases=["etp"], help="Convert Excel workbooks to PDF")
     excel_parser.add_argument("input", help="Excel workbook to convert")
