@@ -788,4 +788,4 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 
 ## License
 
-This project is **not open source**. All rights reserved by the original author. Any use — including personal or private use — requires explicit prior written approval from the author. See the [LICENSE](LICENSE) file for details.
+This project is **not open source**. All rights reserved by the original author. Any use — including personal or private use — requires explicit prior written approval from the author. See the [LICENSE](LICENSE.md) file for details.
