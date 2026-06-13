@@ -118,7 +118,7 @@ def _run(args: SimpleNamespace, status: str):
         total=100,
         desc=status,
         unit="%",
-        bar_format="{desc}: {percentage:3.0f}%|{bar:30}| [{elapsed}]",
+        bar_format="{desc} {percentage:3.0f}%|{bar:30}| [{elapsed}]",
         colour="cyan",
         leave=False,
     )

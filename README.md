@@ -417,7 +417,7 @@ Supports PDF, images (JPEG, PNG, WebP, BMP, TIFF), DOCX, and video (MP4, MOV, AV
 A real-time progress bar is shown during compression:
 
 ```
-Compressing…:  67%|████████████████████░░░░░░░░░░| [00:04]
+Compressing…  67%|████████████████████░░░░░░░░░░| [00:04]
 ```
 
 - **PDF** — progress tracks each embedded image object processed

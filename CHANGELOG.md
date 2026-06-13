@@ -11,7 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Real-time compression progress bar** — the interactive `Compress File` flow now displays a live tqdm progress bar with percentage and elapsed time instead of a static spinner:
   ```
-  Compressing…:  67%|████████████████████░░░░░░░░░░| [00:04]
+  Compressing…  67%|████████████████████░░░░░░░░░░| [00:04]
   ```
 - `tqdm >= 4.66` added as a runtime dependency.
 
