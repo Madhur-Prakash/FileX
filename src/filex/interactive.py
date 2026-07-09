@@ -481,10 +481,17 @@ def _img_convert_interactive() -> int:
     if not file_path:
         return 1
 
-    is_svg = Path(file_path).suffix.lower() == ".svg"
+    source_ext = Path(file_path).suffix.lower().lstrip(".")
+    is_svg = source_ext == "svg"
 
-    default_out = str(Path(file_path).parent / f"{Path(file_path).stem}_converted.png")
-    output_path = _filepath_input("Output image path (extension selects the format):", default=default_out)
+    target_choices = [ext for ext in ("jpg", "png", "webp", "bmp", "tiff") if ext != source_ext]
+    try:
+        target_ext = select(message="Convert to format:", choices=target_choices).execute()
+    except KeyboardInterrupt:
+        raise _GoBack
+
+    default_out = str(Path(file_path).parent / f"{Path(file_path).stem}_converted.{target_ext}")
+    output_path = _filepath_input("Output image path:", default=default_out)
     out = output_path or default_out
 
     scale = 2.0
