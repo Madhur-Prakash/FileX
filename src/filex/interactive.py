@@ -222,7 +222,8 @@ def _handle_operation(operation: str) -> int:
 
 _CONVERT_SUMMARY = """\
   [bold green]PDF[/bold green]      →  [bold #eb8034]DOCX, TXT, Image (PNG per page)[/bold #eb8034]
-  [bold green]Image[/bold green]    →  [bold #eb8034]PDF, DOCX (JPEG · PNG · BMP · TIFF · WebP)[/bold #eb8034]
+  [bold green]Image[/bold green]    →  [bold #eb8034]PDF, DOCX, JPG · PNG · WEBP · BMP · TIFF[/bold #eb8034]
+  [bold green]SVG[/bold green]      →  [bold #eb8034]JPG · PNG · WEBP · BMP · TIFF (rasterized)[/bold #eb8034]
   [bold green]DOCX[/bold green]     →  [bold #eb8034]PDF[/bold #eb8034]
   [bold green]XLSX[/bold green]     →  [bold #eb8034]PDF[/bold #eb8034]  [bold #eb8034](also XLS · XLSM)[/bold #eb8034]"""
 
@@ -243,7 +244,7 @@ def _convert_interactive() -> int:
 
     console.print(f"[green][OK][/green] Detected: [cyan]{discovered.path.name}[/cyan] ([yellow]{discovered.input_format}[/yellow])")
 
-    conversions = _get_conversions(discovered.input_format)
+    conversions = _get_conversions(discovered.input_format, discovered.path.suffix.lower().lstrip("."))
     if not conversions:
         console.print(f"[red]No converters for {discovered.input_format}[/red]")
         return 1
@@ -587,12 +588,14 @@ def _ocr_interactive() -> int:
     return 0
 
 
-def _get_conversions(input_format: str) -> list[tuple[str, str]]:
+def _get_conversions(input_format: str, source_ext: str = "") -> list[tuple[str, str]]:
     """Get available conversions for a format."""
     conversions: dict[str, list[str]] = {
         "pdf": ["docx", "txt", "image"],
-        "image": ["pdf", "docx"],
+        "image": ["pdf", "docx", "jpg", "png", "webp", "bmp", "tiff"],
+        "svg": ["png", "jpg", "webp", "bmp", "tiff"],
         "docx": ["pdf"],
         "xlsx": ["pdf"],
     }
-    return [(input_format, dst) for dst in conversions.get(input_format, [])]
+    targets = [dst for dst in conversions.get(input_format, []) if dst != source_ext]
+    return [(input_format, dst) for dst in targets]

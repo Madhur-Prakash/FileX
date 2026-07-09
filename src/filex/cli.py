@@ -72,6 +72,15 @@ def build_parser() -> argparse.ArgumentParser:
     pdf_to_image_parser.add_argument("-o", "--output-dir", help="Directory to write image files")
     pdf_to_image_parser.set_defaults(command="pdf-to-image")
 
+    img_convert_parser = subparsers.add_parser(
+        "img-convert", aliases=["imgc"],
+        help="Convert between image formats (jpg, png, webp, bmp, tiff) and rasterize SVG",
+    )
+    img_convert_parser.add_argument("input", help="Image or SVG file to convert")
+    img_convert_parser.add_argument("-o", "--output", required=True, help="Output image file path (extension selects the target format)")
+    img_convert_parser.add_argument("--scale", type=float, default=2.0, help="Render scale for SVG sources (default: 2.0); ignored for raster sources")
+    img_convert_parser.set_defaults(command="img-convert")
+
     lock_parser = subparsers.add_parser("lock", aliases=["lk"], help="Encrypt a PDF")
     lock_parser.add_argument("input", help="PDF file to lock")
     lock_parser.add_argument("-o", "--output", help="Output PDF path")
@@ -311,7 +320,7 @@ def _handle_tesseract(args: argparse.Namespace, parser: argparse.ArgumentParser)
 _SUBCOMMANDS = {
     "convert", "c", "merge", "m", "split", "sp", "compress", "cmp",
     "excel-to-pdf", "etp", "word-to-pdf", "wtp", "image-to-pdf", "itp",
-    "pdf-to-image", "pti", "lock", "lk", "unlock", "ul", "ocr", "txt",
+    "pdf-to-image", "pti", "img-convert", "imgc", "lock", "lk", "unlock", "ul", "ocr", "txt",
     "config", "cfg", "tesseract", "ffmpeg", "libreoffice",
 }
 

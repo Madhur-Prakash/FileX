@@ -6,6 +6,7 @@ import unittest
 from PIL import Image
 from pypdf import PdfWriter
 
+from filex.exceptions import UnsupportedFormatError
 from filex.operations import run_operation
 
 
@@ -64,6 +65,54 @@ class OperationTests(unittest.TestCase):
             render_result = run_operation(SimpleNamespace(command="pdf-to-image", input=str(pdf_path), output_dir=str(base / "rendered")))
             self.assertGreaterEqual(len(render_result.output_paths), 1)
             self.assertTrue(render_result.output_paths[0].exists())
+
+    def test_img_convert_command(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir)
+            image_path = base / "photo.jpg"
+            self._make_image(image_path)
+
+            result = run_operation(SimpleNamespace(
+                command="img-convert",
+                input=str(image_path),
+                output=str(base / "photo.png"),
+                scale=2.0,
+            ))
+            self.assertTrue(result.output_paths[0].exists())
+            with Image.open(result.output_paths[0]) as img:
+                self.assertEqual(img.format, "PNG")
+
+    def test_convert_image_to_image_via_generic_convert(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir)
+            image_path = base / "photo.jpg"
+            self._make_image(image_path)
+
+            result = run_operation(SimpleNamespace(command="convert", input=str(image_path), output=str(base / "photo.png")))
+            self.assertTrue(result.output_paths[0].exists())
+            with Image.open(result.output_paths[0]) as img:
+                self.assertEqual(img.format, "PNG")
+
+    def test_convert_svg_to_png_via_generic_convert(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir)
+            svg_path = base / "icon.svg"
+            svg_path.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="red"/></svg>')
+
+            result = run_operation(SimpleNamespace(command="convert", input=str(svg_path), output=str(base / "icon.png")))
+            self.assertTrue(result.output_paths[0].exists())
+            with Image.open(result.output_paths[0]) as img:
+                self.assertEqual(img.format, "PNG")
+                self.assertEqual(img.size, (80, 80))
+
+    def test_convert_svg_without_output_raises(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir)
+            svg_path = base / "icon.svg"
+            svg_path.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>')
+
+            with self.assertRaises(UnsupportedFormatError):
+                run_operation(SimpleNamespace(command="convert", input=str(svg_path), output=None))
 
 
 if __name__ == "__main__":

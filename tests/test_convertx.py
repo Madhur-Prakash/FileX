@@ -28,6 +28,13 @@ class ConvertXTests(unittest.TestCase):
             discovered = discover_input(input_path)
             self.assertEqual(discovered.input_format, "pdf")
 
+    def test_discover_input_recognizes_svg(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            input_path = Path(tmpdir) / "icon.svg"
+            input_path.write_text('<svg xmlns="http://www.w3.org/2000/svg"></svg>')
+            discovered = discover_input(input_path)
+            self.assertEqual(discovered.input_format, "svg")
+
     def test_builtin_converter_registers(self) -> None:
         load_builtin_converters()
         converter_cls = registry.get("pdf", "docx")
@@ -46,6 +53,12 @@ class ConvertXTests(unittest.TestCase):
         self.assertEqual(parser.parse_args(["itp", "image.jpg"]).command, "image-to-pdf")
         self.assertEqual(parser.parse_args(["c", "input.pdf"]).command, "convert")
         self.assertEqual(parser.parse_args(["m", "a.pdf", "b.pdf"]).command, "merge")
+
+    def test_parser_img_convert_alias(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(["imgc", "icon.svg", "-o", "icon.png"])
+        self.assertEqual(args.command, "img-convert")
+        self.assertEqual(args.scale, 2.0)
 
 
 if __name__ == "__main__":

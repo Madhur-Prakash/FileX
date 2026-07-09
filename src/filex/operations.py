@@ -12,7 +12,7 @@ from .discovery import discover_input
 from .exceptions import ConvertXError, UnsupportedFormatError
 from .output import default_output_path, prepare_output_path
 from .converter import convert
-from .services.image_tools import compress_docx, compress_image, images_to_docx, images_to_pdf
+from .services.image_tools import compress_docx, compress_image, convert_image, images_to_docx, images_to_pdf
 from .services.video_tools import VIDEO_EXTS, compress_video
 from .services.ocr import extract_text_from_image
 from .services.pdf_tools import compress_pdf, extract_pdf_text, lock_pdf, merge_pdfs, split_pdf, unlock_pdf
@@ -102,13 +102,29 @@ def run_operation(
             convert(discovered.path, output_path, src_fmt, "docx")
         elif src_fmt == "image":
             dst_suffix = Path(args.output).suffix.lower() if args.output else ".pdf"
-            default_suffix = ".docx" if dst_suffix == ".docx" else ".pdf"
-            output_path = _resolve_output_path(args.output, default_output_path(discovered.path, default_suffix))
-            prepare_output_path(output_path)
-            if output_path.suffix.lower() == ".docx":
-                images_to_docx([discovered.path], output_path)
+            if dst_suffix in _IMAGE_EXTS:
+                output_path = _resolve_output_path(args.output, default_output_path(discovered.path, dst_suffix))
+                prepare_output_path(output_path)
+                convert_image(discovered.path, output_path)
             else:
-                images_to_pdf([discovered.path], output_path)
+                default_suffix = ".docx" if dst_suffix == ".docx" else ".pdf"
+                output_path = _resolve_output_path(args.output, default_output_path(discovered.path, default_suffix))
+                prepare_output_path(output_path)
+                if output_path.suffix.lower() == ".docx":
+                    images_to_docx([discovered.path], output_path)
+                else:
+                    images_to_pdf([discovered.path], output_path)
+        elif src_fmt == "svg":
+            if not args.output:
+                raise UnsupportedFormatError("SVG conversion requires -o/--output with a target image extension (e.g. .png)")
+            dst_suffix = Path(args.output).suffix.lower()
+            if dst_suffix not in _IMAGE_EXTS:
+                raise UnsupportedFormatError(
+                    f"Unsupported SVG conversion target: {dst_suffix or '<none>'} — use jpg, png, webp, bmp, or tiff"
+                )
+            output_path = _resolve_output_path(args.output, default_output_path(discovered.path, dst_suffix))
+            prepare_output_path(output_path)
+            convert_image(discovered.path, output_path)
         else:
             raise UnsupportedFormatError(f"Unsupported convert source: {discovered.path.suffix}")
         return OperationResult([output_path], f"Converted {discovered.path.name}")
@@ -210,6 +226,13 @@ def run_operation(
         prepare_output_path(output_path)
         images_to_pdf(image_paths, output_path)
         return OperationResult([output_path], f"Created PDF from {len(image_paths)} image(s)")
+
+    if command == "img-convert":
+        source = _resolve_source(args.input)
+        output_path = Path(args.output).expanduser().resolve()
+        prepare_output_path(output_path)
+        convert_image(source, output_path, svg_scale=getattr(args, "scale", 2.0))
+        return OperationResult([output_path], f"Converted {source.name} to {output_path.suffix.lstrip('.').upper()}")
 
     if command == "pdf-to-image":
         discovered = discover_input(args.input)

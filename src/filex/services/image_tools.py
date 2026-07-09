@@ -11,9 +11,72 @@ from docx import Document
 from docx.shared import Inches
 from PIL import Image
 
+from ..exceptions import UnsupportedFormatError
 from ..utils import ensure_parent
 
 _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff", ".tif"}
+_NO_ALPHA_EXTS = {".jpg", ".jpeg", ".bmp"}
+_SAVE_FORMAT = {
+    ".jpg": "JPEG",
+    ".jpeg": "JPEG",
+    ".png": "PNG",
+    ".webp": "WEBP",
+    ".bmp": "BMP",
+    ".tiff": "TIFF",
+    ".tif": "TIFF",
+}
+
+
+def _rasterize_svg(input_path: Path, scale: float) -> Image.Image:
+    import fitz
+
+    doc = fitz.open(str(input_path))
+    try:
+        page = doc[0]
+        pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=True)
+        mode = "RGBA" if pixmap.alpha else "RGB"
+        return Image.frombytes(mode, [pixmap.width, pixmap.height], pixmap.samples)
+    finally:
+        doc.close()
+
+
+def convert_image(
+    input_path: Path,
+    output_path: Path,
+    svg_scale: float = 2.0,
+) -> None:
+    dst_suffix = output_path.suffix.lower()
+    if dst_suffix not in _IMAGE_EXTS:
+        raise UnsupportedFormatError(
+            f"Unsupported image conversion target: {output_path.suffix or '<none>'}"
+        )
+
+    ensure_parent(output_path)
+
+    if input_path.suffix.lower() == ".svg":
+        image = _rasterize_svg(input_path, svg_scale)
+    else:
+        image = Image.open(input_path)
+
+    if image.mode not in ("RGB", "RGBA", "L"):
+        image = image.convert("RGBA")
+
+    if dst_suffix in _NO_ALPHA_EXTS and image.mode == "RGBA":
+        background = Image.new("RGB", image.size, (255, 255, 255))
+        background.paste(image, mask=image.split()[3])
+        image = background
+
+    save_kwargs: dict = {}
+    if dst_suffix in (".jpg", ".jpeg"):
+        if image.mode not in ("RGB", "L"):
+            image = image.convert("RGB")
+        save_kwargs = {"quality": 95, "optimize": True}
+    elif dst_suffix == ".webp":
+        save_kwargs = {"quality": 95, "method": 6}
+    elif dst_suffix == ".png":
+        save_kwargs = {"optimize": True}
+
+    image.save(output_path, format=_SAVE_FORMAT[dst_suffix], **save_kwargs)
 
 
 def compress_image(
