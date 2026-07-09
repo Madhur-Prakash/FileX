@@ -150,6 +150,7 @@ def interactive_mode() -> int:
         ("[*] Compress File",    "compress",      "Reduce size of PDF, image, DOCX, or video"),
         ("[*] Image to PDF",     "image-to-pdf",  "Convert JPG, PNG to PDF"),
         ("[*] PDF to Image",     "pdf-to-image",  "Render PDF pages as PNG images"),
+        ("[*] Convert Image Format", "img-convert", "Convert JPG, PNG, WebP, BMP, TIFF, or rasterize SVG"),
         ("[*] Excel to PDF",     "excel-to-pdf",  "Convert Excel workbooks to PDF"),
         ("[*] Word to PDF",      "word-to-pdf",   "Convert Word documents to PDF"),
         ("[*] Lock PDF",         "lock",          "Encrypt PDF with password"),
@@ -198,6 +199,7 @@ def _handle_operation(operation: str) -> int:
         "compress": _compress_interactive,
         "image-to-pdf": _image_to_pdf_interactive,
         "pdf-to-image": _pdf_to_image_interactive,
+        "img-convert": _img_convert_interactive,
         "excel-to-pdf": _excel_to_pdf_interactive,
         "word-to-pdf": _word_to_pdf_interactive,
         "lock": _lock_interactive,
@@ -463,6 +465,46 @@ def _pdf_to_image_interactive() -> int:
 
     console.print()
     console.print(Panel(f"[bold green]Rendering Complete: {len(result.output_paths)} images[/bold green]"))
+    return 0
+
+
+def _img_convert_interactive() -> int:
+    """Convert between image formats, or rasterize an SVG."""
+    console.print(Panel(
+        "[bold]Convert Image Format[/bold]\n\n"
+        "  Accepts either:\n"
+        "  • A JPG, PNG, WEBP, BMP, or TIFF image  →  converts to any other of those\n"
+        "  • An SVG file  →  rasterized into JPG, PNG, WEBP, BMP, or TIFF"
+    ))
+
+    file_path = _filepath_input("Enter file path (.jpg, .png, .webp, .bmp, .tiff, or .svg):")
+    if not file_path:
+        return 1
+
+    is_svg = Path(file_path).suffix.lower() == ".svg"
+
+    default_out = str(Path(file_path).parent / f"{Path(file_path).stem}_converted.png")
+    output_path = _filepath_input("Output image path (extension selects the format):", default=default_out)
+    out = output_path or default_out
+
+    scale = 2.0
+    if is_svg:
+        try:
+            raw_scale = console.input("SVG render scale (blank for default 2.0): ").strip()
+        except KeyboardInterrupt:
+            raise _GoBack
+        if raw_scale:
+            try:
+                scale = float(raw_scale)
+            except ValueError:
+                console.print("[yellow]Invalid scale, using default 2.0[/yellow]")
+
+    args = SimpleNamespace(command="img-convert", input=file_path, output=out, scale=scale, verbose=False)
+    result = _run(args, "Converting image…")
+
+    console.print()
+    console.print(Panel("[bold green]Conversion Complete[/bold green]"))
+    console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
     return 0
 
 

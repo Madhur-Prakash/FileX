@@ -5,10 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased]
+## [0.2.0](https://github.com/Madhur-Prakash/FileX/compare/v0.1.0...v0.2.0) - 2026-07-09
 
 ### Added
 
+- **Image format conversion** — new `img-convert` / `imgc` command (and generic `convert` support) for converting between JPG, PNG, WebP, BMP, and TIFF, plus rasterizing SVG:
+  - Converts between JPG, PNG, WebP, BMP, and TIFF, and rasterizes SVG files into any of those — via PyMuPDF, no new dependency.
+  - `-o`/`--output` selects the target format from its extension.
+  - `--scale` (default `2.0`) controls SVG render resolution.
+  - Transparent sources converted to formats without alpha support (JPG, BMP) are composited onto a white background instead of losing color data.
+  - Available as its own interactive menu entry (`Convert Image Format`) and folded into the interactive `Convert Format` flow. Accepts a raster image or an SVG file, only prompting for render scale when the input is SVG.
+  - `.svg` is now a recognized input format for discovery.
 - **Compress to target size** — new `--target-size <MB>` flag on the `compress` / `cmp` command, and a matching mode in the interactive `Compress File` flow. `--target-size` and `--quality` are mutually exclusive. The tool calculates compression settings automatically:
   - **Video**: derives exact bitrate from `(target_bytes × 8) / duration_s`, giving a single precise encode pass.
   - **PDF / DOCX / Image**: steps through quality levels `[85 → 70 → 55 → 40 → 25 → 10]`, stopping as soon as the output fits.
@@ -25,13 +32,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **PDF compression progress** — fires on every xref object iterated, giving smooth 0 → 100 % movement for image-heavy PDFs.
 - **DOCX compression progress** — fires on every ZIP entry, reflecting actual work done per file in the container.
-- **Video compression progress** — switched from `subprocess.run` (blocking, no progress) to `subprocess.Popen` with `-progress pipe:1`; progress is driven by ffmpeg's own `out_time_ms` output, giving true frame-by-frame accuracy. A pre-flight `_probe_duration_ms` call via `ffmpeg -i` establishes the total duration.
+- **Video compression progress** — switched from `subprocess.run` (blocking, no progress) to `subprocess.Popen` with `-progress pipe:1`:
+  - Progress is driven by ffmpeg's own `out_time_ms` output, giving true frame-by-frame accuracy.
+  - A pre-flight `_probe_duration_ms` call via `ffmpeg -i` establishes the total duration.
 - **Image compression progress** — fires a single callback after the Pillow save completes (image compression is a single-step operation with no internal sub-steps).
 - `on_progress(completed, total)` callback threaded through `run_operation` → each `compress_*` function so progress is reported without coupling the service layer to any specific UI library.
 
 ### Fixed
 
-- `out_time_ms` units bug: ffmpeg's `-progress` field is named `_ms` but carries **microseconds**. Dividing by 1 000 before comparing against the millisecond duration from `_probe_duration_ms` prevents the bar from jumping to 100 % on the very first progress event.
+- `out_time_ms` units bug:
+  - ffmpeg's `-progress` field is named `_ms` but carries **microseconds**.
+  - Dividing by 1 000 before comparing against the millisecond duration from `_probe_duration_ms` prevents the bar from jumping to 100 % on the very first progress event.
 - Malformed `progress_cmd` that duplicated the `-y` flag due to a stale slice of the original command list; rebuilt as `[ffmpeg, -progress, pipe:1, -nostats] + cmd[1:]`.
 
 ---

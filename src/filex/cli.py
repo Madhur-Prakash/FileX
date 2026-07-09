@@ -154,7 +154,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     lo_parser.set_defaults(command="libreoffice")
 
-    parser.add_argument("-v", "--version", action="version", version="%(prog)s 0.1.0", help="Show version")
+    parser.add_argument("-v", "--version", action="version", version="%(prog)s 0.2.0", help="Show version")
     parser.add_argument("--verbose", action="store_true", help="Show verbose logs")
     return parser
 

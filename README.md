@@ -321,6 +321,7 @@ filex --verbose convert report.pdf
 | Word | `.docx` |
 | Excel | `.xlsx` `.xls` `.xlsm` |
 | Image | `.jpg` `.jpeg` `.png` `.bmp` `.tiff` `.tif` `.webp` |
+| SVG | `.svg` (rasterizes to an image format only) |
 | Video | `.mp4` `.mov` `.avi` `.mkv` `.webm` `.m4v` `.flv` `.wmv` |
 
 ## Command Reference
@@ -345,7 +346,8 @@ Supported conversions:
 | Input | Output |
 |-------|--------|
 | PDF | DOCX, Image (PNG per page) |
-| Image (JPG, PNG, BMP, TIFF, WebP) | PDF, DOCX |
+| Image (JPG, PNG, BMP, TIFF, WebP) | PDF, DOCX, another image format |
+| SVG (`.svg`) | Image (JPG, PNG, WebP, BMP, TIFF) — rasterized |
 | DOCX (`.docx`) | PDF |
 | Excel (`.xlsx` `.xls` `.xlsm`) | PDF |
 
@@ -363,6 +365,12 @@ filex convert scan.png -o scan.pdf
 
 # Image → DOCX
 filex convert scan.jpg -o scan.docx
+
+# Image → Image
+filex convert photo.jpg -o photo.png
+
+# SVG → PNG (rasterized at 2x by default)
+filex convert icon.svg -o icon.png
 
 # DOCX → PDF  (requires LibreOffice or MS Word)
 filex word-to-pdf document.docx -o document.pdf
@@ -552,6 +560,31 @@ Alias:
 ```bash
 filex itp page1.png page2.jpg -o images.pdf
 ```
+
+### Image format conversion
+
+Convert between image formats (JPG, PNG, WebP, BMP, TIFF) and rasterize SVG files to any of those formats.
+
+```bash
+filex img-convert photo.jpg -o photo.png
+filex img-convert icon.svg -o icon.png
+```
+
+`-o`/`--output` is **required** — the target format is inferred from its extension.
+
+For SVG sources, `--scale` controls the output resolution (default **2.0**, i.e. the SVG's declared size × 2):
+
+```bash
+filex img-convert icon.svg -o icon@3x.png --scale 3
+```
+
+Alias:
+
+```bash
+filex imgc photo.jpg -o photo.png
+```
+
+> This is also available through the generic `convert` command (`filex convert photo.jpg -o photo.png`) and as its own **Convert Image Format** entry in the interactive menu. The interactive flow accepts either a raster image (JPG, PNG, WebP, BMP, TIFF) or an SVG file — it only asks for a render scale when the input is SVG.
 
 ### PDF to Image
 
@@ -841,6 +874,7 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - Compress File (PDF, image, DOCX, or video)
 - Image to PDF
 - PDF to Image
+- Convert Image Format
 - Excel to PDF
 - Word to PDF
 - Lock PDF
