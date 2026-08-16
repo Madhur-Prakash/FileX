@@ -586,6 +586,43 @@ filex imgc photo.jpg -o photo.png
 
 > This is also available through the generic `convert` command (`filex convert photo.jpg -o photo.png`) and as its own **Convert Image Format** entry in the interactive menu. The interactive flow accepts either a raster image (JPG, PNG, WebP, BMP, TIFF) or an SVG file — it only asks for a render scale when the input is SVG.
 
+### Remove background
+
+Remove the background from a photo (JPG, PNG, WebP, BMP, or TIFF), producing a cutout with a transparent background.
+
+```bash
+filex remove-bg photo.jpg -o photo_nobg.png
+```
+
+If `-o` is omitted, the output is saved as `<stem>.png` in your **current working directory**. The output format **must** support transparency — `.png`, `.webp`, or `.tiff` — since `.jpg` and `.bmp` cannot represent a transparent background.
+
+Alias:
+
+```bash
+filex rbg photo.jpg -o photo_nobg.png
+```
+
+> The first run downloads a background-removal model (~176 MB, via [rembg](https://github.com/danielgatis/rembg)) and caches it locally — an internet connection is required only once. See [Notes](#notes).
+
+### Change background color
+
+Replace a photo's background with a solid color — either a named color (e.g. `red`) or a hex code (e.g. `#ff5733`).
+
+```bash
+filex change-bg photo.jpg -o photo_bg.png --color red
+filex change-bg photo.jpg -o photo_bg.png --color "#ff5733"
+```
+
+If `-o` is omitted, the output is saved as `<stem>.png` in your **current working directory**. Unlike `remove-bg`, the output can be any supported image format (JPG, PNG, WebP, BMP, TIFF) since the background is now a solid, opaque color.
+
+Alias:
+
+```bash
+filex cbg photo.jpg -o photo_bg.png --color red
+```
+
+> Uses the same background-removal model as `remove-bg` under the hood, then composites the cutout onto the chosen solid color.
+
 ### PDF to Image
 
 ```bash
@@ -875,6 +912,8 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - Image to PDF
 - PDF to Image
 - Convert Image Format
+- Remove Background
+- Change Background Color
 - Excel to PDF
 - Word to PDF
 - Lock PDF
@@ -915,6 +954,7 @@ The interactive compress flow walks you through these steps in order:
 - **OCR** requires Tesseract — see [Installing Tesseract](#installing-tesseract).
 - **Video compression** requires ffmpeg — see [Installing ffmpeg](#installing-ffmpeg).
 - **Word / Excel to PDF** uses MS Office automation when available, otherwise LibreOffice — see [Installing LibreOffice](#installing-libreoffice).
+- **Background removal / background color change** (`remove-bg`, `change-bg`) uses the [rembg](https://github.com/danielgatis/rembg) library. On first use it downloads a ~176 MB model file to `~/.u2net/` — this requires an internet connection once; every run after that is fully offline and reuses the cached model.
 - Use `filex config check` to verify all three tools are found and see where each was resolved from.
 - **Windows / OneDrive users:** always install with `uv pip install .` or `uv pip install -e .`. Standard `pip install` fails on paths containing spaces or OneDrive reparse points.
 

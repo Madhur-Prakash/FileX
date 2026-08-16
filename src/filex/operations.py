@@ -12,6 +12,7 @@ from .discovery import discover_input
 from .exceptions import ConvertXError, UnsupportedFormatError
 from .output import default_output_path, prepare_output_path
 from .converter import convert
+from .services.background_tools import change_background, remove_background
 from .services.image_tools import compress_docx, compress_image, convert_image, images_to_docx, images_to_pdf
 from .services.video_tools import VIDEO_EXTS, compress_video
 from .services.ocr import extract_text_from_image
@@ -233,6 +234,20 @@ def run_operation(
         prepare_output_path(output_path)
         convert_image(source, output_path, svg_scale=getattr(args, "scale", 2.0))
         return OperationResult([output_path], f"Converted {source.name} to {output_path.suffix.lstrip('.').upper()}")
+
+    if command == "remove-bg":
+        source = _resolve_source(args.input)
+        output_path = _resolve_output_path(args.output, default_output_path(source, ".png"))
+        prepare_output_path(output_path)
+        remove_background(source, output_path)
+        return OperationResult([output_path], f"Removed background from {source.name}")
+
+    if command == "change-bg":
+        source = _resolve_source(args.input)
+        output_path = _resolve_output_path(args.output, default_output_path(source, ".png"))
+        prepare_output_path(output_path)
+        change_background(source, output_path, args.color)
+        return OperationResult([output_path], f"Changed background of {source.name} to {args.color}")
 
     if command == "pdf-to-image":
         discovered = discover_input(args.input)

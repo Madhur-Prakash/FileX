@@ -81,6 +81,23 @@ def build_parser() -> argparse.ArgumentParser:
     img_convert_parser.add_argument("--scale", type=float, default=2.0, help="Render scale for SVG sources (default: 2.0); ignored for raster sources")
     img_convert_parser.set_defaults(command="img-convert")
 
+    remove_bg_parser = subparsers.add_parser(
+        "remove-bg", aliases=["rbg"],
+        help="Remove the background from a photo",
+    )
+    remove_bg_parser.add_argument("input", help="Image file (jpg, png, webp, bmp, tiff) to remove the background from")
+    remove_bg_parser.add_argument("-o", "--output", help="Output image path — must be .png, .webp, or .tiff (needs transparency)")
+    remove_bg_parser.set_defaults(command="remove-bg")
+
+    change_bg_parser = subparsers.add_parser(
+        "change-bg", aliases=["cbg"],
+        help="Replace a photo's background with a solid color",
+    )
+    change_bg_parser.add_argument("input", help="Image file (jpg, png, webp, bmp, tiff) to change the background of")
+    change_bg_parser.add_argument("-o", "--output", help="Output image path")
+    change_bg_parser.add_argument("--color", required=True, help="Solid color name (e.g. 'red') or hex code (e.g. '#ff5733')")
+    change_bg_parser.set_defaults(command="change-bg")
+
     lock_parser = subparsers.add_parser("lock", aliases=["lk"], help="Encrypt a PDF")
     lock_parser.add_argument("input", help="PDF file to lock")
     lock_parser.add_argument("-o", "--output", help="Output PDF path")
@@ -320,7 +337,8 @@ def _handle_tesseract(args: argparse.Namespace, parser: argparse.ArgumentParser)
 _SUBCOMMANDS = {
     "convert", "c", "merge", "m", "split", "sp", "compress", "cmp",
     "excel-to-pdf", "etp", "word-to-pdf", "wtp", "image-to-pdf", "itp",
-    "pdf-to-image", "pti", "img-convert", "imgc", "lock", "lk", "unlock", "ul", "ocr", "txt",
+    "pdf-to-image", "pti", "img-convert", "imgc", "remove-bg", "rbg", "change-bg", "cbg",
+    "lock", "lk", "unlock", "ul", "ocr", "txt",
     "config", "cfg", "tesseract", "ffmpeg", "libreoffice",
 }
 

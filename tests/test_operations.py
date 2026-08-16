@@ -114,6 +114,30 @@ class OperationTests(unittest.TestCase):
             with self.assertRaises(UnsupportedFormatError):
                 run_operation(SimpleNamespace(command="convert", input=str(svg_path), output=None))
 
+    def test_remove_bg_command(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir)
+            image_path = base / "photo.jpg"
+            self._make_image(image_path)
+
+            result = run_operation(SimpleNamespace(command="remove-bg", input=str(image_path), output=str(base / "photo_nobg.png")))
+            self.assertTrue(result.output_paths[0].exists())
+            with Image.open(result.output_paths[0]) as img:
+                self.assertEqual(img.format, "PNG")
+                self.assertEqual(img.mode, "RGBA")
+
+    def test_change_bg_command(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir)
+            image_path = base / "photo.jpg"
+            self._make_image(image_path)
+
+            result = run_operation(SimpleNamespace(command="change-bg", input=str(image_path), output=str(base / "photo_bg.png"), color="#00ff00"))
+            self.assertTrue(result.output_paths[0].exists())
+            with Image.open(result.output_paths[0]) as img:
+                self.assertEqual(img.format, "PNG")
+                self.assertEqual(img.mode, "RGB")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Remove background** — new `remove-bg` / `rbg` command:
+  - Removes the background from a JPG, PNG, WebP, BMP, or TIFF photo, via the [rembg](https://github.com/danielgatis/rembg) library (no manual model setup — downloads and caches its model on first use, ~176 MB, then works fully offline).
+  - Output must be a format that supports transparency: `.png`, `.webp`, or `.tiff`.
+  - Available as its own **Remove Background** entry in the interactive menu.
+- **Change background color** — new `change-bg` / `cbg` command:
+  - Replaces a photo's background with a solid color — a named color (e.g. `red`) or a hex code (e.g. `#ff5733`), parsed via Pillow's `ImageColor`.
+  - Output can be any supported image format (JPG, PNG, WebP, BMP, TIFF), since the result is fully opaque.
+  - Available as its own **Change Background Color** entry in the interactive menu, offering a preset list of solid colors plus a custom hex/name entry option.
+  - Shares the same background-removal step as `remove-bg` before compositing onto the chosen color.
+- `rembg[cpu]` added as a runtime dependency (pulls in `onnxruntime` for CPU inference).
+
+---
+
 ## [0.2.0](https://github.com/Madhur-Prakash/FileX/compare/v0.1.0...v0.2.0) - 2026-07-09
 
 ### Added

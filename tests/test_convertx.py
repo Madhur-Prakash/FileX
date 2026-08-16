@@ -60,6 +60,17 @@ class ConvertXTests(unittest.TestCase):
         self.assertEqual(args.command, "img-convert")
         self.assertEqual(args.scale, 2.0)
 
+    def test_parser_remove_bg_alias(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(["rbg", "photo.jpg", "-o", "photo.png"])
+        self.assertEqual(args.command, "remove-bg")
+
+    def test_parser_change_bg_alias(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(["cbg", "photo.jpg", "-o", "photo.png", "--color", "red"])
+        self.assertEqual(args.command, "change-bg")
+        self.assertEqual(args.color, "red")
+
 
 if __name__ == "__main__":
     unittest.main()

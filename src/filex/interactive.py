@@ -11,7 +11,9 @@ from rich.panel import Panel
 from tqdm import tqdm
 
 from .discovery import discover_input
+from .exceptions import ConvertXError
 from .operations import _fmt_size, run_operation
+from .services.background_tools import parse_color
 
 console = Console()
 
@@ -151,6 +153,8 @@ def interactive_mode() -> int:
         ("[*] Image to PDF",     "image-to-pdf",  "Convert JPG, PNG to PDF"),
         ("[*] PDF to Image",     "pdf-to-image",  "Render PDF pages as PNG images"),
         ("[*] Convert Image Format", "img-convert", "Convert JPG, PNG, WebP, BMP, TIFF, or rasterize SVG"),
+        ("[*] Remove Background", "remove-bg",    "Remove the background from a photo"),
+        ("[*] Change Background Color", "change-bg", "Replace a photo's background with a solid color"),
         ("[*] Excel to PDF",     "excel-to-pdf",  "Convert Excel workbooks to PDF"),
         ("[*] Word to PDF",      "word-to-pdf",   "Convert Word documents to PDF"),
         ("[*] Lock PDF",         "lock",          "Encrypt PDF with password"),
@@ -158,7 +162,7 @@ def interactive_mode() -> int:
         ("[*] OCR/Extract Text", "ocr",           "Extract text from images or PDFs"),
         ("[x] Exit",             "exit",          "Quit FileX"),
     ]
-    choices = [f"{op[0]:26} {op[2]}" for op in operations]
+    choices = [f"{op[0]:30} {op[2]}" for op in operations]
 
     _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
 
@@ -200,6 +204,8 @@ def _handle_operation(operation: str) -> int:
         "image-to-pdf": _image_to_pdf_interactive,
         "pdf-to-image": _pdf_to_image_interactive,
         "img-convert": _img_convert_interactive,
+        "remove-bg": _remove_bg_interactive,
+        "change-bg": _change_bg_interactive,
         "excel-to-pdf": _excel_to_pdf_interactive,
         "word-to-pdf": _word_to_pdf_interactive,
         "lock": _lock_interactive,
@@ -511,6 +517,88 @@ def _img_convert_interactive() -> int:
 
     console.print()
     console.print(Panel("[bold green]Conversion Complete[/bold green]"))
+    console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
+    return 0
+
+
+def _remove_bg_interactive() -> int:
+    """Remove the background from a photo."""
+    console.print(Panel(
+        "[bold]Remove Background[/bold]\n\n"
+        "  Accepts a JPG, PNG, WEBP, BMP, or TIFF photo.\n"
+        "  Output must be a transparent format: PNG, WEBP, or TIFF."
+    ))
+
+    file_path = _filepath_input("Enter photo path:")
+    if not file_path:
+        return 1
+
+    default_out = str(Path(file_path).parent / f"{Path(file_path).stem}_nobg.png")
+    output_path = _filepath_input("Output image path:", default=default_out)
+    out = output_path or default_out
+
+    args = SimpleNamespace(command="remove-bg", input=file_path, output=out, verbose=False)
+    result = _run(args, "Removing background…")
+
+    console.print()
+    console.print(Panel("[bold green]Background Removed[/bold green]"))
+    console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
+    return 0
+
+
+_SOLID_COLORS = [
+    ("White", "white"), ("Black", "black"), ("Red", "red"), ("Green", "green"),
+    ("Blue", "blue"), ("Yellow", "yellow"), ("Cyan", "cyan"), ("Magenta", "magenta"),
+    ("Gray", "gray"), ("Orange", "orange"), ("Purple", "purple"), ("Pink", "pink"),
+    ("Brown", "brown"),
+]
+
+
+def _change_bg_interactive() -> int:
+    """Replace a photo's background with a solid color."""
+    console.print(Panel(
+        "[bold]Change Background Color[/bold]\n\n"
+        "  Accepts a JPG, PNG, WEBP, BMP, or TIFF photo.\n"
+        "  Pick a solid color, or enter your own hex code."
+    ))
+
+    file_path = _filepath_input("Enter photo path:")
+    if not file_path:
+        return 1
+
+    _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
+    color_choices = [label for label, _ in _SOLID_COLORS] + ["Custom (hex code or name)"]
+    try:
+        color_label = select(message="Background color:", choices=color_choices, keybindings=_ESC).execute()
+    except KeyboardInterrupt:
+        raise _GoBack
+
+    if color_label == "Custom (hex code or name)":
+        while True:
+            try:
+                raw_color = text(message="Enter color name or hex code (e.g. #ff5733):", keybindings=_ESC).execute()
+            except KeyboardInterrupt:
+                raise _GoBack
+            raw_color = raw_color.strip()
+            try:
+                parse_color(raw_color)
+            except ConvertXError:
+                console.print("[red]Unrecognized color — try a name like 'red' or a hex code like #ff5733[/red]")
+                continue
+            color = raw_color
+            break
+    else:
+        color = next(value for label, value in _SOLID_COLORS if label == color_label)
+
+    default_out = str(Path(file_path).parent / f"{Path(file_path).stem}_bg.png")
+    output_path = _filepath_input("Output image path:", default=default_out)
+    out = output_path or default_out
+
+    args = SimpleNamespace(command="change-bg", input=file_path, output=out, color=color, verbose=False)
+    result = _run(args, f"Changing background to {color}…")
+
+    console.print()
+    console.print(Panel("[bold green]Background Changed[/bold green]"))
     console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
     return 0
 
