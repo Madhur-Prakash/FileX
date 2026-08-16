@@ -95,9 +95,10 @@ def _collect_filepaths(noun: str) -> list[str]:
 
 def _optional_int_input(message: str, default: int = 1) -> int:
     """Prompt for a positive integer, falling back to default when left blank."""
+    _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
     while True:
         try:
-            value = console.input(f"{message} ").strip()
+            value = text(message=message, keybindings=_ESC).execute().strip()
         except KeyboardInterrupt:
             raise _GoBack
 
@@ -506,8 +507,9 @@ def _img_convert_interactive() -> int:
 
     scale = 2.0
     if is_svg:
+        _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
         try:
-            raw_scale = console.input("SVG render scale (blank for default 2.0): ").strip()
+            raw_scale = text(message="SVG render scale (blank for default 2.0):", keybindings=_ESC).execute().strip()
         except KeyboardInterrupt:
             raise _GoBack
         if raw_scale:
@@ -634,7 +636,7 @@ def _favicon_interactive() -> int:
         raise _GoBack
 
     try:
-        raw_extra = console.input("Add custom sizes (comma-separated, blank to skip): ").strip()
+        raw_extra = text(message="Add custom sizes (comma-separated, blank to skip):", keybindings=_ESC).execute().strip()
     except KeyboardInterrupt:
         raise _GoBack
 
