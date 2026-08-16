@@ -19,6 +19,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Available as its own **Change Background Color** entry in the interactive menu, offering a preset list of solid colors plus a custom hex/name entry option.
   - Shares the same background-removal step as `remove-bg` before compositing onto the chosen color.
 - `rembg[cpu]` added as a runtime dependency (pulls in `onnxruntime` for CPU inference).
+- **Favicon generation** — new `favicon` / `fav` command:
+  - Generates a multi-resolution Windows `.ico` from any image (JPG, PNG, WebP, BMP, TIFF, or SVG) via ImageMagick's `-define icon:auto-resize`.
+  - Non-PNG sources (including SVG, which is rasterized) are automatically normalized to PNG first, reusing the same conversion path as `img-convert`.
+  - Default sizes are `16,32,48,64,256`; override with `--sizes` (comma-separated pixel sizes).
+  - Available as its own **Generate Favicon** entry in the interactive menu, with a checkbox for size selection (defaults pre-checked) plus a custom-size text field.
+  - Progress is reported in two steps: PNG normalization, then `.ico` generation.
+- New `filex imagemagick set-path/check/unset-path` commands (and an `imagemagick-path` `config` key) to manage the ImageMagick binary path, following the same resolution order as `ffmpeg`/`libreoffice` (config → env var → PATH → default install locations). Folded into `filex config check` too.
 
 ---
 

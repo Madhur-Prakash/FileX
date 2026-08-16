@@ -98,6 +98,18 @@ def build_parser() -> argparse.ArgumentParser:
     change_bg_parser.add_argument("--color", required=True, help="Solid color name (e.g. 'red') or hex code (e.g. '#ff5733')")
     change_bg_parser.set_defaults(command="change-bg")
 
+    favicon_parser = subparsers.add_parser(
+        "favicon", aliases=["fav"],
+        help="Generate a multi-resolution .ico favicon from any image (via ImageMagick)",
+    )
+    favicon_parser.add_argument("input", help="Image or SVG file to build the favicon from")
+    favicon_parser.add_argument("-o", "--output", help="Output .ico path")
+    favicon_parser.add_argument(
+        "--sizes", default="16,32,48,64,256",
+        help="Comma-separated icon sizes in pixels (default: 16,32,48,64,256)",
+    )
+    favicon_parser.set_defaults(command="favicon")
+
     lock_parser = subparsers.add_parser("lock", aliases=["lk"], help="Encrypt a PDF")
     lock_parser.add_argument("input", help="PDF file to lock")
     lock_parser.add_argument("-o", "--output", help="Output PDF path")
@@ -120,7 +132,7 @@ def build_parser() -> argparse.ArgumentParser:
     config_parser = subparsers.add_parser("config", aliases=["cfg"], help="Manage FileX configuration")
     config_sub = config_parser.add_subparsers(dest="config_action")
 
-    _config_keys = ["tesseract-path", "ffmpeg-path", "libreoffice-path"]
+    _config_keys = ["tesseract-path", "ffmpeg-path", "libreoffice-path", "imagemagick-path"]
 
     config_set = config_sub.add_parser("set", help="Set a configuration value")
     config_set.add_argument("key", choices=_config_keys, help="Configuration key")
@@ -171,6 +183,17 @@ def build_parser() -> argparse.ArgumentParser:
 
     lo_parser.set_defaults(command="libreoffice")
 
+    magick_parser = subparsers.add_parser("imagemagick", help="Manage the ImageMagick (magick) binary path")
+    magick_sub = magick_parser.add_subparsers(dest="imagemagick_action")
+
+    magick_set = magick_sub.add_parser("set-path", help="Save the ImageMagick binary path")
+    magick_set.add_argument("path", metavar="PATH", help="Path to magick executable")
+
+    magick_sub.add_parser("check", help="Show the resolved ImageMagick path and whether it exists")
+    magick_sub.add_parser("unset-path", help="Remove the saved ImageMagick path")
+
+    magick_parser.set_defaults(command="imagemagick")
+
     parser.add_argument("-v", "--version", action="version", version="%(prog)s 0.2.0", help="Show version")
     parser.add_argument("--verbose", action="store_true", help="Show verbose logs")
     return parser
@@ -180,6 +203,7 @@ _KEY_MAP = {
     "tesseract-path": _cfg.TESSERACT_PATH_KEY,
     "ffmpeg-path": _cfg.FFMPEG_PATH_KEY,
     "libreoffice-path": _cfg.LIBREOFFICE_PATH_KEY,
+    "imagemagick-path": _cfg.IMAGEMAGICK_PATH_KEY,
 }
 
 
@@ -209,6 +233,20 @@ def _print_ffmpeg_check() -> None:
         for candidate, source in _candidate_paths():
             print(f"  [{source}] {candidate}")
         print("Set a path with:  filex ffmpeg set-path <path>")
+
+
+def _print_imagemagick_check() -> None:
+    from .services.favicon_tools import _candidate_paths, resolve_imagemagick_path
+
+    resolved = resolve_imagemagick_path()
+    if resolved:
+        path, source = resolved
+        print(f"ImageMagick found ({source}): {path}")
+    else:
+        print("ImageMagick not found. Checked:")
+        for candidate, source in _candidate_paths():
+            print(f"  [{source}] {candidate}")
+        print("Set a path with:  filex imagemagick set-path <path>")
 
 
 def _print_tesseract_check() -> None:
@@ -265,6 +303,8 @@ def _handle_config(args: argparse.Namespace, parser: argparse.ArgumentParser) ->
         _print_ffmpeg_check()
         print()
         _print_libreoffice_check()
+        print()
+        _print_imagemagick_check()
         return 0
 
     parser.parse_args(["config", "--help"])
@@ -313,6 +353,27 @@ def _handle_libreoffice(args: argparse.Namespace, parser: argparse.ArgumentParse
     return 0
 
 
+def _handle_imagemagick(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    action = getattr(args, "imagemagick_action", None)
+
+    if action == "set-path":
+        _cfg.set_value(_cfg.IMAGEMAGICK_PATH_KEY, args.path)
+        print(f"Saved imagemagick path = {args.path}")
+        return 0
+
+    if action == "check" or action is None:
+        _print_imagemagick_check()
+        return 0
+
+    if action == "unset-path":
+        removed = _cfg.unset(_cfg.IMAGEMAGICK_PATH_KEY)
+        print("Removed imagemagick path" if removed else "imagemagick path was not set")
+        return 0
+
+    parser.parse_args(["imagemagick", "--help"])
+    return 0
+
+
 def _handle_tesseract(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     action = getattr(args, "tesseract_action", None)
 
@@ -338,8 +399,9 @@ _SUBCOMMANDS = {
     "convert", "c", "merge", "m", "split", "sp", "compress", "cmp",
     "excel-to-pdf", "etp", "word-to-pdf", "wtp", "image-to-pdf", "itp",
     "pdf-to-image", "pti", "img-convert", "imgc", "remove-bg", "rbg", "change-bg", "cbg",
+    "favicon", "fav",
     "lock", "lk", "unlock", "ul", "ocr", "txt",
-    "config", "cfg", "tesseract", "ffmpeg", "libreoffice",
+    "config", "cfg", "tesseract", "ffmpeg", "libreoffice", "imagemagick",
 }
 
 
@@ -373,6 +435,9 @@ def app(argv: Sequence[str] | None = None) -> int:
 
     if getattr(args, "command", None) == "libreoffice":
         return _handle_libreoffice(args, parser)
+
+    if getattr(args, "command", None) == "imagemagick":
+        return _handle_imagemagick(args, parser)
 
     try:
         result = run_operation(args)

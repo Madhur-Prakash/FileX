@@ -13,6 +13,7 @@ from .exceptions import ConvertXError, UnsupportedFormatError
 from .output import default_output_path, prepare_output_path
 from .converter import convert
 from .services.background_tools import change_background, remove_background
+from .services.favicon_tools import generate_favicon
 from .services.image_tools import compress_docx, compress_image, convert_image, images_to_docx, images_to_pdf
 from .services.video_tools import VIDEO_EXTS, compress_video
 from .services.ocr import extract_text_from_image
@@ -248,6 +249,14 @@ def run_operation(
         prepare_output_path(output_path)
         change_background(source, output_path, args.color)
         return OperationResult([output_path], f"Changed background of {source.name} to {args.color}")
+
+    if command == "favicon":
+        source = _resolve_source(args.input)
+        output_path = _resolve_output_path(args.output, default_output_path(source, ".ico"))
+        prepare_output_path(output_path)
+        sizes = getattr(args, "sizes", None)
+        generate_favicon(source, output_path, sizes=sizes, on_progress=on_progress)
+        return OperationResult([output_path], f"Generated favicon from {source.name} (sizes: {sizes or '16,32,48,64,256'})")
 
     if command == "pdf-to-image":
         discovered = discover_input(args.input)

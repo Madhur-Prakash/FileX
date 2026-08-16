@@ -5,7 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
-from InquirerPy.inquirer import select, secret, filepath, text
+from InquirerPy.base.control import Choice
+from InquirerPy.inquirer import checkbox, select, secret, filepath, text
 from rich.console import Console
 from rich.panel import Panel
 from tqdm import tqdm
@@ -14,6 +15,7 @@ from .discovery import discover_input
 from .exceptions import ConvertXError
 from .operations import _fmt_size, run_operation
 from .services.background_tools import parse_color
+from .services.favicon_tools import DEFAULT_SIZES
 
 console = Console()
 
@@ -155,6 +157,7 @@ def interactive_mode() -> int:
         ("[*] Convert Image Format", "img-convert", "Convert JPG, PNG, WebP, BMP, TIFF, or rasterize SVG"),
         ("[*] Remove Background", "remove-bg",    "Remove the background from a photo"),
         ("[*] Change Background Color", "change-bg", "Replace a photo's background with a solid color"),
+        ("[*] Generate Favicon", "favicon", "Create a multi-resolution .ico from any image"),
         ("[*] Excel to PDF",     "excel-to-pdf",  "Convert Excel workbooks to PDF"),
         ("[*] Word to PDF",      "word-to-pdf",   "Convert Word documents to PDF"),
         ("[*] Lock PDF",         "lock",          "Encrypt PDF with password"),
@@ -206,6 +209,7 @@ def _handle_operation(operation: str) -> int:
         "img-convert": _img_convert_interactive,
         "remove-bg": _remove_bg_interactive,
         "change-bg": _change_bg_interactive,
+        "favicon": _favicon_interactive,
         "excel-to-pdf": _excel_to_pdf_interactive,
         "word-to-pdf": _word_to_pdf_interactive,
         "lock": _lock_interactive,
@@ -599,6 +603,65 @@ def _change_bg_interactive() -> int:
 
     console.print()
     console.print(Panel("[bold green]Background Changed[/bold green]"))
+    console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
+    return 0
+
+
+def _favicon_interactive() -> int:
+    """Generate a multi-resolution .ico favicon from any image via ImageMagick."""
+    console.print(Panel(
+        "[bold]Generate Favicon[/bold]\n\n"
+        "  Accepts a JPG, PNG, WEBP, BMP, TIFF, or SVG image.\n"
+        "  Produces a multi-resolution Windows .ico file via ImageMagick."
+    ))
+
+    file_path = _filepath_input("Enter image or SVG file path:")
+    if not file_path:
+        return 1
+
+    _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
+    size_choices = [
+        Choice(value=size, name=f"{size}×{size}", enabled=size in DEFAULT_SIZES)
+        for size in (16, 32, 48, 64, 128, 256, 512)
+    ]
+    try:
+        selected_sizes = checkbox(
+            message="Favicon sizes (space to toggle, enter to confirm):",
+            choices=size_choices,
+            keybindings=_ESC,
+        ).execute()
+    except KeyboardInterrupt:
+        raise _GoBack
+
+    try:
+        raw_extra = console.input("Add custom sizes (comma-separated, blank to skip): ").strip()
+    except KeyboardInterrupt:
+        raise _GoBack
+
+    extra_sizes: list[int] = []
+    if raw_extra:
+        for part in raw_extra.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                extra_sizes.append(int(part))
+            except ValueError:
+                console.print(f"[yellow]Ignoring invalid size {part!r}[/yellow]")
+
+    sizes = sorted(set(selected_sizes) | set(extra_sizes)) or list(DEFAULT_SIZES)
+    if not selected_sizes and not extra_sizes:
+        console.print(f"[yellow]No sizes selected — using default ({', '.join(str(s) for s in DEFAULT_SIZES)})[/yellow]")
+
+    default_out = str(Path(file_path).parent / f"{Path(file_path).stem}.ico")
+    output_path = _filepath_input("Output .ico path:", default=default_out)
+    out = output_path or default_out
+
+    args = SimpleNamespace(command="favicon", input=file_path, output=out, sizes=sizes, verbose=False)
+    result = _run(args, "Generating favicon…")
+
+    console.print()
+    console.print(Panel(f"[bold green]Favicon Generated[/bold green]\n{result.message}"))
     console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
     return 0
 

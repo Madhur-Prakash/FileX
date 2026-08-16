@@ -71,6 +71,17 @@ class ConvertXTests(unittest.TestCase):
         self.assertEqual(args.command, "change-bg")
         self.assertEqual(args.color, "red")
 
+    def test_parser_favicon_alias_and_default_sizes(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(["fav", "logo.png", "-o", "favicon.ico"])
+        self.assertEqual(args.command, "favicon")
+        self.assertEqual(args.sizes, "16,32,48,64,256")
+
+    def test_parser_favicon_custom_sizes(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(["favicon", "logo.png", "-o", "favicon.ico", "--sizes", "16,32"])
+        self.assertEqual(args.sizes, "16,32")
+
 
 if __name__ == "__main__":
     unittest.main()

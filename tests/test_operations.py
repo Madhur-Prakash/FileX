@@ -138,6 +138,17 @@ class OperationTests(unittest.TestCase):
                 self.assertEqual(img.format, "PNG")
                 self.assertEqual(img.mode, "RGB")
 
+    def test_favicon_command(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir)
+            image_path = base / "logo.png"
+            self._make_image(image_path)
+
+            result = run_operation(SimpleNamespace(command="favicon", input=str(image_path), output=str(base / "favicon.ico"), sizes="16,32"))
+            self.assertTrue(result.output_paths[0].exists())
+            with Image.open(result.output_paths[0]) as img:
+                self.assertEqual(img.info.get("sizes"), {(16, 16), (32, 32)})
+
 
 if __name__ == "__main__":
     unittest.main()

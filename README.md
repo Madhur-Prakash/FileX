@@ -82,6 +82,7 @@ Some FileX features require external tools to be installed separately.
 | Tesseract | OCR / text extraction from images |
 | ffmpeg | Video compression |
 | LibreOffice | Word / Excel to PDF conversion (when MS Office is not available) |
+| ImageMagick | Favicon generation (`favicon` / `fav`) |
 
 ---
 
@@ -287,6 +288,63 @@ sudo dnf install libreoffice
 Arch Linux:
 ```bash
 sudo pacman -S libreoffice-fresh
+```
+
+</details>
+
+---
+
+### Installing ImageMagick
+
+ImageMagick is required for the `favicon` command (multi-resolution `.ico` generation). After installing, use `filex imagemagick set-path` to point FileX at the binary if it isn't found automatically.
+
+<details>
+<summary><strong>Windows</strong></summary>
+
+**Option A — Chocolatey** (recommended, installs and adds to PATH automatically):
+
+```powershell
+choco install imagemagick -y
+```
+
+**Option B — Installer**:
+
+1. Download from the [ImageMagick download page](https://imagemagick.org/script/download.php#windows)
+2. Run the installer with default settings (make sure "Add application directory to your system path" is checked)
+3. Verify: `magick -version`
+
+If FileX can't find it automatically:
+```bash
+filex imagemagick set-path "C:\Program Files\ImageMagick-7.1.2-Q16-HDRI\magick.exe"
+```
+
+</details>
+
+<details>
+<summary><strong>macOS</strong></summary>
+
+```bash
+brew install imagemagick
+```
+
+</details>
+
+<details>
+<summary><strong>Linux</strong></summary>
+
+Ubuntu / Debian:
+```bash
+sudo apt install imagemagick
+```
+
+Fedora / RHEL:
+```bash
+sudo dnf install ImageMagick
+```
+
+Arch Linux:
+```bash
+sudo pacman -S imagemagick
 ```
 
 </details>
@@ -623,6 +681,34 @@ filex cbg photo.jpg -o photo_bg.png --color red
 
 > Uses the same background-removal model as `remove-bg` under the hood, then composites the cutout onto the chosen solid color.
 
+### Generate a favicon
+
+Generate a multi-resolution Windows `.ico` favicon from any image (JPG, PNG, WebP, BMP, TIFF, or SVG) via [ImageMagick](#installing-imagemagick). Non-PNG sources (including SVG, which is rasterized) are automatically converted to PNG first — you don't need to do this yourself.
+
+```bash
+filex favicon logo.png -o favicon.ico
+```
+
+If `-o` is omitted, the output is saved as `<stem>.ico` in your **current working directory**.
+
+Default icon sizes are **16, 32, 48, 64, 256** (pixels), matching the classic Windows favicon set. Override with `--sizes`, a comma-separated list:
+
+```bash
+filex favicon logo.png -o favicon.ico --sizes 16,32,48
+```
+
+In the interactive menu, sizes are chosen with a checkbox list (the defaults pre-checked) plus an optional custom-size text field — the equivalent of `--sizes` for people who don't want to type a comma-separated list.
+
+Alias:
+
+```bash
+filex fav logo.png -o favicon.ico
+```
+
+Progress is reported in two steps: normalizing the source to PNG, then generating the `.ico` — visible as the progress bar fills in the interactive menu, or via `--verbose` on the CLI.
+
+> Requires ImageMagick — see [Installing ImageMagick](#installing-imagemagick). Manage its path the same way as ffmpeg/LibreOffice: `filex imagemagick set-path/check/unset-path`.
+
 ### PDF to Image
 
 ```bash
@@ -836,6 +922,43 @@ filex libreoffice unset-path
 # Removed libreoffice path
 ```
 
+### ImageMagick path configuration
+
+ImageMagick is required for the `favicon` command. FileX resolves it in this order:
+
+1. Saved config (`~/.filex/config.json`)
+2. `IMAGEMAGICK_PATH` / `MAGICK_PATH` environment variables
+3. System PATH (`magick` on PATH)
+4. Default install locations — `C:\Program Files\ImageMagick-*\magick.exe` (Windows, any installed version), `/opt/homebrew/bin/magick` (macOS Homebrew)
+
+#### `filex imagemagick` commands
+
+**Save your ImageMagick path**:
+
+```bash
+filex imagemagick set-path <path>
+
+# eg: filex imagemagick set-path "C:\Program Files\ImageMagick-7.1.2-Q16-HDRI\magick.exe"
+```
+
+**Check which binary will be used**:
+
+```bash
+filex imagemagick check
+
+# eg: filex imagemagick check
+# ImageMagick found (PATH): C:\Program Files\ImageMagick-7.1.2-Q16-HDRI\magick.exe
+```
+
+**Remove the saved path**:
+
+```bash
+filex imagemagick unset-path
+
+# eg: filex imagemagick unset-path
+# Removed imagemagick path
+```
+
 #### `filex config` commands
 
 The `config` subcommand manages all saved settings:
@@ -845,10 +968,11 @@ The `config` subcommand manages all saved settings:
 ```bash
 filex config set <key> <value>
 
-# Keys: tesseract-path, ffmpeg-path, libreoffice-path
+# Keys: tesseract-path, ffmpeg-path, libreoffice-path, imagemagick-path
 filex config set tesseract-path "C:\Program Files\Tesseract-OCR\tesseract.exe"
 filex config set ffmpeg-path "C:\ffmpeg\bin\ffmpeg.exe"
 filex config set libreoffice-path "C:\Program Files\LibreOffice\program\soffice.exe"
+filex config set imagemagick-path "C:\Program Files\ImageMagick-7.1.2-Q16-HDRI\magick.exe"
 ```
 
 **Get a value**:
@@ -871,6 +995,8 @@ filex config check
 # ffmpeg found (PATH): C:\ffmpeg\bin\ffmpeg.exe
 #
 # LibreOffice found (default): C:\Program Files\LibreOffice\program\soffice.exe
+#
+# ImageMagick found (PATH): C:\Program Files\ImageMagick-7.1.2-Q16-HDRI\magick.exe
 ```
 
 **Remove a saved value**:
@@ -914,6 +1040,7 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - Convert Image Format
 - Remove Background
 - Change Background Color
+- Generate Favicon
 - Excel to PDF
 - Word to PDF
 - Lock PDF
@@ -955,7 +1082,8 @@ The interactive compress flow walks you through these steps in order:
 - **Video compression** requires ffmpeg — see [Installing ffmpeg](#installing-ffmpeg).
 - **Word / Excel to PDF** uses MS Office automation when available, otherwise LibreOffice — see [Installing LibreOffice](#installing-libreoffice).
 - **Background removal / background color change** (`remove-bg`, `change-bg`) uses the [rembg](https://github.com/danielgatis/rembg) library. On first use it downloads a ~176 MB model file to `~/.u2net/` — this requires an internet connection once; every run after that is fully offline and reuses the cached model.
-- Use `filex config check` to verify all three tools are found and see where each was resolved from.
+- **Favicon generation** (`favicon`) requires ImageMagick — see [Installing ImageMagick](#installing-imagemagick).
+- Use `filex config check` to verify all tools are found and see where each was resolved from.
 - **Windows / OneDrive users:** always install with `uv pip install .` or `uv pip install -e .`. Standard `pip install` fails on paths containing spaces or OneDrive reparse points.
 
 ## License
