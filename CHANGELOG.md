@@ -25,7 +25,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Default sizes are `16,32,48,64,256`; override with `--sizes` (comma-separated pixel sizes).
   - Available as its own **Generate Favicon** entry in the interactive menu, with a checkbox for size selection (defaults pre-checked) plus a custom-size text field.
   - Progress is reported in two steps: PNG normalization, then `.ico` generation.
+- **ZIP compression** — the `compress` / `cmp` command now accepts `.zip` archives, in both `--quality` and `--target-size` modes and from the interactive **Compress File** flow:
+  - The archive is repacked at maximum deflate. Entries the original left uncompressed get compressed; entries already held in a compressed form (images, video, audio, nested archives) are stored rather than deflated twice.
+  - Below quality 100 the media inside the archive is re-encoded too: images via Pillow, PDFs via the existing PDF compressor, videos via ffmpeg, and nested `.zip` / `.docx` / `.xlsx` / `.pptx` files by recursing into them (capped at 3 levels). ODF and EPUB containers are left alone, as they require an uncompressed `mimetype` entry.
+  - Each replacement is kept only when it is smaller than the entry it replaces, so no entry grows, and names, order, timestamps, permissions, and the archive comment are preserved.
+  - Entries whose nested compressor fails or is unavailable (e.g. a video with no ffmpeg installed) are copied across untouched instead of failing the run.
+  - Password-protected archives are rejected with a clear message; a file that is not a readable ZIP reports that rather than a traceback.
+  - Entries are streamed through temporary files, so archives far larger than available RAM can be processed; progress is reported per entry.
 - New `filex imagemagick set-path/check/unset-path` commands (and an `imagemagick-path` `config` key) to manage the ImageMagick binary path, following the same resolution order as `ffmpeg`/`libreoffice` (config → env var → PATH → default install locations). Folded into `filex config check` too.
+
+### Changed
+
+- `compress_docx` now shares a single `reencode_image_bytes` helper with the new ZIP repacker instead of inlining its own Pillow re-encode, and picks up WebP media support from it.
 
 ---
 

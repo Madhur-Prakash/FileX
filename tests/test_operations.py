@@ -2,11 +2,12 @@ from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 import unittest
+import zipfile
 
 from PIL import Image
 from pypdf import PdfWriter
 
-from filex.exceptions import UnsupportedFormatError
+from filex.exceptions import ConvertXError, UnsupportedFormatError
 from filex.operations import run_operation
 
 
@@ -50,6 +51,47 @@ class OperationTests(unittest.TestCase):
 
             compress_result = run_operation(SimpleNamespace(command="compress", input=str(pdf1), output=str(base / "compressed.pdf")))
             self.assertTrue(compress_result.output_paths[0].exists())
+
+    def test_compress_zip_repacks_and_shrinks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir)
+            archive = base / "bundle.zip"
+            inner_pdf = base / "inner.pdf"
+            self._make_pdf(inner_pdf)
+            notes = "hello world\n" * 2000
+
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_STORED) as bundle:
+                bundle.writestr("notes/readme.txt", notes)
+                bundle.write(inner_pdf, "docs/inner.pdf")
+                bundle.writestr("empty/", b"")
+
+            output = base / "bundle_compressed.zip"
+            result = run_operation(SimpleNamespace(command="compress", input=str(archive), output=str(output)))
+
+            self.assertTrue(result.output_paths[0].exists())
+            self.assertLess(output.stat().st_size, archive.stat().st_size)
+            with zipfile.ZipFile(output) as repacked:
+                self.assertIsNone(repacked.testzip())
+                self.assertEqual(repacked.read("notes/readme.txt").decode(), notes)
+                self.assertEqual(
+                    [item.filename for item in repacked.infolist()],
+                    ["notes/readme.txt", "docs/inner.pdf", "empty/"],
+                )
+
+    def test_compress_zip_rejects_encrypted_archive(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir)
+            archive = base / "locked.zip"
+            with zipfile.ZipFile(archive, "w") as bundle:
+                bundle.writestr("secret.txt", "s" * 500)
+
+            # zipfile cannot write encrypted entries — set the "encrypted" flag by hand
+            raw = bytearray(archive.read_bytes())
+            raw[raw.find(b"PK\x01\x02") + 8] |= 0x01
+            archive.write_bytes(bytes(raw))
+
+            with self.assertRaises(ConvertXError):
+                run_operation(SimpleNamespace(command="compress", input=str(archive), output=str(base / "out.zip")))
 
     def test_image_to_pdf_and_pdf_to_image(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

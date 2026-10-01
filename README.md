@@ -381,6 +381,7 @@ filex --verbose convert report.pdf
 | Image | `.jpg` `.jpeg` `.png` `.bmp` `.tiff` `.tif` `.webp` |
 | SVG | `.svg` (rasterizes to an image format only) |
 | Video | `.mp4` `.mov` `.avi` `.mkv` `.webm` `.m4v` `.flv` `.wmv` |
+| Archive | `.zip` (compression only) |
 
 ## Command Reference
 
@@ -478,7 +479,7 @@ filex sp report.pdf -o report_split/ --pages-per-file 3
 
 ### Compress a file
 
-Supports PDF, images (JPEG, PNG, WebP, BMP, TIFF), DOCX, and video (MP4, MOV, AVI, MKV…).
+Supports PDF, images (JPEG, PNG, WebP, BMP, TIFF), DOCX, video (MP4, MOV, AVI, MKV…), and ZIP archives.
 
 Two modes are available: **quality-based** (choose a quality level) and **target size** (specify a maximum output size in MB).
 
@@ -492,6 +493,7 @@ Compressing…  67%|████████████████████
 - **DOCX** — progress tracks each entry in the ZIP container
 - **Video** — progress is driven by ffmpeg's own frame-by-frame output
 - **Image** — single-step operation, bar completes instantly
+- **ZIP** — progress tracks each entry in the archive
 
 If `-o` is omitted, the compressed file is saved in your **current working directory** with the same filename as the input.
 
@@ -508,6 +510,9 @@ filex compress document.docx -o document_compressed.docx
 # Video (requires ffmpeg)
 filex compress clip.mp4 -o clip_compressed.mp4
 filex compress recording.mov -o recording_compressed.mov
+
+# ZIP archive
+filex compress project.zip -o project_compressed.zip
 ```
 
 Alias:
@@ -545,6 +550,8 @@ For **DOCX**, embedded media in `word/media/` is re-encoded and the ZIP containe
 
 For **images**, the file is re-encoded by Pillow at the given quality (PNG uses lossless compression levels).
 
+For **ZIP**, the archive is repacked at maximum deflate — entries the original stored uncompressed are compressed, and entries that are already compressed (images, video, audio, nested archives) are stored without wasting a second pass on them. Below quality 100 the media *inside* the archive is also re-encoded: images with Pillow, PDFs through the PDF compressor, videos through ffmpeg, and nested `.zip` / `.docx` / `.xlsx` / `.pptx` files by recursing into them (up to 3 levels deep). Every replacement is kept only when it is actually smaller than the entry it replaces, so no entry can grow. Nothing is renamed, reordered, or dropped — unpacking the output gives the same files. Entries whose nested compressor is unavailable (for example a video when ffmpeg is not installed) are copied across untouched.
+
 For **video**, ffmpeg encodes at a target bitrate derived from `quality%` of the original bitrate, guaranteeing a smaller output. At quality below 50 the resolution is also scaled down to a maximum of 720p. Requires `ffmpeg` to be installed and on your PATH.
 
 #### `--target-size` flag
@@ -563,10 +570,13 @@ filex compress photo.jpg --target-size 2 -o photo_small.jpg
 
 # DOCX — compress to under 10 MB
 filex compress document.docx --target-size 10 -o document_small.docx
+
+# ZIP — compress to under 1000 MB
+filex compress submission.zip --target-size 1000 -o submission_small.zip
 ```
 
 - **Video** — calculates the exact bitrate needed for the target size from the video duration: `target_bps = (target_bytes × 8) / duration_s`. Single encode pass.
-- **PDF / DOCX / Image** — steps through quality levels `85 → 70 → 55 → 40 → 25 → 10`, stopping as soon as the output fits within the target.
+- **PDF / DOCX / Image / ZIP** — steps through quality levels `85 → 70 → 55 → 40 → 25 → 10`, stopping as soon as the output fits within the target.
 - If the file already fits within the target, it is copied as-is.
 
 The result message tells you whether the target was reached:
@@ -1034,7 +1044,7 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - Convert Format
 - Merge PDFs
 - Split PDF
-- Compress File (PDF, image, DOCX, or video)
+- Compress File (PDF, image, DOCX, video, or ZIP)
 - Image to PDF
 - PDF to Image
 - Convert Image Format
@@ -1079,7 +1089,8 @@ The interactive compress flow walks you through these steps in order:
 
 - All conversions run fully offline once the required local tools are installed.
 - **OCR** requires Tesseract — see [Installing Tesseract](#installing-tesseract).
-- **Video compression** requires ffmpeg — see [Installing ffmpeg](#installing-ffmpeg).
+- **Video compression** requires ffmpeg — see [Installing ffmpeg](#installing-ffmpeg). ffmpeg is also what re-encodes videos found inside a ZIP; without it those entries are copied unchanged.
+- **ZIP compression** repacks the archive and re-encodes the media inside it. Password-protected archives are rejected, since they cannot be repacked without the password. Large archives take a while — each quality step of `--target-size` rewrites the whole archive.
 - **Word / Excel to PDF** uses MS Office automation when available, otherwise LibreOffice — see [Installing LibreOffice](#installing-libreoffice).
 - **Background removal / background color change** (`remove-bg`, `change-bg`) uses the [rembg](https://github.com/danielgatis/rembg) library. On first use it downloads a ~176 MB model file to `~/.u2net/` — this requires an internet connection once; every run after that is fully offline and reuses the cached model.
 - **Favicon generation** (`favicon`) requires ImageMagick — see [Installing ImageMagick](#installing-imagemagick).

@@ -12,6 +12,7 @@ from .discovery import discover_input
 from .exceptions import ConvertXError, UnsupportedFormatError
 from .output import default_output_path, prepare_output_path
 from .converter import convert
+from .services.archive_tools import ARCHIVE_EXTS, compress_zip
 from .services.background_tools import change_background, remove_background
 from .services.favicon_tools import generate_favicon
 from .services.image_tools import compress_docx, compress_image, convert_image, images_to_docx, images_to_pdf
@@ -81,6 +82,8 @@ def _compress_to_target_size(
                 compress_image(source, output_path, quality=quality, on_progress=on_progress)
             elif suffix == ".docx":
                 compress_docx(source, output_path, quality=quality, on_progress=on_progress)
+            elif suffix in ARCHIVE_EXTS:
+                compress_zip(source, output_path, quality=quality, on_progress=on_progress)
 
             if output_path.stat().st_size <= target_bytes:
                 break
@@ -159,8 +162,12 @@ def run_operation(
             output_path = _resolve_output_path(args.output, default_output_path(source, ".docx"))
         elif suffix in VIDEO_EXTS:
             output_path = _resolve_output_path(args.output, default_output_path(source, suffix))
+        elif suffix in ARCHIVE_EXTS:
+            output_path = _resolve_output_path(args.output, default_output_path(source, suffix))
         else:
-            raise UnsupportedFormatError(f"Compress does not support {suffix!r} files — use PDF, DOCX, image, or video")
+            raise UnsupportedFormatError(
+                f"Compress does not support {suffix!r} files — use PDF, DOCX, image, video, or ZIP"
+            )
 
         prepare_output_path(output_path)
         orig_size = source.stat().st_size
@@ -197,6 +204,8 @@ def run_operation(
             compress_docx(source, output_path, quality=quality, on_progress=on_progress)
         elif suffix in VIDEO_EXTS:
             compress_video(source, output_path, quality=quality, on_progress=on_progress)
+        elif suffix in ARCHIVE_EXTS:
+            compress_zip(source, output_path, quality=quality, on_progress=on_progress)
 
         new_size = output_path.stat().st_size
         if new_size >= orig_size:

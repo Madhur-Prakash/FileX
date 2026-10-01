@@ -106,6 +106,29 @@ def compress_image(
         on_progress(1, 1)
 
 
+def reencode_image_bytes(data: bytes, ext: str, quality: int) -> bytes | None:
+    """Re-encode in-memory image bytes at `quality`.
+
+    Returns the new bytes only when they are smaller than the originals, else None.
+    """
+    if quality >= 100 or ext not in _IMAGE_EXTS:
+        return None
+    try:
+        with Image.open(io.BytesIO(data)) as img:
+            buf = io.BytesIO()
+            if ext in (".jpg", ".jpeg"):
+                out = img.convert("RGB") if img.mode not in ("RGB", "L") else img
+                out.save(buf, format="JPEG", quality=quality, optimize=True)
+            elif ext == ".webp":
+                img.save(buf, format="WEBP", quality=quality, method=6)
+            else:
+                img.save(buf, format=img.format or "PNG", optimize=True)
+    except Exception:
+        return None
+    encoded = buf.getvalue()
+    return encoded if len(encoded) < len(data) else None
+
+
 def compress_docx(
     input_path: Path,
     output_path: Path,
@@ -119,22 +142,11 @@ def compress_docx(
         with zipfile.ZipFile(output_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as dst:
             for i, item in enumerate(items, 1):
                 data = src.read(item.filename)
-                if quality < 100 and item.filename.startswith("word/media/"):
-                    ext = Path(item.filename).suffix.lower()
-                    if ext in (".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".tif"):
-                        try:
-                            pil_img = Image.open(io.BytesIO(data))
-                            buf = io.BytesIO()
-                            if ext in (".jpg", ".jpeg"):
-                                out = pil_img.convert("RGB") if pil_img.mode not in ("RGB", "L") else pil_img
-                                out.save(buf, format="JPEG", quality=quality, optimize=True)
-                            else:
-                                pil_img.save(buf, format=pil_img.format or "PNG", optimize=True)
-                            # Only replace if re-encoded bytes are actually smaller
-                            if len(buf.getvalue()) < len(data):
-                                data = buf.getvalue()
-                        except Exception:
-                            pass
+                if item.filename.startswith("word/media/"):
+                    # Only replace if re-encoded bytes are actually smaller
+                    encoded = reencode_image_bytes(data, Path(item.filename).suffix.lower(), quality)
+                    if encoded is not None:
+                        data = encoded
                 dst.writestr(item, data)
                 if on_progress:
                     on_progress(i, total)

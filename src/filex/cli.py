@@ -42,8 +42,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     split_parser.set_defaults(command="split")
 
-    compress_parser = subparsers.add_parser("compress", aliases=["cmp"], help="Reduce file size of a PDF, image, DOCX, or video")
-    compress_parser.add_argument("input", help="PDF, image (JPEG/PNG/WebP/BMP/TIFF), DOCX, or video (MP4/MOV/AVI/MKV…) file to compress")
+    compress_parser = subparsers.add_parser("compress", aliases=["cmp"], help="Reduce file size of a PDF, image, DOCX, video, or ZIP")
+    compress_parser.add_argument("input", help="PDF, image (JPEG/PNG/WebP/BMP/TIFF), DOCX, video (MP4/MOV/AVI/MKV…), or ZIP file to compress")
     compress_parser.add_argument("-o", "--output", help="Output file path")
     compress_mode = compress_parser.add_mutually_exclusive_group()
     compress_mode.add_argument("--quality", type=int, default=85, metavar="1-100",
