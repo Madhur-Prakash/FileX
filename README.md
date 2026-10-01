@@ -493,7 +493,7 @@ Compressing…  67%|████████████████████
 - **DOCX** — progress tracks each entry in the ZIP container
 - **Video** — progress is driven by ffmpeg's own frame-by-frame output
 - **Image** — single-step operation, bar completes instantly
-- **ZIP** — progress tracks each entry in the archive
+- **ZIP** — progress tracks bytes processed, so the bar keeps moving through a single multi-gigabyte entry
 
 If `-o` is omitted, the compressed file is saved in your **current working directory** with the same filename as the input.
 
@@ -550,7 +550,7 @@ For **DOCX**, embedded media in `word/media/` is re-encoded and the ZIP containe
 
 For **images**, the file is re-encoded by Pillow at the given quality (PNG uses lossless compression levels).
 
-For **ZIP**, the archive is repacked at maximum deflate — entries the original stored uncompressed are compressed, and entries that are already compressed (images, video, audio, nested archives) are stored without wasting a second pass on them. Below quality 100 the media *inside* the archive is also re-encoded: images with Pillow, PDFs through the PDF compressor, videos through ffmpeg, and nested `.zip` / `.docx` / `.xlsx` / `.pptx` files by recursing into them (up to 3 levels deep). Every replacement is kept only when it is actually smaller than the entry it replaces, so no entry can grow. Nothing is renamed, reordered, or dropped — unpacking the output gives the same files. Entries whose nested compressor is unavailable (for example a video when ffmpeg is not installed) are copied across untouched.
+For **ZIP**, the archive is repacked entry by entry. Each entry is deflated only when that is worth doing: formats already held compressed (images, video, audio, nested archives) are stored as-is, entries the source archive already measured keep its verdict, and any remaining entry over 4 MB is probed by deflating a 256 KB sample first — so gigabytes of incompressible data (model weights, encrypted blobs, media) are copied at I/O speed instead of being recompressed for nothing. Below quality 100 the media *inside* the archive is also re-encoded: images with Pillow, PDFs through the PDF compressor, videos through ffmpeg, and nested `.zip` / `.docx` / `.xlsx` / `.pptx` files by recursing into them (up to 3 levels deep). Every replacement is kept only when it is actually smaller than the entry it replaces, so no entry can grow. Nothing is renamed, reordered, or dropped — unpacking the output gives the same files. Entries whose nested compressor is unavailable (for example a video when ffmpeg is not installed) are copied across untouched.
 
 For **video**, ffmpeg encodes at a target bitrate derived from `quality%` of the original bitrate, guaranteeing a smaller output. At quality below 50 the resolution is also scaled down to a maximum of 720p. Requires `ffmpeg` to be installed and on your PATH.
 
@@ -576,7 +576,8 @@ filex compress submission.zip --target-size 1000 -o submission_small.zip
 ```
 
 - **Video** — calculates the exact bitrate needed for the target size from the video duration: `target_bps = (target_bytes × 8) / duration_s`. Single encode pass.
-- **PDF / DOCX / Image / ZIP** — steps through quality levels `85 → 70 → 55 → 40 → 25 → 10`, stopping as soon as the output fits within the target.
+- **PDF / DOCX / Image** — steps through quality levels `85 → 70 → 55 → 40 → 25 → 10`, stopping as soon as the output fits within the target.
+- **ZIP** — a full repack is expensive, so the starting quality is derived from the reduction actually needed (`target ÷ original`) and at most **three** passes are run. Asking 1338 MB to fit in 1000 MB starts at quality 70 rather than walking down from 85.
 - If the file already fits within the target, it is copied as-is.
 
 The result message tells you whether the target was reached:
@@ -1090,7 +1091,7 @@ The interactive compress flow walks you through these steps in order:
 - All conversions run fully offline once the required local tools are installed.
 - **OCR** requires Tesseract — see [Installing Tesseract](#installing-tesseract).
 - **Video compression** requires ffmpeg — see [Installing ffmpeg](#installing-ffmpeg). ffmpeg is also what re-encodes videos found inside a ZIP; without it those entries are copied unchanged.
-- **ZIP compression** repacks the archive and re-encodes the media inside it. Password-protected archives are rejected, since they cannot be repacked without the password. Large archives take a while — each quality step of `--target-size` rewrites the whole archive.
+- **ZIP compression** repacks the archive and re-encodes the media inside it. Password-protected archives are rejected, since they cannot be repacked without the password. Use `--quality 100` for a fast lossless repack that never re-encodes anything inside the archive. Scratch files for nested media are written next to the output file, so that volume needs room for the largest entry being re-encoded.
 - **Word / Excel to PDF** uses MS Office automation when available, otherwise LibreOffice — see [Installing LibreOffice](#installing-libreoffice).
 - **Background removal / background color change** (`remove-bg`, `change-bg`) uses the [rembg](https://github.com/danielgatis/rembg) library. On first use it downloads a ~176 MB model file to `~/.u2net/` — this requires an internet connection once; every run after that is fully offline and reuses the cached model.
 - **Favicon generation** (`favicon`) requires ImageMagick — see [Installing ImageMagick](#installing-imagemagick).

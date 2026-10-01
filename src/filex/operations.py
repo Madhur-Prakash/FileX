@@ -48,6 +48,21 @@ def _resolve_source(value: str) -> Path:
     return path
 
 
+_QUALITY_STEPS = [85, 70, 55, 40, 25, 10]
+
+
+def _quality_steps(suffix: str, orig_size: int, target_bytes: int) -> list[int]:
+    """Quality levels to try, in order, when compressing towards a target size."""
+    if suffix not in ARCHIVE_EXTS:
+        return _QUALITY_STEPS
+    # Repacking a large archive is expensive, so start near the reduction actually
+    # needed instead of walking the whole ladder down from 85.
+    ratio = target_bytes / orig_size if orig_size else 1.0
+    start = max(10, min(85, int(ratio * 100)))
+    steps = [quality for quality in _QUALITY_STEPS if quality <= start]
+    return steps[:3] or [10]
+
+
 def _compress_to_target_size(
     source: Path,
     output_path: Path,
@@ -75,7 +90,7 @@ def _compress_to_target_size(
         compress_video(source, output_path, quality=quality, on_progress=on_progress)
 
     else:
-        for quality in [85, 70, 55, 40, 25, 10]:
+        for quality in _quality_steps(suffix, source.stat().st_size, target_bytes):
             if suffix == ".pdf":
                 compress_pdf(source, output_path, quality=quality, on_progress=on_progress)
             elif suffix in _IMAGE_EXTS:

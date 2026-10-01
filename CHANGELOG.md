@@ -26,12 +26,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Available as its own **Generate Favicon** entry in the interactive menu, with a checkbox for size selection (defaults pre-checked) plus a custom-size text field.
   - Progress is reported in two steps: PNG normalization, then `.ico` generation.
 - **ZIP compression** — the `compress` / `cmp` command now accepts `.zip` archives, in both `--quality` and `--target-size` modes and from the interactive **Compress File** flow:
-  - The archive is repacked at maximum deflate. Entries the original left uncompressed get compressed; entries already held in a compressed form (images, video, audio, nested archives) are stored rather than deflated twice.
+  - The archive is repacked entry by entry, deflating only what is worth deflating: formats already held compressed (images, video, audio, nested archives) are stored, entries the source archive already measured keep its verdict, and any remaining entry over 4 MB is probed with a 256 KB sample first — gigabytes of incompressible data are copied at I/O speed instead of being recompressed for nothing.
   - Below quality 100 the media inside the archive is re-encoded too: images via Pillow, PDFs via the existing PDF compressor, videos via ffmpeg, and nested `.zip` / `.docx` / `.xlsx` / `.pptx` files by recursing into them (capped at 3 levels). ODF and EPUB containers are left alone, as they require an uncompressed `mimetype` entry.
   - Each replacement is kept only when it is smaller than the entry it replaces, so no entry grows, and names, order, timestamps, permissions, and the archive comment are preserved.
   - Entries whose nested compressor fails or is unavailable (e.g. a video with no ffmpeg installed) are copied across untouched instead of failing the run.
   - Password-protected archives are rejected with a clear message; a file that is not a readable ZIP reports that rather than a traceback.
-  - Entries are streamed through temporary files, so archives far larger than available RAM can be processed; progress is reported per entry.
+  - Progress is reported in bytes rather than per entry, so the bar keeps moving through a single multi-gigabyte file; nested compressors report their own progress into their slice of it.
+  - In `--target-size` mode the starting quality is derived from the reduction actually needed and at most three passes are run, instead of walking the full `85 → 10` ladder and repacking the whole archive each time.
+  - Entries are streamed through temporary files, so archives far larger than available RAM can be processed. Scratch files are written next to the output, keeping them on the volume the user chose.
 - New `filex imagemagick set-path/check/unset-path` commands (and an `imagemagick-path` `config` key) to manage the ImageMagick binary path, following the same resolution order as `ffmpeg`/`libreoffice` (config → env var → PATH → default install locations). Folded into `filex config check` too.
 
 ### Changed
