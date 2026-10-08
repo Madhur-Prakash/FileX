@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable, Sequence
 
-import fitz  # PyMuPDF
+import pymupdf  # PyMuPDF
 from pypdf import PdfReader, PdfWriter
 
 from ..utils import ensure_parent
@@ -57,7 +57,7 @@ def compress_pdf(
     from PIL import Image
 
     ensure_parent(output_path)
-    doc = fitz.open(str(input_path))
+    doc = pymupdf.open(str(input_path))
     total = max(1, doc.xref_length() - 1)
 
     if quality < 100:

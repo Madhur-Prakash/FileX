@@ -28,12 +28,12 @@ _SAVE_FORMAT = {
 
 
 def _rasterize_svg(input_path: Path, scale: float) -> Image.Image:
-    import fitz
+    import pymupdf
 
-    doc = fitz.open(str(input_path))
+    doc = pymupdf.open(str(input_path))
     try:
         page = doc[0]
-        pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=True)
+        pixmap = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=True)
         mode = "RGBA" if pixmap.alpha else "RGB"
         return Image.frombytes(mode, [pixmap.width, pixmap.height], pixmap.samples)
     finally:

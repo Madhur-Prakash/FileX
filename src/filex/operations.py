@@ -405,15 +405,15 @@ def _convert_with_windows_office(source: Path, output_path: Path) -> bool:
 
 def _pdf_to_images(source: Path, output_dir: Path) -> list[Path]:
     try:
-        import fitz
+        import pymupdf
     except Exception as exc:  # pragma: no cover - optional dependency
         raise ConvertXError("PDF to image conversion requires the 'PyMuPDF' package") from exc
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    doc = fitz.open(str(source))
+    doc = pymupdf.open(str(source))
     output_paths: list[Path] = []
     for index, page in enumerate(doc, start=1):
-        pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+        pixmap = page.get_pixmap(matrix=pymupdf.Matrix(2, 2), alpha=False)
         output_path = output_dir / f"{source.stem}_page_{index:03d}.png"
         pixmap.save(str(output_path))
         output_paths.append(output_path)
