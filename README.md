@@ -57,6 +57,8 @@ uv pip install .
 uv pip install -e .
 ```
 
+> **Ubuntu / Debian:** `uv pip install .` fails here with `No virtual environment found` (or `externally managed` with `--system`). Use `uv tool install .` instead — see [Installing on Ubuntu / Debian](#installing-on-ubuntu--debian).
+
 ---
 
 ### Option B — pip
@@ -72,6 +74,80 @@ pip install -e .
 ```
 
 > **Windows note:** If your project is stored inside an OneDrive folder or any path with spaces, `pip install` will fail with `Failed to canonicalize script path`. Use **Option A** (uv) instead.
+
+> **Ubuntu / Debian note:** `pip install .` (and `sudo pip install .`) fails here with `externally-managed-environment` — see [Installing on Ubuntu / Debian](#installing-on-ubuntu--debian).
+
+---
+
+### Installing on Ubuntu / Debian
+
+On Ubuntu 23.04 and later (including 24.04 LTS), Debian 12 and later, and other Linux distributions that follow [PEP 668](https://peps.python.org/pep-0668/), neither Option A nor Option B works outside a virtual environment.
+
+**The errors:**
+
+```console
+$ pip install .
+error: externally-managed-environment
+
+× This environment is externally managed
+╰─> To install Python packages system-wide, try apt install
+    python3-xyz, where xyz is the package you are trying to
+    install.
+    ...
+```
+
+```console
+$ uv pip install .
+error: No virtual environment found; run `uv venv` to create an environment, or pass `--system` to install into a non-virtual environment
+
+$ uv pip install --system .
+error: The interpreter at `/usr` is externally managed, and indicates the following:
+    ...
+```
+
+**Why it happens:** the distribution ships a marker file (for example `/usr/lib/python3.12/EXTERNALLY-MANAGED`) that declares the system Python as owned by `apt`. Ubuntu's own tools depend on the packages installed in that interpreter, so pip and uv refuse to install into it: a pip install could upgrade or replace a package those tools need. `sudo` does not help, because this is a policy check, not a permissions problem. `uv pip install` only installs into a virtual environment unless you pass `--system`, and with `--system` it hits the same check.
+
+**The fix — install FileX as a uv tool** (install uv first if needed, see Option A, Step 1):
+
+```bash
+uv tool install .
+```
+
+This creates a private virtual environment for FileX in `~/.local/share/uv/tools/filex` and links the `filex` command into `~/.local/bin`. The command then works from any directory without activating anything, and the system Python is never touched.
+
+If your shell reports `filex: command not found`, `~/.local/bin` is not on your `PATH` yet:
+
+```bash
+uv tool update-shell   # then open a new terminal
+```
+
+| Task | Command |
+|------|---------|
+| Pick up code changes (after `git pull` or local edits) | `uv tool install . --reinstall-package filex` |
+| Development install (edits take effect immediately) | `uv tool install --editable .` (run `uv tool uninstall filex` first if you already installed it the regular way) |
+| Uninstall | `uv tool uninstall filex` |
+
+**Alternatives:**
+
+- **pipx** works the same way as `uv tool`:
+
+  ```bash
+  sudo apt install pipx
+  pipx ensurepath   # then open a new terminal
+  pipx install .
+  ```
+
+- **A project virtual environment**, if you'd rather keep FileX inside the project folder. `filex` is then only available while the environment is active:
+
+  ```bash
+  uv venv
+  source .venv/bin/activate
+  uv pip install -e .
+  ```
+
+  If the project folder was copied over from Windows, its existing `.venv` has `Scripts/` and `Lib/` instead of `bin/` and will not work on Linux. Recreate it with `uv venv --clear`.
+
+> **Don't use `--break-system-packages`.** It switches off the safeguard, and FileX's dependencies (Pillow, NumPy, requests, and others) can then replace the apt-managed versions that system tools rely on.
 
 ## Installing optional dependencies
 

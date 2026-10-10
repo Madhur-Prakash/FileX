@@ -35,10 +35,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - In `--target-size` mode the starting quality is derived from the reduction actually needed and at most three passes are run, instead of walking the full `85 → 10` ladder and repacking the whole archive each time.
   - Entries are streamed through temporary files, so archives far larger than available RAM can be processed. Scratch files are written next to the output, keeping them on the volume the user chose.
 - New `filex imagemagick set-path/check/unset-path` commands (and an `imagemagick-path` `config` key) to manage the ImageMagick binary path, following the same resolution order as `ffmpeg`/`libreoffice` (config → env var → PATH → default install locations). Folded into `filex config check` too.
+- README: new **Installing on Ubuntu / Debian** section. It explains why `pip install .`, `sudo pip install .`, and `uv pip install .` fail there with `externally-managed-environment` / `No virtual environment found` (PEP 668), and documents `uv tool install .` as the fix, with commands for updating, editable installs, and uninstalling, plus pipx and virtual-environment alternatives.
 
 ### Changed
 
 - `compress_docx` now shares a single `reencode_image_bytes` helper with the new ZIP repacker instead of inlining its own Pillow re-encode, and picks up WebP media support from it.
+- Minimum PyMuPDF version raised from `1.24.0` to `1.24.3`, the first release that provides the `pymupdf` module name.
+
+### Fixed
+
+- Every `filex` command printed `warning: The fitz API is deprecated and will be removed in future. Use import pymupdf instead.` PyMuPDF is now imported as `pymupdf` instead of the legacy `fitz` alias, which also keeps FileX working once PyMuPDF drops `fitz`.
 
 ---
 

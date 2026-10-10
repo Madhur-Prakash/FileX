@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable, Sequence
 
-import pymupdf  # PyMuPDF
+import pymupdf
 from pypdf import PdfReader, PdfWriter
 
 from ..utils import ensure_parent
