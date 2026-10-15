@@ -486,6 +486,14 @@ Supported conversions:
 | DOCX (`.docx`) | PDF |
 | Excel (`.xlsx` `.xls` `.xlsm`) | PDF |
 
+**PDF → DOCX keeps the PDF's formatting.** Each page is rebuilt as editable Word content: fonts, sizes, colours, bold / italic / underline, alignment and spacing, tables (as real Word tables), images, bullet and numbered lists, and each page's size, orientation and margins. Two-column layouts stay in two columns. Running headers, footers and page numbers become real Word headers and footers. Text flows from column to column and page to page like any Word document.
+
+What to expect:
+
+- **Line breaks can differ slightly.** Word breaks lines a little differently from whatever produced the PDF. The text reflows instead of being pinned in place, so a page can end a line or two earlier or later than in the PDF.
+- **Scanned PDFs** have no text layer, so their pages come across as images. Use `filex ocr` if you need their text.
+- **Lines drawn on a form** (blanks to write on) are not carried over; the labels are.
+
 In the interactive menu the format is detected automatically and you choose the target from a list. On the CLI the output format is inferred from the `-o` extension:
 
 ```bash

@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar
+from typing import Callable, ClassVar
 
 from .exceptions import ConverterNotFoundError
 
@@ -17,7 +17,12 @@ class BaseConverter(ABC):
     output_format: ClassVar[str]
 
     @abstractmethod
-    def convert(self, input_path: Path, output_path: Path) -> None:
+    def convert(
+        self,
+        input_path: Path,
+        output_path: Path,
+        on_progress: Callable[[int, int], None] | None = None,
+    ) -> None:
         """Convert one file into another."""
 
 
@@ -55,6 +60,12 @@ def register_converter(converter_cls: type[BaseConverter]) -> type[BaseConverter
     return registry.register(converter_cls)
 
 
-def convert(input_path: Path, output_path: Path, input_format: str, output_format: str) -> None:
+def convert(
+    input_path: Path,
+    output_path: Path,
+    input_format: str,
+    output_format: str,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> None:
     converter_cls = registry.get(input_format, output_format)
-    converter_cls().convert(input_path, output_path)
+    converter_cls().convert(input_path, output_path, on_progress=on_progress)

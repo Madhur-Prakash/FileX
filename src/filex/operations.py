@@ -119,7 +119,7 @@ def run_operation(
         if src_fmt == "pdf":
             output_path = _resolve_output_path(args.output, default_output_path(discovered.path, ".docx"))
             prepare_output_path(output_path)
-            convert(discovered.path, output_path, src_fmt, "docx")
+            convert(discovered.path, output_path, src_fmt, "docx", on_progress=on_progress)
         elif src_fmt == "image":
             dst_suffix = Path(args.output).suffix.lower() if args.output else ".pdf"
             if dst_suffix in _IMAGE_EXTS:

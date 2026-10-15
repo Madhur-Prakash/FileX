@@ -7,6 +7,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **PDF → DOCX now keeps the formatting** of the PDF instead of producing plain, unstyled paragraphs:
+  - Conversion is done by [pdf2docx](https://github.com/ArtifexSoftware/pdf2docx), which rebuilds each page as editable Word content — fonts, sizes, colours, bold / italic / underline, alignment and spacing, real Word tables, images, multi-column layouts, and per-page size, orientation and margins.
+  - **Two-column layouts** (papers, reports, newsletters) are found by locating the gutter once per page. pdf2docx alone reads any row with a short line, such as the end of a paragraph or a reference label, as single-column, which split pages into dozens of sections, fused left- and right-column lines into one paragraph and could drop a whole column. Full-width titles, tables and figures keep their own bands.
+  - **Running headers, footers and page numbers** are recognised by repeating across pages. They come back as real Word headers and footers with live `PAGE` / `NUMPAGES` fields, a different first page or odd/even pages where the PDF has them, and the rule under the header. Before, they sat in the body as stray text and tables.
+  - **Text flows like a Word document.** Column and page breaks are only kept where the layout changes. Paragraphs the PDF split across a column or page are rejoined, so a line or two of Word reflow no longer pushes every later page down or leaves near-empty pages. Short pages (slides, forms) keep their page breaks.
+  - **Paragraphs and lists**:
+    - headings are split from the text under them;
+    - list items are split from each other;
+    - reference and numbered lists get a real hanging indent;
+    - a list label is never run into its text ("[100]C. Shi");
+    - justified lines that PyMuPDF splits at wide word gaps are no longer turned into borderless tables;
+    - headings keep with the paragraph that follows them.
+  - **Bullets** set in Symbol / Wingdings now show as bullets instead of empty boxes, and soft hyphens become Word optional hyphens instead of hyphens printed mid-line.
+  - The interactive menu shows per-page progress while converting.
+  - A page that cannot be converted is skipped and reported on stderr rather than failing the whole document.
+  - Replaces the old text-only path (`pdf_parser`, `word_writer`, `docling_processor`), which extracted plain text with pypdf and lost all layout.
+- `pdf2docx` added as a runtime dependency.
+
 ### Added
 
 - **Remove background** — new `remove-bg` / `rbg` command:
