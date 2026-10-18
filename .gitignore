@@ -6,3 +6,4 @@ __pycache__
 *.pyc
 # Installer built from src/filex/gui/installer/FileX.iss (far too large for git)
 FileX-Setup-*.exe
+brag-output
