@@ -36,11 +36,11 @@ class Swatch(QAbstractButton):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         rect = QRectF(3, 3, 24, 24)
         if self.glyph:
-            painter.setPen(QPen(QColor("#f0d6c4"), 1))
-            painter.setBrush(QColor("white"))
+            painter.setPen(QPen(theme.BORDER_STRONG, 1))
+            painter.setBrush(theme.RAISED)
             painter.drawRoundedRect(rect, 7, 7)
             painter.setFont(theme.icon_font(9))
-            painter.setPen(theme.INK)
+            painter.setPen(theme.TEXT)
             painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, self.glyph)
         else:
             colors = self.background.colors
@@ -51,7 +51,7 @@ class Swatch(QAbstractButton):
                 painter.setBrush(gradient)
             else:
                 painter.setBrush(QColor(colors[0]))
-            painter.setPen(QPen(QColor(0, 0, 0, 30), 1))
+            painter.setPen(QPen(QColor(255, 255, 255, 40), 1))
             painter.drawRoundedRect(rect, 7, 7)
         if self.isChecked():
             painter.setBrush(Qt.BrushStyle.NoBrush)

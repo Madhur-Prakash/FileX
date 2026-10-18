@@ -39,7 +39,7 @@ class Toast(QWidget):
         close.setFont(theme.icon_font(8))
         close.setFixedSize(24, 24)
         close.setStyleSheet("QPushButton { border: none; background: transparent; border-radius: 12px; }"
-                            "QPushButton:hover { background: #ffe2cc; }")
+                            f"QPushButton:hover {{ background: {theme.HOVER.name()}; }}")
         close.clicked.connect(self.dismiss)
         self._message = QLabel()
         self._message.setObjectName("Subtle")
@@ -106,7 +106,7 @@ class Toast(QWidget):
     def fail(self, message: str) -> None:
         self._state = "failed"
         self._badge.setText("\ue783")  # error
-        self._badge.setStyleSheet("color: #d93025;")
+        self._badge.setStyleSheet(f"color: {theme.DANGER.name()};")
         self._title.setText("That didn't work")
         self._message.setText(message)
         self._message.show()
@@ -148,11 +148,11 @@ class Toast(QWidget):
         for spread in range(4, 0, -1):  # soft shadow
             shadow = QPainterPath()
             shadow.addRoundedRect(rect.adjusted(-spread, -spread + 2, spread, spread + 2), 14 + spread, 14 + spread)
-            painter.fillPath(shadow, QColor(80, 30, 10, 10))
+            painter.fillPath(shadow, QColor(0, 0, 0, 22))
         card = QPainterPath()
         card.addRoundedRect(rect, 14, 14)
-        painter.fillPath(card, QColor(255, 250, 246, 250))
-        painter.setPen(QColor("#f3d9c8"))
+        painter.fillPath(card, theme.SURFACE)
+        painter.setPen(theme.BORDER_STRONG)
         painter.drawPath(card)
 
 

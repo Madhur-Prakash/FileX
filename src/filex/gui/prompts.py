@@ -141,7 +141,7 @@ def ask_new_background(paths: list[Path], parent: QWidget | None = None) -> dict
         swatch.setCheckable(True)
         swatch.setChecked(index == 0)
         swatch.setFixedSize(30, 30)
-        swatch.setStyleSheet(f"QPushButton {{ background: {color}; border: 2px solid #f0d6c4; border-radius: 15px; }}"
+        swatch.setStyleSheet(f"QPushButton {{ background: {color}; border: 2px solid {theme.BORDER_STRONG.name()}; border-radius: 15px; }}"
                              f"QPushButton:checked {{ border: 3px solid {theme.ACCENT.name()}; }}")
         swatch.clicked.connect(lambda checked=False, c=color: chosen.update(color=c))
         group.addButton(swatch)

@@ -80,7 +80,7 @@ class ImageCanvas(QWidget):
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
-        painter.fillRect(self.rect(), QColor("#f3e6dc"))
+        painter.fillRect(self.rect(), QColor("#0a0d12"))
         target = self.image_rect()
         if not target.isNull():
             self._checkerboard(painter, target)
@@ -95,12 +95,12 @@ class ImageCanvas(QWidget):
     def _checkerboard(painter: QPainter, rect: QRectF) -> None:
         painter.save()
         painter.setClipRect(rect)
-        painter.fillRect(rect, QColor("white"))
+        painter.fillRect(rect, QColor("#2a313b"))
         cell = 10
         top, left = int(rect.top()), int(rect.left())
         for y in range(top, int(rect.bottom()) + cell, cell):
             for x in range(left + ((y - top) // cell % 2) * cell, int(rect.right()) + cell, 2 * cell):
-                painter.fillRect(x, y, cell, cell, QColor("#ece4de"))
+                painter.fillRect(x, y, cell, cell, QColor("#353d48"))
         painter.restore()
 
 

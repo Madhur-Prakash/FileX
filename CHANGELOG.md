@@ -33,6 +33,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     - Pages: reorder, rotate, delete or extract PDF pages.
   - Results are saved next to the original under names that are never overwritten. Each job shows a progress card with *Open* and *Show in folder*.
   - The settings window, opened from the tray, lists recent results. It also holds the Shift-drag switch, start with Windows, the output folder, and the paths to ffmpeg, Tesseract and LibreOffice.
+  - A dark theme in FileX's own cyan, and the FileX "F" icon (`src/filex/gui/assets/filex.ico`), which stays sharp from 16 to 256 px.
   - Only one copy of FileX runs at a time; starting it again opens the settings.
   - `--self-test REPORT` checks an installation without any UI.
 - **Windows installer:** `src/filex/gui/installer/FileX.iss` (Inno Setup 7) builds `FileX-Setup-<version>.exe` in that folder.

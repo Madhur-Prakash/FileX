@@ -431,6 +431,8 @@ sudo pacman -S imagemagick
 
 FileX also runs as a desktop app that stays out of sight. It waits in the tray. When you **hold Shift while dragging a file**, a wheel of everything FileX can do with that file opens around it. Drop the file on an option, and the result is saved next to the original. Nothing else ever pops up.
 
+The app shares the CLI's look: a dark theme in the cyan of the `filex` banner. Its icon, a cyan "F" whose top bar is a folded page, appears in the tray, the Start menu and the taskbar.
+
 ### Install
 
 **With the installer** (no Python needed on the computer you install on):

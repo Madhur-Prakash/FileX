@@ -73,7 +73,12 @@ class WheelTests(unittest.TestCase):
         self.assertTrue(window.isVisible())
         self.assertFalse(window.revealed)
         self.assertTrue(window.wheel.armed)
-        self.assertLess(window.windowOpacity(), 0.01)
+        # Hidden by painting alpha 1/255 everywhere: invisible, yet still something Windows
+        # drops onto. The window's own opacity stays at 1 (mixing the two drew black bands).
+        self.assertEqual(window.windowOpacity(), 1.0)
+        image = window.wheel.grab().toImage()
+        alphas = {image.pixelColor(x, y).alpha() for x, y in ((0, 0), (SIZE // 2, SIZE // 2), (SIZE - 1, SIZE - 1))}
+        self.assertEqual(alphas, {1})
         self._enter(window, self._mime(), _at(0))
         self.assertTrue(window.revealed)
         self.assertFalse(window.wheel.armed)

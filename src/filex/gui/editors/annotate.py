@@ -187,8 +187,8 @@ class AnnotateDialog(EditorDialog):
             button = QPushButton()
             button.setCheckable(True)
             button.setFixedSize(28, 28)
-            button.setStyleSheet(f"QPushButton {{ background: {hex_color}; border: 2px solid #f0d6c4; border-radius: 14px; }}"
-                                 f"QPushButton:checked {{ border: 3px solid {theme.INK.name()}; }}")
+            button.setStyleSheet(f"QPushButton {{ background: {hex_color}; border: 2px solid {theme.BORDER_STRONG.name()}; border-radius: 14px; }}"
+                                 f"QPushButton:checked {{ border: 3px solid {theme.ACCENT.name()}; }}")
             button.setChecked(index == 0)
             button.clicked.connect(lambda checked=False, c=hex_color: setattr(self.canvas, "color", QColor(c)))
             color_group.addButton(button)

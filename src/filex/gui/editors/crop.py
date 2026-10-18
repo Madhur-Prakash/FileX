@@ -154,7 +154,7 @@ class CropCanvas(ImageCanvas):
         shade.addRect(image_rect)
         hole = QPainterPath()
         hole.addRect(box)
-        painter.fillPath(shade.subtracted(hole), QColor(30, 20, 15, 140))
+        painter.fillPath(shade.subtracted(hole), QColor(0, 0, 0, 150))
         painter.setPen(QPen(QColor(255, 255, 255, 110), 1))
         for i in (1, 2):  # rule of thirds
             x = box.left() + box.width() * i / 3

@@ -25,10 +25,11 @@ HUB = 66             # radius of the centre hub
 GLASS = OUTER + 12   # frosted disc behind everything
 SIZE = 2 * (GLASS + 22)
 _GAP_DEGREES = 2.4
-# While waiting for files the window is an opaque square at 1/255 opacity: invisible, yet
-# still something Windows will drop onto. Pixels whose final alpha is zero let the mouse,
-# and drags, fall through to the window underneath.
-_ARMED_OPACITY = 0.005
+# The whole window is filled at alpha 1/255: invisible, yet still something Windows will
+# drop onto. Pixels whose alpha is zero let the mouse, and drags, fall through to the
+# window underneath. Fades are painted rather than done with the window's opacity, which
+# Windows mixes badly with per-pixel alpha (black bands while dragging).
+_HIT_FILL = QColor(255, 255, 255, 1)
 _RING_NAMES = {CONVERT: "Convert", "tools": "Tools"}
 
 
@@ -62,6 +63,7 @@ class RadialWheel(QWidget):
         self._message = ""
         self._glow: dict[int, float] = {}
         self._opening = 0.0
+        self._presence = 1.0  # fades the whole wheel out
         self._turn = 0.0  # 0..1 while the rings swap
         self._size_text = ""
 
@@ -83,6 +85,15 @@ class RadialWheel(QWidget):
         self.update()
 
     opening = Property(float, _get_opening, _set_opening)
+
+    def _get_presence(self) -> float:
+        return self._presence
+
+    def _set_presence(self, value: float) -> None:
+        self._presence = value
+        self.update()
+
+    presence = Property(float, _get_presence, _set_presence)
 
     def _get_turn(self) -> float:
         return self._turn
@@ -199,18 +210,19 @@ class RadialWheel(QWidget):
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
-        if self.armed:
-            painter.fillRect(self.rect(), QColor("white"))
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+        painter.fillRect(self.rect(), _HIT_FILL)
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+        if self.armed or self._presence <= 0:
+            painter.end()
             return
         painter.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing)
-        # Nearly invisible, but keeps the whole square a drop target around the ring.
-        painter.fillRect(self.rect(), QColor(255, 255, 255, 1))
 
         centre = self._centre()
         scale = 0.72 + 0.28 * self._opening
         painter.translate(centre)
         painter.scale(scale, scale)
-        painter.setOpacity(max(0.0, min(1.0, self._opening * 1.4)))
+        painter.setOpacity(max(0.0, min(1.0, self._opening * 1.4)) * self._presence)
 
         self._paint_glass(painter)
         if self.actions:
@@ -229,13 +241,13 @@ class RadialWheel(QWidget):
     def _paint_glass(self, painter: QPainter) -> None:
         for spread in range(18, 0, -3):  # soft shadow
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(90, 30, 0, 7))
+            painter.setBrush(QColor(0, 0, 0, 16))
             painter.drawEllipse(QPointF(0, 6), GLASS + spread, GLASS + spread)
-        glass = QRadialGradient(QPointF(0, -GLASS * 0.4), GLASS * 1.6)
-        glass.setColorAt(0, QColor(255, 250, 245, 170))
-        glass.setColorAt(1, QColor(255, 225, 205, 120))
+        glass = QRadialGradient(QPointF(0, -GLASS * 0.35), GLASS * 1.5)
+        glass.setColorAt(0, QColor(24, 31, 42, 240))
+        glass.setColorAt(1, QColor(11, 15, 21, 240))
         painter.setBrush(glass)
-        painter.setPen(QPen(QColor(255, 255, 255, 190), 1.4))
+        painter.setPen(QPen(QColor(85, 224, 245, 56), 1.2))
         painter.drawEllipse(QPointF(0, 0), GLASS, GLASS)
 
     def _sector(self, index: int, count: int, inset: float = 0.0) -> QPainterPath:
@@ -257,12 +269,10 @@ class RadialWheel(QWidget):
         path = self._sector(index, count, inset=4)
         if action.available:
             base = theme.SEGMENT
-            fill = _lerp(base, theme.ACCENT, glow)
-            brush: QBrush | QColor = fill
-            if glow > 0.05:
-                gradient = QConicalGradient(QPointF(0, 0), 90)
-                gradient.setColorAt(0, _lerp(base, theme.ACCENT_SOFT, glow))
-                gradient.setColorAt(0.5, _lerp(base, theme.ACCENT_DEEP, glow))
+            brush: QBrush | QColor = base
+            if glow > 0.02:  # lit from the hub outward
+                gradient = QRadialGradient(QPointF(0, 0), OUTER)
+                gradient.setColorAt(INNER / OUTER, _lerp(base, theme.ACCENT, glow))
                 gradient.setColorAt(1, _lerp(base, theme.ACCENT_SOFT, glow))
                 brush = QBrush(gradient)
         else:
@@ -276,42 +286,48 @@ class RadialWheel(QWidget):
         middle = math.radians(-90 + index * span)
         radius = (OUTER + INNER) / 2 + glow * 4
         anchor = QPointF(math.cos(middle) * radius, math.sin(middle) * radius)
-        colour = _lerp(theme.INK, QColor("white"), glow) if action.available else QColor(170, 140, 125)
-        painter.setPen(colour)
+        colour = _lerp(theme.TEXT, theme.ON_ACCENT, glow) if action.available else theme.TEXT_FAINT
         if action.glyph:
+            painter.setPen(_lerp(theme.ACCENT, theme.ON_ACCENT, glow) if action.available else theme.TEXT_FAINT)
             painter.setFont(theme.icon_font(13))
             painter.drawText(QRectF(anchor.x() - 30, anchor.y() - 24, 60, 22), Qt.AlignmentFlag.AlignCenter, action.glyph)
+            painter.setPen(colour)
             font = theme.text_font(6.6, QFont.Weight.Bold)
             painter.setFont(font)
             painter.drawText(QRectF(anchor.x() - 44, anchor.y() + 1, 88, 18), Qt.AlignmentFlag.AlignCenter, action.label)
         else:
+            painter.setPen(colour)
             size = 10.5 if len(action.label) <= 4 else 9
             painter.setFont(theme.text_font(size + glow, QFont.Weight.Bold))
             painter.drawText(QRectF(anchor.x() - 44, anchor.y() - 14, 88, 28), Qt.AlignmentFlag.AlignCenter, action.label)
 
     def _paint_empty_ring(self, painter: QPainter) -> None:
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        pen = QPen(QColor(244, 96, 44, 120), 2, Qt.PenStyle.DashLine)
+        pen = QPen(QColor(41, 185, 219, 110), 2, Qt.PenStyle.DashLine)
         pen.setDashPattern([3, 5])
         painter.setPen(pen)
         painter.drawEllipse(QPointF(0, 0), (OUTER + INNER) / 2, (OUTER + INNER) / 2)
 
     def _paint_hub(self, painter: QPainter) -> None:
         hub = QRadialGradient(QPointF(0, -HUB * 0.5), HUB * 1.5)
-        hub.setColorAt(0, QColor("#ffd9bd"))
-        hub.setColorAt(1, QColor("#ffb47e"))
+        hub.setColorAt(0, QColor("#1a222d"))
+        hub.setColorAt(1, theme.BG)
+        ring = QConicalGradient(QPointF(0, 0), 90)
+        ring.setColorAt(0, theme.ACCENT_SOFT)
+        ring.setColorAt(0.5, theme.ACCENT_DEEP)
+        ring.setColorAt(1, theme.ACCENT_SOFT)
         painter.setBrush(hub)
-        painter.setPen(QPen(QColor(255, 255, 255, 220), 2))
+        painter.setPen(QPen(QBrush(ring), 2))
         painter.drawEllipse(QPointF(0, 0), HUB, HUB)
         box = QRectF(-HUB + 10, -HUB + 12, 2 * HUB - 20, 2 * HUB - 24)
 
         hovered = self.actions[self._hover] if self._hover is not None and self._hover < len(self.actions) else None
         if hovered is not None:
-            painter.setPen(theme.INK)
+            painter.setPen(theme.TEXT)
             painter.setFont(theme.text_font(9.5, QFont.Weight.Bold))
             title = hovered.label if hovered.ring != CONVERT else f"TO {hovered.label}"
             painter.drawText(QRectF(box.left(), box.top() + 6, box.width(), 22), Qt.AlignmentFlag.AlignCenter, title)
-            painter.setPen(theme.INK_SOFT)
+            painter.setPen(theme.TEXT_SOFT)
             painter.setFont(theme.text_font(7))
             hint = hovered.hint if hovered.available else hovered.reason
             painter.drawText(QRectF(box.left(), box.top() + 30, box.width(), box.height() - 34),
@@ -319,7 +335,7 @@ class RadialWheel(QWidget):
             return
 
         if not self.paths:
-            painter.setPen(theme.INK)
+            painter.setPen(theme.TEXT)
             painter.setFont(theme.icon_font(18))
             painter.drawText(QRectF(box.left(), box.top() + 2, box.width(), 30), Qt.AlignmentFlag.AlignCenter, "\ue8b5")
             painter.setFont(theme.text_font(8, QFont.Weight.DemiBold))
@@ -329,12 +345,12 @@ class RadialWheel(QWidget):
             return
 
         self._paint_file_badge(painter, QPointF(0, -26))
-        painter.setPen(theme.INK)
+        painter.setPen(theme.TEXT)
         painter.setFont(theme.text_font(7.6, QFont.Weight.DemiBold))
         name = QFontMetricsF(painter.font()).elidedText(describe_selection(self.paths), Qt.TextElideMode.ElideMiddle,
                                                         box.width() - 4)
         painter.drawText(QRectF(box.left(), 0, box.width(), 16), Qt.AlignmentFlag.AlignCenter, name)
-        painter.setPen(theme.INK_SOFT)
+        painter.setPen(theme.TEXT_SOFT)
         painter.setFont(theme.text_font(7.2))
         painter.drawText(QRectF(box.left(), 15, box.width(), 14), Qt.AlignmentFlag.AlignCenter,
                          self._message or self._size_text)
@@ -350,15 +366,21 @@ class RadialWheel(QWidget):
         page.lineTo(x + w, y + h)
         page.lineTo(x, y + h)
         page.closeSubpath()
-        painter.setPen(QPen(QColor(200, 120, 80), 1))
-        painter.setBrush(QColor("white"))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(theme.TEXT)
         painter.drawPath(page)
+        corner = QPainterPath(QPointF(x + w - fold, y))
+        corner.lineTo(x + w - fold, y + fold)
+        corner.lineTo(x + w, y + fold)
+        corner.closeSubpath()
+        painter.setBrush(QColor("#9fb0c3"))
+        painter.drawPath(corner)
         suffix = self.paths[0].suffix.lstrip(".").upper()[:4] if len({p.suffix.lower() for p in self.paths}) == 1 else "•••"
         badge = QRectF(x - 6, y + h - 13, w + 12, 11)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(theme.ACCENT)
         painter.drawRoundedRect(badge, 3, 3)
-        painter.setPen(QColor("white"))
+        painter.setPen(theme.ON_ACCENT)
         painter.setFont(theme.text_font(5.6, QFont.Weight.Bold))
         painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, suffix or "FILE")
 
@@ -371,9 +393,9 @@ class RadialWheel(QWidget):
         for index, (name, width) in enumerate(zip(names, widths)):
             active = index == self._ring
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(theme.ACCENT if active else QColor(255, 255, 255, 150))
+            painter.setBrush(theme.ACCENT if active else theme.RAISED)
             painter.drawRoundedRect(QRectF(x + 1, 34, width - 2, 14), 7, 7)
-            painter.setPen(QColor("white") if active else theme.INK_SOFT)
+            painter.setPen(theme.ON_ACCENT if active else theme.TEXT_SOFT)
             painter.drawText(QRectF(x + 1, 34, width - 2, 14), Qt.AlignmentFlag.AlignCenter, name)
             x += width
 
@@ -399,7 +421,7 @@ class WheelWindow(QWidget):
         self.setFixedSize(SIZE, SIZE)
         self.wheel = RadialWheel(self)
         self.revealed = False
-        self._fade = QPropertyAnimation(self, b"windowOpacity", self)
+        self._fade = QPropertyAnimation(self.wheel, b"presence", self)
         self._fade.setDuration(150)
         self._fade.finished.connect(self._fade_done)
         self._closing = False
@@ -421,19 +443,17 @@ class WheelWindow(QWidget):
         self._fade.stop()
         self.wheel.show_idle("")
         self.wheel.armed = True
-        self.setWindowOpacity(_ARMED_OPACITY)
+        self.wheel.repaint()
         self.show()
         self.raise_()
 
     def _reveal(self, paths: list[Path]) -> None:
         self.revealed = True
         self.wheel.armed = False
+        self._fade.stop()
+        self.wheel.presence = 1.0
         self.wheel.show_files(paths)
         self.wheel.pop_open()
-        self._fade.stop()
-        self._fade.setStartValue(self.windowOpacity())
-        self._fade.setEndValue(1.0)
-        self._fade.start()
 
     def disarm(self) -> None:
         """Go away: fade out if the wheel was showing, vanish at once if it never did."""
@@ -444,7 +464,7 @@ class WheelWindow(QWidget):
             return
         self._closing = True
         self._fade.stop()
-        self._fade.setStartValue(self.windowOpacity())
+        self._fade.setStartValue(self.wheel.presence)
         self._fade.setEndValue(0.0)
         self._fade.start()
 

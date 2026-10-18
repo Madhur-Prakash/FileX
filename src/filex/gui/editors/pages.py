@@ -117,14 +117,14 @@ class PagesDialog(EditorDialog):
         scaled = page.scaled(canvas.size() - QSize(8, 8), Qt.AspectRatioMode.KeepAspectRatio,
                              Qt.TransformationMode.SmoothTransformation)
         x, y = (canvas.width() - scaled.width()) // 2, (canvas.height() - scaled.height()) // 2
-        painter.fillRect(QRectF(x + 2, y + 3, scaled.width(), scaled.height()), QColor(80, 30, 10, 40))
+        painter.fillRect(QRectF(x + 2, y + 3, scaled.width(), scaled.height()), QColor(0, 0, 0, 90))
         painter.drawPixmap(x, y, scaled)
         number = str(self.grid.row(item) + 1)
         badge = QRectF(canvas.width() / 2 - 14, canvas.height() - 24, 28, 18)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(theme.ACCENT)
         painter.drawRoundedRect(badge, 9, 9)
-        painter.setPen(QColor("white"))
+        painter.setPen(theme.ON_ACCENT)
         painter.setFont(theme.text_font(8, QFont.Weight.Bold))
         painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, number)
         painter.end()
