@@ -8,8 +8,8 @@ copied, modified, merged, published, distributed, sublicensed, or sold without
 the express prior written approval of the Author.
 
 ALL RIGHTS RESERVED
-No use of this Software is permitted — including personal, private, or
-non-commercial use — without explicit prior written approval from the Author.
+No use of this Software is permitted - including personal, private, or
+non-commercial use - without explicit prior written approval from the Author.
 
 TO REQUEST PERMISSION
 Contact the Author at: [madhurprakash2005@gmail.com](mailto:madhurprakash2005@gmail.com)

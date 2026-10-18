@@ -11,6 +11,7 @@ from typing import Callable
 from .discovery import discover_input
 from .exceptions import ConvertXError, UnsupportedFormatError
 from .output import default_output_path, prepare_output_path
+from .utils import NO_WINDOW
 from .converter import convert
 from .services.archive_tools import ARCHIVE_EXTS, compress_zip
 from .services.background_tools import change_background, remove_background
@@ -140,7 +141,7 @@ def run_operation(
             dst_suffix = Path(args.output).suffix.lower()
             if dst_suffix not in _IMAGE_EXTS:
                 raise UnsupportedFormatError(
-                    f"Unsupported SVG conversion target: {dst_suffix or '<none>'} — use jpg, png, webp, bmp, or tiff"
+                    f"Unsupported SVG conversion target: {dst_suffix or '<none>'} - use jpg, png, webp, bmp, or tiff"
                 )
             output_path = _resolve_output_path(args.output, default_output_path(discovered.path, dst_suffix))
             prepare_output_path(output_path)
@@ -181,7 +182,7 @@ def run_operation(
             output_path = _resolve_output_path(args.output, default_output_path(source, suffix))
         else:
             raise UnsupportedFormatError(
-                f"Compress does not support {suffix!r} files — use PDF, DOCX, image, video, or ZIP"
+                f"Compress does not support {suffix!r} files - use PDF, DOCX, image, video, or ZIP"
             )
 
         prepare_output_path(output_path)
@@ -193,14 +194,14 @@ def run_operation(
                 shutil.copy2(source, output_path)
                 return OperationResult(
                     [output_path],
-                    f"{source.name} is already within {target_size_mb} MB ({_fmt_size(orig_size)}) — copied as-is",
+                    f"{source.name} is already within {target_size_mb} MB ({_fmt_size(orig_size)}) - copied as-is",
                 )
             new_size = _compress_to_target_size(source, output_path, suffix, target_bytes, on_progress)
             if new_size >= orig_size:
                 shutil.copy2(source, output_path)
                 return OperationResult(
                     [output_path],
-                    f"Compressed {source.name}: {_fmt_size(orig_size)} (compression produced no reduction — original copied as-is)",
+                    f"Compressed {source.name}: {_fmt_size(orig_size)} (compression produced no reduction - original copied as-is)",
                 )
             pct = max(0, 100 - round(new_size * 100 / orig_size)) if orig_size else 0
             fits_msg = f"fits within {target_size_mb} MB" if new_size <= target_bytes else f"target {target_size_mb} MB not reached"
@@ -227,7 +228,7 @@ def run_operation(
             shutil.copy2(source, output_path)
             return OperationResult(
                 [output_path],
-                f"Compressed {source.name}: {_fmt_size(orig_size)} (already optimal — original copied as-is)",
+                f"Compressed {source.name}: {_fmt_size(orig_size)} (already optimal - original copied as-is)",
             )
         pct = max(0, 100 - round(new_size * 100 / orig_size)) if orig_size else 0
         return OperationResult([output_path], f"Compressed {source.name}: {_fmt_size(orig_size)} → {_fmt_size(new_size)} ({pct}% smaller)")
@@ -352,6 +353,7 @@ def _convert_with_libreoffice(source: Path, output_path: Path) -> None:
         check=True,
         capture_output=True,
         text=True,
+        creationflags=NO_WINDOW,
     )
     converted_path = output_path.parent / f"{source.stem}{output_path.suffix}"
     if converted_path.exists() and converted_path != output_path:

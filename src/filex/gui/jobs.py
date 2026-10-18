@@ -1,0 +1,466 @@
+"""The work behind each wheel option, free of any UI toolkit.
+
+``run(action_id, paths, options, progress)`` writes its results next to the original
+files (see ``paths``) and returns them with a one-line summary.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import threading
+import zipfile
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Callable
+
+from ..exceptions import ConvertXError
+from ..utils import NO_WINDOW
+from . import paths as out
+from .catalog import file_kind
+
+Progress = Callable[[int, int], None]
+
+# pdf2docx swaps the root logger while it runs, so conversions must not overlap.
+_PDF_TO_DOCX = threading.Lock()
+
+
+@dataclass(slots=True)
+class JobResult:
+    outputs: list[Path]
+    message: str
+
+
+class JobError(ConvertXError):
+    """A job failed with a message meant for the user."""
+
+
+def run(action_id: str, sources: list[Path], options: dict | None = None, progress: Progress | None = None) -> JobResult:
+    options = options or {}
+    progress = progress or (lambda done, total: None)
+    if action_id.startswith("to:"):
+        return _convert_each(sources, "." + action_id[3:], progress)
+    handler = _HANDLERS.get(action_id)
+    if handler is None:
+        raise JobError(f"Unknown action: {action_id}")
+    return handler(sources, options, progress)
+
+
+def _each(sources: list[Path], progress: Progress, work: Callable[[Path, Progress], list[Path]]) -> list[Path]:
+    """Run ``work`` per file, folding each file's progress into one overall bar."""
+    outputs: list[Path] = []
+    total = len(sources)
+    for number, source in enumerate(sources):
+        def step(done: int, of: int, number: int = number) -> None:
+            progress(number * 1000 + (done * 1000 // of if of else 0), total * 1000)
+
+        outputs += work(source, step)
+        progress((number + 1) * 1000, total * 1000)
+    return outputs
+
+
+def _summary(verb: str, outputs: list[Path]) -> str:
+    if len(outputs) == 1:
+        return f"{verb} {outputs[0].name}"
+    return f"{verb} {len(outputs)} files"
+
+
+# --- conversions --------------------------------------------------------------------
+
+
+def _convert_each(sources: list[Path], suffix: str, progress: Progress) -> JobResult:
+    outputs = _each(sources, progress, lambda source, step: _convert(source, suffix, step))
+    return JobResult(outputs, _summary("Saved", outputs))
+
+
+def _convert(source: Path, suffix: str, progress: Progress) -> list[Path]:
+    kind = file_kind(source)
+    if kind == "pdf":
+        return _from_pdf(source, suffix, progress)
+    if kind == "image":
+        return [_from_image(source, suffix)]
+    if kind == "svg":
+        return [_from_svg(source, suffix)]
+    if kind in ("word", "excel"):
+        return [_from_office(source, suffix)]
+    if kind in ("video", "audio"):
+        return [_from_media(source, suffix, progress)]
+    if kind == "text":
+        return [_from_text(source, suffix)]
+    raise JobError(f"Cannot convert {source.name} to {suffix.lstrip('.').upper()}")
+
+
+def _from_pdf(source: Path, suffix: str, progress: Progress) -> list[Path]:
+    from ..services import pdf_edit
+
+    if suffix == ".docx":
+        from ..services.pdf_to_word import pdf_to_docx
+
+        target = out.output_path(source, ".docx")
+        with _PDF_TO_DOCX:
+            pdf_to_docx(source, target, on_progress=progress)
+        return [target]
+    if suffix in (".jpg", ".png"):
+        if pdf_edit.page_count(source) == 1:
+            target = out.output_path(source, suffix)
+            return pdf_edit.pages_to_images(source, target.parent, suffix, on_progress=progress,
+                                            name=lambda index: target.stem)
+        folder = out.output_dir(source, "Pages")
+        return pdf_edit.pages_to_images(source, folder, suffix, on_progress=progress,
+                                        name=lambda index: f"{source.stem} {index + 1:03d}")
+    if suffix == ".txt":
+        text = pdf_edit.extract_text(source)
+        if not text:
+            text = _ocr_pdf(source, progress)
+        target = out.output_path(source, ".txt")
+        target.write_text(text + "\n", encoding="utf-8")
+        return [target]
+    raise JobError(f"Cannot convert a PDF to {suffix}")
+
+
+def _ocr_pdf(source: Path, progress: Progress) -> str:
+    """Scanned PDFs have no text layer: read the page images instead, if Tesseract is there."""
+    from .catalog import has_tesseract
+
+    if not has_tesseract():
+        raise JobError("This PDF has no text layer, and reading scans needs Tesseract OCR")
+    import pymupdf
+    from PIL import Image
+
+    from ..services.ocr import configure_tesseract
+
+    import pytesseract
+
+    configure_tesseract()
+    pages = []
+    with pymupdf.open(source) as doc:
+        for index, page in enumerate(doc):
+            pixmap = page.get_pixmap(dpi=300, alpha=False)
+            image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
+            pages.append(pytesseract.image_to_string(image).strip())
+            progress(index + 1, len(doc))
+    return "\n\n".join(pages).strip()
+
+
+def _from_image(source: Path, suffix: str) -> Path:
+    from ..services.image_edit import convert_file
+
+    target = out.output_path(source, suffix)
+    if suffix == ".pdf":
+        from ..services.image_tools import images_to_pdf
+
+        images_to_pdf([source], target)
+    elif suffix == ".docx":
+        from ..services.image_tools import images_to_docx
+
+        images_to_docx([source], target)
+    elif suffix == ".txt":
+        from ..services.ocr import extract_text_from_image
+
+        target.write_text(extract_text_from_image(source).strip() + "\n", encoding="utf-8")
+    else:
+        convert_file(source, target)
+    return target
+
+
+def _from_svg(source: Path, suffix: str) -> Path:
+    target = out.output_path(source, suffix)
+    if suffix == ".pdf":
+        import pymupdf
+
+        with pymupdf.open(source) as svg:
+            pdf = pymupdf.open("pdf", svg.convert_to_pdf())
+            pdf.save(target)
+            pdf.close()
+        return target
+    from ..services.image_edit import save_image
+    from ..services.image_tools import _rasterize_svg
+
+    save_image(_rasterize_svg(source, 4.0 if suffix == ".ico" else 2.0), target)
+    return target
+
+
+def _from_office(source: Path, suffix: str) -> Path:
+    target = out.output_path(source, suffix)
+    if suffix == ".txt":
+        from docx import Document
+
+        text = "\n".join(paragraph.text for paragraph in Document(str(source)).paragraphs)
+        target.write_text(text + "\n", encoding="utf-8")
+        return target
+    from ..operations import _convert_with_libreoffice
+
+    with _com_apartment():
+        _convert_with_libreoffice(source, target)
+    return target
+
+
+@contextmanager
+def _com_apartment():
+    """Word/Excel automation runs on a worker thread, which needs COM set up first."""
+    try:
+        import pythoncom
+    except ImportError:
+        yield
+        return
+    pythoncom.CoInitialize()
+    try:
+        yield
+    finally:
+        pythoncom.CoUninitialize()
+
+
+def _from_text(source: Path, suffix: str) -> Path:
+    target = out.output_path(source, suffix)
+    if suffix == ".pdf":
+        from ..services.pdf_edit import text_to_pdf
+
+        text_to_pdf(source, target)
+    else:
+        from docx import Document
+
+        document = Document()
+        for line in source.read_text(encoding="utf-8", errors="replace").splitlines():
+            document.add_paragraph(line)
+        document.save(str(target))
+    return target
+
+
+# --- audio and video (ffmpeg) -------------------------------------------------------
+
+_MEDIA_ARGS = {
+    ".mp4": ["-c:v", "libx264", "-preset", "medium", "-crf", "23", "-pix_fmt", "yuv420p",
+             "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart"],
+    ".gif": ["-t", "15", "-vf", "fps=12,scale='min(640,iw)':-2:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse",
+             "-loop", "0"],
+    ".mp3": ["-vn", "-c:a", "libmp3lame", "-q:a", "2"],
+    ".wav": ["-vn", "-c:a", "pcm_s16le"],
+    ".m4a": ["-vn", "-c:a", "aac", "-b:a", "192k"],
+    ".ogg": ["-vn", "-c:a", "libvorbis", "-q:a", "5"],
+}
+
+
+def _from_media(source: Path, suffix: str, progress: Progress) -> Path:
+    if suffix not in _MEDIA_ARGS:
+        raise JobError(f"Cannot convert {source.name} to {suffix.lstrip('.').upper()}")
+    target = out.output_path(source, suffix)
+    ffmpeg(source, target, _MEDIA_ARGS[suffix], progress)
+    return target
+
+
+def ffmpeg(source: Path, target: Path, args: list[str], progress: Progress) -> None:
+    from ..services.video_tools import _find_ffmpeg, _probe_video_info
+
+    try:
+        binary = _find_ffmpeg()
+    except FileNotFoundError as exc:
+        raise JobError(str(exc)) from exc
+    duration_ms = _probe_video_info(source, binary)[0]
+    command = [binary, "-y", "-i", str(source), *args, "-progress", "pipe:1", "-nostats", str(target)]
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                               creationflags=NO_WINDOW)
+    errors: list[str] = []
+    reader = threading.Thread(target=lambda: errors.extend(process.stderr), daemon=True)
+    reader.start()
+    for line in process.stdout:
+        match = re.match(r"out_time_ms=(\d+)", line)
+        if match and duration_ms:
+            progress(min(int(match.group(1)) // 1000, duration_ms), duration_ms)
+    process.wait()
+    reader.join(timeout=2)
+    if process.returncode:
+        target.unlink(missing_ok=True)
+        detail = next((e.strip() for e in reversed(errors) if e.strip()), "ffmpeg failed")
+        raise JobError(f"ffmpeg could not convert {source.name}: {detail}")
+
+
+# --- tools -----------------------------------------------------------------------
+
+
+def _compress(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    """``quality`` (1-100), or ``target_mb`` to aim for a size, as the CLI's --target-size."""
+    from ..operations import run_operation
+
+    quality = int(options.get("quality", 70))
+    target_mb = options.get("target_mb")
+    messages: list[str] = []
+
+    def work(source: Path, step: Progress) -> list[Path]:
+        target = out.output_path(source, source.suffix, "Compressed")
+        args = SimpleNamespace(command="compress", input=str(source), output=str(target),
+                               quality=quality, target_size_mb=float(target_mb) if target_mb else None)
+        result = run_operation(args, on_progress=step)
+        messages.append(result.message)
+        return [target]
+
+    outputs = _each(sources, progress, work)
+    return JobResult(outputs, messages[0] if len(messages) == 1 else f"Compressed {len(outputs)} files")
+
+
+def _combine(suffix: str):
+    def combine(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+        from ..services.image_tools import images_to_docx, images_to_pdf
+
+        target = out.combined_path(sources, suffix, "Combined")
+        (images_to_pdf if suffix == ".pdf" else images_to_docx)(sources, target)
+        return JobResult([target], f"Combined {len(sources)} images into {target.name}")
+
+    return combine
+
+
+def _merge(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    from ..services.pdf_tools import merge_pdfs
+
+    target = out.combined_path(sources, ".pdf", "Merged")
+    merge_pdfs(sources, target)
+    return JobResult([target], f"Merged {len(sources)} PDFs into {target.name}")
+
+
+def _split(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    from ..services.pdf_tools import split_pdf
+
+    chunk = max(1, int(options.get("chunk", 1)))
+    outputs = _each(sources, progress, lambda source, step: split_pdf(source, out.output_dir(source, "Split"), chunk))
+    return JobResult(outputs, f"Split into {len(outputs)} files")
+
+
+def _lock(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    from ..services.pdf_tools import lock_pdf
+
+    def work(source: Path, step: Progress) -> list[Path]:
+        target = out.output_path(source, ".pdf", "Locked")
+        lock_pdf(source, target, options["password"])
+        return [target]
+
+    outputs = _each(sources, progress, work)
+    return JobResult(outputs, _summary("Locked", outputs))
+
+
+def _unlock(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    from ..services.pdf_tools import unlock_pdf
+
+    def work(source: Path, step: Progress) -> list[Path]:
+        target = out.output_path(source, ".pdf", "Unlocked")
+        try:
+            unlock_pdf(source, target, options["password"])
+        except ValueError as exc:
+            target.unlink(missing_ok=True)
+            raise JobError("That password is not right") from exc
+        return [target]
+
+    outputs = _each(sources, progress, work)
+    return JobResult(outputs, _summary("Unlocked", outputs))
+
+
+def _watermark(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    from ..services.pdf_edit import watermark
+
+    def work(source: Path, step: Progress) -> list[Path]:
+        target = out.output_path(source, ".pdf", "Watermarked")
+        watermark(source, target, options["text"], float(options.get("opacity", 0.15)))
+        return [target]
+
+    outputs = _each(sources, progress, work)
+    return JobResult(outputs, _summary("Saved", outputs))
+
+
+def _remove_bg(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    from ..services.background_tools import remove_background
+
+    def work(source: Path, step: Progress) -> list[Path]:
+        target = out.output_path(source, ".png", "No Background")
+        remove_background(_readable_image(source), target)
+        return [target]
+
+    outputs = _each(sources, progress, work)
+    return JobResult(outputs, _summary("Saved", outputs))
+
+
+def _new_bg(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    """Cut out the subject and put it on a solid colour (the CLI's change-bg)."""
+    from ..services.background_tools import change_background
+
+    def work(source: Path, step: Progress) -> list[Path]:
+        suffix = source.suffix.lower() if source.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".bmp"} else ".png"
+        target = out.output_path(source, suffix, "New Background")
+        change_background(_readable_image(source), target, options["color"])
+        return [target]
+
+    outputs = _each(sources, progress, work)
+    return JobResult(outputs, _summary("Saved", outputs))
+
+
+def _readable_image(source: Path) -> Path:
+    """rembg reads the common formats only; hand it a PNG copy of anything else."""
+    if source.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}:
+        return source
+    import tempfile
+
+    from ..services.image_edit import convert_file
+
+    temp = Path(tempfile.mkdtemp(prefix="filex-")) / f"{source.stem}.png"
+    convert_file(source, temp)
+    return temp
+
+
+def _mute(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    def work(source: Path, step: Progress) -> list[Path]:
+        target = out.output_path(source, source.suffix, "Muted")
+        ffmpeg(source, target, ["-c:v", "copy", "-an"], step)
+        return [target]
+
+    outputs = _each(sources, progress, work)
+    return JobResult(outputs, _summary("Saved", outputs))
+
+
+def _extract(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    def work(source: Path, step: Progress) -> list[Path]:
+        folder = out.unique((out.output_folder or source.parent) / source.stem)
+        with zipfile.ZipFile(source) as archive:
+            members = archive.infolist()
+            root = folder.resolve()
+            for index, member in enumerate(members, start=1):
+                destination = (folder / member.filename).resolve()
+                if root != destination and root not in destination.parents:
+                    raise JobError(f"{source.name} tries to write outside its folder ({member.filename})")
+                archive.extract(member, folder)
+                step(index, len(members))
+        return [folder]
+
+    outputs = _each(sources, progress, work)
+    return JobResult(outputs, f"Extracted into {outputs[0].name}" if len(outputs) == 1 else f"Extracted {len(outputs)} archives")
+
+
+def _zip(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    tag = f"+ {len(sources) - 1} more" if len(sources) > 1 else ""
+    target = out.combined_path(sources, ".zip", tag) if tag else out.output_path(sources[0], ".zip")
+    files: list[tuple[Path, str]] = []
+    for source in sources:
+        if source.is_dir():
+            files += [(path, str(Path(source.name) / path.relative_to(source))) for path in source.rglob("*") if path.is_file()]
+        else:
+            files.append((source, source.name))
+    with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for index, (path, name) in enumerate(files, start=1):
+            archive.write(path, name)
+            progress(index, len(files))
+    return JobResult([target], f"Packed {len(files)} file{'s' if len(files) != 1 else ''} into {target.name}")
+
+
+_HANDLERS: dict[str, Callable[[list[Path], dict, Progress], JobResult]] = {
+    "compress": _compress,
+    "combine:pdf": _combine(".pdf"),
+    "combine:docx": _combine(".docx"),
+    "merge": _merge,
+    "split": _split,
+    "lock": _lock,
+    "unlock": _unlock,
+    "watermark": _watermark,
+    "removebg": _remove_bg,
+    "newbg": _new_bg,
+    "mute": _mute,
+    "extract": _extract,
+    "zip": _zip,
+}

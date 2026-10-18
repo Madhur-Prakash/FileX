@@ -1,0 +1,494 @@
+"""The radial wheel: options for the file arranged in a ring around it.
+
+It waits, invisible, under a Shift-drag and shows itself once files are dragged into it,
+centred on the file. Moving outward highlights an option, dropping runs it, and moving
+back into the hub flips between the Convert and Tools rings.
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+from PySide6.QtCore import (QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRectF, Qt, QTimer,
+                            Signal, Property)
+from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QFont, QFontMetricsF, QGuiApplication,
+                           QPainter, QPainterPath, QPen, QRadialGradient)
+from PySide6.QtWidgets import QWidget
+
+from . import theme
+from .catalog import CONVERT, Action, actions_for, describe_selection, rings
+
+OUTER = 172          # outer radius of the option ring
+INNER = 80           # inner radius of the option ring
+HUB = 66             # radius of the centre hub
+GLASS = OUTER + 12   # frosted disc behind everything
+SIZE = 2 * (GLASS + 22)
+_GAP_DEGREES = 2.4
+# While waiting for files the window is an opaque square at 1/255 opacity: invisible, yet
+# still something Windows will drop onto. Pixels whose final alpha is zero let the mouse,
+# and drags, fall through to the window underneath.
+_ARMED_OPACITY = 0.005
+_RING_NAMES = {CONVERT: "Convert", "tools": "Tools"}
+
+
+def _lerp(a: QColor, b: QColor, t: float) -> QColor:
+    return QColor(*(round(getattr(a, c)() + (getattr(b, c)() - getattr(a, c)()) * t)
+                    for c in ("red", "green", "blue", "alpha")))
+
+
+def _human_size(paths: list[Path]) -> str:
+    size = sum(p.stat().st_size for p in paths if p.is_file())
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024 or unit == "GB":
+            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+        size /= 1024
+    return ""
+
+
+class RadialWheel(QWidget):
+    """Paints the wheel and works out which option is under the pointer."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(SIZE, SIZE)
+        self.paths: list[Path] = []
+        self.armed = False  # waiting, invisibly, for files
+        self._rings: list[list[Action]] = []
+        self._ring = 0
+        self._hover: int | None = None
+        self._in_hub = True
+        self._left_hub = False
+        self._message = ""
+        self._glow: dict[int, float] = {}
+        self._opening = 0.0
+        self._turn = 0.0  # 0..1 while the rings swap
+        self._size_text = ""
+
+        self._animator = QTimer(self, interval=16, timeout=self._animate)
+        self._open_animation = QPropertyAnimation(self, b"opening", self)
+        self._open_animation.setDuration(260)
+        self._open_animation.setEasingCurve(QEasingCurve.Type.OutBack)
+        self._turn_animation = QPropertyAnimation(self, b"turn", self)
+        self._turn_animation.setDuration(280)
+        self._turn_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+    # --- animated properties -----------------------------------------------------
+
+    def _get_opening(self) -> float:
+        return self._opening
+
+    def _set_opening(self, value: float) -> None:
+        self._opening = value
+        self.update()
+
+    opening = Property(float, _get_opening, _set_opening)
+
+    def _get_turn(self) -> float:
+        return self._turn
+
+    def _set_turn(self, value: float) -> None:
+        self._turn = value
+        self.update()
+
+    turn = Property(float, _get_turn, _set_turn)
+
+    # --- content --------------------------------------------------------------------
+
+    def show_files(self, paths: list[Path]) -> None:
+        self.paths = list(paths)
+        self._rings = rings(actions_for(self.paths))
+        self._ring = 0
+        self._hover = None
+        self._glow.clear()
+        self._message = "" if self._rings else "Nothing to do with this file yet"
+        try:
+            self._size_text = _human_size(self.paths)
+        except OSError:
+            self._size_text = ""
+        self.update()
+
+    def show_idle(self, message: str) -> None:
+        self.paths = []
+        self._rings = []
+        self._hover = None
+        self._message = message
+        self._size_text = ""
+        self.update()
+
+    def pop_open(self) -> None:
+        self._in_hub = True
+        self._left_hub = False
+        self._open_animation.stop()
+        self._open_animation.setStartValue(0.0)
+        self._open_animation.setEndValue(1.0)
+        self._open_animation.start()
+        self._animator.start()
+
+    def switch_ring(self) -> None:
+        if len(self._rings) < 2:
+            return
+        self._ring = (self._ring + 1) % len(self._rings)
+        self._hover = None
+        self._glow.clear()
+        self._turn_animation.stop()
+        self._turn_animation.setStartValue(0.0)
+        self._turn_animation.setEndValue(1.0)
+        self._turn_animation.start()
+
+    @property
+    def actions(self) -> list[Action]:
+        return self._rings[self._ring] if self._rings else []
+
+    # --- geometry -------------------------------------------------------------------
+
+    def _centre(self) -> QPointF:
+        return QPointF(self.width() / 2, self.height() / 2)
+
+    def _segment_at(self, pos: QPointF) -> int | None:
+        actions = self.actions
+        if not actions:
+            return None
+        delta = pos - self._centre()
+        distance = math.hypot(delta.x(), delta.y())
+        if distance < INNER - 6 or distance > GLASS + 18:
+            return None
+        # 0 degrees at the top, growing clockwise.
+        angle = (math.degrees(math.atan2(delta.y(), delta.x())) + 90) % 360
+        span = 360 / len(actions)
+        return int(((angle + span / 2) % 360) // span)
+
+    def action_at(self, pos: QPointF) -> Action | None:
+        index = self._segment_at(pos)
+        return self.actions[index] if index is not None else None
+
+    def point(self, pos: QPointF | None) -> None:
+        """Track the pointer (mouse or drag) to highlight options and flip rings."""
+        if pos is None:
+            self._hover = None
+            self.update()
+            return
+        delta = pos - self._centre()
+        in_hub = math.hypot(delta.x(), delta.y()) < HUB + 4
+        if in_hub and not self._in_hub and self._left_hub:
+            self.switch_ring()
+        if not in_hub:
+            self._left_hub = True
+        self._in_hub = in_hub
+        hover = self._segment_at(pos)
+        if hover != self._hover:
+            self._hover = hover
+            self._animator.start()
+        self.update()
+
+    # --- painting -------------------------------------------------------------------
+
+    def _animate(self) -> None:
+        busy = False
+        for index in range(len(self.actions)):
+            target = 1.0 if index == self._hover else 0.0
+            current = self._glow.get(index, 0.0)
+            if abs(target - current) > 0.01:
+                self._glow[index] = current + (target - current) * 0.28
+                busy = True
+            else:
+                self._glow[index] = target
+        if not busy and self._open_animation.state() != QPropertyAnimation.State.Running:
+            self._animator.stop()
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        if self.armed:
+            painter.fillRect(self.rect(), QColor("white"))
+            return
+        painter.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing)
+        # Nearly invisible, but keeps the whole square a drop target around the ring.
+        painter.fillRect(self.rect(), QColor(255, 255, 255, 1))
+
+        centre = self._centre()
+        scale = 0.72 + 0.28 * self._opening
+        painter.translate(centre)
+        painter.scale(scale, scale)
+        painter.setOpacity(max(0.0, min(1.0, self._opening * 1.4)))
+
+        self._paint_glass(painter)
+        if self.actions:
+            painter.save()
+            if self._turn_animation.state() == QPropertyAnimation.State.Running:  # the rings swapping
+                painter.rotate(-18 * (1 - self._turn))
+                painter.setOpacity(painter.opacity() * (0.35 + 0.65 * self._turn))
+            for index, action in enumerate(self.actions):
+                self._paint_segment(painter, index, action)
+            painter.restore()
+        else:
+            self._paint_empty_ring(painter)
+        self._paint_hub(painter)
+        painter.end()
+
+    def _paint_glass(self, painter: QPainter) -> None:
+        for spread in range(18, 0, -3):  # soft shadow
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(90, 30, 0, 7))
+            painter.drawEllipse(QPointF(0, 6), GLASS + spread, GLASS + spread)
+        glass = QRadialGradient(QPointF(0, -GLASS * 0.4), GLASS * 1.6)
+        glass.setColorAt(0, QColor(255, 250, 245, 170))
+        glass.setColorAt(1, QColor(255, 225, 205, 120))
+        painter.setBrush(glass)
+        painter.setPen(QPen(QColor(255, 255, 255, 190), 1.4))
+        painter.drawEllipse(QPointF(0, 0), GLASS, GLASS)
+
+    def _sector(self, index: int, count: int, inset: float = 0.0) -> QPainterPath:
+        span = 360 / count
+        start = -90 - span / 2 + index * span + _GAP_DEGREES / 2
+        sweep = span - _GAP_DEGREES
+        outer, inner = OUTER - inset, INNER + inset
+        path = QPainterPath()
+        # Qt angles run counter-clockwise from 3 o'clock, so negate.
+        path.arcMoveTo(QRectF(-outer, -outer, 2 * outer, 2 * outer), -start)
+        path.arcTo(QRectF(-outer, -outer, 2 * outer, 2 * outer), -start, -sweep)
+        path.arcTo(QRectF(-inner, -inner, 2 * inner, 2 * inner), -(start + sweep), sweep)
+        path.closeSubpath()
+        return path
+
+    def _paint_segment(self, painter: QPainter, index: int, action: Action) -> None:
+        count = len(self.actions)
+        glow = self._glow.get(index, 0.0) if action.available else 0.0
+        path = self._sector(index, count, inset=4)
+        if action.available:
+            base = theme.SEGMENT
+            fill = _lerp(base, theme.ACCENT, glow)
+            brush: QBrush | QColor = fill
+            if glow > 0.05:
+                gradient = QConicalGradient(QPointF(0, 0), 90)
+                gradient.setColorAt(0, _lerp(base, theme.ACCENT_SOFT, glow))
+                gradient.setColorAt(0.5, _lerp(base, theme.ACCENT_DEEP, glow))
+                gradient.setColorAt(1, _lerp(base, theme.ACCENT_SOFT, glow))
+                brush = QBrush(gradient)
+        else:
+            brush = theme.SEGMENT_DISABLED
+        # Fill, then stroke with a round join in the same brush: rounded corners.
+        painter.setPen(QPen(QBrush(brush), 8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        painter.setBrush(brush)
+        painter.drawPath(path)
+
+        span = 360 / count
+        middle = math.radians(-90 + index * span)
+        radius = (OUTER + INNER) / 2 + glow * 4
+        anchor = QPointF(math.cos(middle) * radius, math.sin(middle) * radius)
+        colour = _lerp(theme.INK, QColor("white"), glow) if action.available else QColor(170, 140, 125)
+        painter.setPen(colour)
+        if action.glyph:
+            painter.setFont(theme.icon_font(13))
+            painter.drawText(QRectF(anchor.x() - 30, anchor.y() - 24, 60, 22), Qt.AlignmentFlag.AlignCenter, action.glyph)
+            font = theme.text_font(6.6, QFont.Weight.Bold)
+            painter.setFont(font)
+            painter.drawText(QRectF(anchor.x() - 44, anchor.y() + 1, 88, 18), Qt.AlignmentFlag.AlignCenter, action.label)
+        else:
+            size = 10.5 if len(action.label) <= 4 else 9
+            painter.setFont(theme.text_font(size + glow, QFont.Weight.Bold))
+            painter.drawText(QRectF(anchor.x() - 44, anchor.y() - 14, 88, 28), Qt.AlignmentFlag.AlignCenter, action.label)
+
+    def _paint_empty_ring(self, painter: QPainter) -> None:
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        pen = QPen(QColor(244, 96, 44, 120), 2, Qt.PenStyle.DashLine)
+        pen.setDashPattern([3, 5])
+        painter.setPen(pen)
+        painter.drawEllipse(QPointF(0, 0), (OUTER + INNER) / 2, (OUTER + INNER) / 2)
+
+    def _paint_hub(self, painter: QPainter) -> None:
+        hub = QRadialGradient(QPointF(0, -HUB * 0.5), HUB * 1.5)
+        hub.setColorAt(0, QColor("#ffd9bd"))
+        hub.setColorAt(1, QColor("#ffb47e"))
+        painter.setBrush(hub)
+        painter.setPen(QPen(QColor(255, 255, 255, 220), 2))
+        painter.drawEllipse(QPointF(0, 0), HUB, HUB)
+        box = QRectF(-HUB + 10, -HUB + 12, 2 * HUB - 20, 2 * HUB - 24)
+
+        hovered = self.actions[self._hover] if self._hover is not None and self._hover < len(self.actions) else None
+        if hovered is not None:
+            painter.setPen(theme.INK)
+            painter.setFont(theme.text_font(9.5, QFont.Weight.Bold))
+            title = hovered.label if hovered.ring != CONVERT else f"TO {hovered.label}"
+            painter.drawText(QRectF(box.left(), box.top() + 6, box.width(), 22), Qt.AlignmentFlag.AlignCenter, title)
+            painter.setPen(theme.INK_SOFT)
+            painter.setFont(theme.text_font(7))
+            hint = hovered.hint if hovered.available else hovered.reason
+            painter.drawText(QRectF(box.left(), box.top() + 30, box.width(), box.height() - 34),
+                             Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap, hint)
+            return
+
+        if not self.paths:
+            painter.setPen(theme.INK)
+            painter.setFont(theme.icon_font(18))
+            painter.drawText(QRectF(box.left(), box.top() + 2, box.width(), 30), Qt.AlignmentFlag.AlignCenter, "\ue8b5")
+            painter.setFont(theme.text_font(8, QFont.Weight.DemiBold))
+            painter.drawText(QRectF(box.left(), box.top() + 34, box.width(), box.height() - 34),
+                             Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
+                             self._message)
+            return
+
+        self._paint_file_badge(painter, QPointF(0, -26))
+        painter.setPen(theme.INK)
+        painter.setFont(theme.text_font(7.6, QFont.Weight.DemiBold))
+        name = QFontMetricsF(painter.font()).elidedText(describe_selection(self.paths), Qt.TextElideMode.ElideMiddle,
+                                                        box.width() - 4)
+        painter.drawText(QRectF(box.left(), 0, box.width(), 16), Qt.AlignmentFlag.AlignCenter, name)
+        painter.setPen(theme.INK_SOFT)
+        painter.setFont(theme.text_font(7.2))
+        painter.drawText(QRectF(box.left(), 15, box.width(), 14), Qt.AlignmentFlag.AlignCenter,
+                         self._message or self._size_text)
+        if len(self._rings) > 1:
+            self._paint_ring_dots(painter)
+
+    def _paint_file_badge(self, painter: QPainter, at: QPointF) -> None:
+        w, h, fold = 22.0, 28.0, 7.0
+        x, y = at.x() - w / 2, at.y() - h / 2
+        page = QPainterPath(QPointF(x, y))
+        page.lineTo(x + w - fold, y)
+        page.lineTo(x + w, y + fold)
+        page.lineTo(x + w, y + h)
+        page.lineTo(x, y + h)
+        page.closeSubpath()
+        painter.setPen(QPen(QColor(200, 120, 80), 1))
+        painter.setBrush(QColor("white"))
+        painter.drawPath(page)
+        suffix = self.paths[0].suffix.lstrip(".").upper()[:4] if len({p.suffix.lower() for p in self.paths}) == 1 else "•••"
+        badge = QRectF(x - 6, y + h - 13, w + 12, 11)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(theme.ACCENT)
+        painter.drawRoundedRect(badge, 3, 3)
+        painter.setPen(QColor("white"))
+        painter.setFont(theme.text_font(5.6, QFont.Weight.Bold))
+        painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, suffix or "FILE")
+
+    def _paint_ring_dots(self, painter: QPainter) -> None:
+        names = [_RING_NAMES[ring[0].ring] for ring in self._rings]
+        painter.setFont(theme.text_font(6.4, QFont.Weight.DemiBold))
+        metrics = QFontMetricsF(painter.font())
+        widths = [metrics.horizontalAdvance(name) + 12 for name in names]
+        x = -sum(widths) / 2
+        for index, (name, width) in enumerate(zip(names, widths)):
+            active = index == self._ring
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(theme.ACCENT if active else QColor(255, 255, 255, 150))
+            painter.drawRoundedRect(QRectF(x + 1, 34, width - 2, 14), 7, 7)
+            painter.setPen(QColor("white") if active else theme.INK_SOFT)
+            painter.drawText(QRectF(x + 1, 34, width - 2, 14), Qt.AlignmentFlag.AlignCenter, name)
+            x += width
+
+
+class WheelWindow(QWidget):
+    """The floating, always-on-top window the wheel lives in.
+
+    ``arm`` puts it, invisible, under the pointer when a Shift-drag starts. If the drag
+    carries files it shows itself and takes the drop; any other drag (text, a selection)
+    makes it step aside. The drop is always accepted as a copy, so Explorer never moves
+    or deletes the original, even though Shift otherwise means "move" there.
+    """
+
+    chosen = Signal(object, list)  # Action, [Path]
+
+    def __init__(self) -> None:
+        super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
+                         | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.NoDropShadowWindowHint
+                         | Qt.WindowType.WindowDoesNotAcceptFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAcceptDrops(True)
+        self.setFixedSize(SIZE, SIZE)
+        self.wheel = RadialWheel(self)
+        self.revealed = False
+        self._fade = QPropertyAnimation(self, b"windowOpacity", self)
+        self._fade.setDuration(150)
+        self._fade.finished.connect(self._fade_done)
+        self._closing = False
+        self.winId()  # create the native window now, so it is a drop target the moment it shows
+
+    @property
+    def active(self) -> bool:
+        return self.isVisible() and not self._closing
+
+    def arm(self, at: QPoint) -> None:
+        """Wait, invisible, centred on ``at`` for files to be dragged in."""
+        screen = QGuiApplication.screenAt(at) or QGuiApplication.primaryScreen()
+        area = screen.availableGeometry()
+        x = min(max(at.x() - SIZE // 2, area.left()), area.right() - SIZE)
+        y = min(max(at.y() - SIZE // 2, area.top()), area.bottom() - SIZE)
+        self.move(x, y)
+        self.revealed = False
+        self._closing = False
+        self._fade.stop()
+        self.wheel.show_idle("")
+        self.wheel.armed = True
+        self.setWindowOpacity(_ARMED_OPACITY)
+        self.show()
+        self.raise_()
+
+    def _reveal(self, paths: list[Path]) -> None:
+        self.revealed = True
+        self.wheel.armed = False
+        self.wheel.show_files(paths)
+        self.wheel.pop_open()
+        self._fade.stop()
+        self._fade.setStartValue(self.windowOpacity())
+        self._fade.setEndValue(1.0)
+        self._fade.start()
+
+    def disarm(self) -> None:
+        """Go away: fade out if the wheel was showing, vanish at once if it never did."""
+        if not self.isVisible() or self._closing:
+            return
+        if not self.revealed:
+            self.hide()
+            return
+        self._closing = True
+        self._fade.stop()
+        self._fade.setStartValue(self.windowOpacity())
+        self._fade.setEndValue(0.0)
+        self._fade.start()
+
+    def _fade_done(self) -> None:
+        if self._closing:
+            self.hide()
+            self._closing = False
+            self.wheel.show_idle("")
+
+    # --- drag and drop ----------------------------------------------------------------
+
+    @staticmethod
+    def _local_files(event) -> list[Path]:
+        mime = event.mimeData()
+        if not mime.hasUrls():
+            return []
+        return [Path(url.toLocalFile()) for url in mime.urls() if url.isLocalFile() and url.toLocalFile()]
+
+    def _accept_copy(self, event) -> None:
+        event.setDropAction(Qt.DropAction.CopyAction)
+        event.accept()
+
+    def dragEnterEvent(self, event) -> None:
+        paths = [path for path in self._local_files(event) if path.exists()]
+        if not paths:
+            event.ignore()
+            self.hide()  # not a file: step aside for whatever is underneath
+            return
+        self._accept_copy(event)
+        if not self.revealed or paths != self.wheel.paths:
+            self._reveal(paths)
+        self.wheel.point(event.position())
+
+    def dragMoveEvent(self, event) -> None:
+        self._accept_copy(event)
+        self.wheel.point(event.position())
+
+    def dragLeaveEvent(self, event) -> None:
+        self.wheel.point(None)
+
+    def dropEvent(self, event) -> None:
+        self._accept_copy(event)
+        action = self.wheel.action_at(event.position())
+        paths = list(self.wheel.paths)
+        self.disarm()
+        if action is not None and action.available:
+            self.chosen.emit(action, paths)

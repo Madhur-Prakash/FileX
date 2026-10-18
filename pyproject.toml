@@ -21,11 +21,27 @@ dependencies = [
 	"rembg[cpu]>=2.0.59",
 ]
 
+[project.optional-dependencies]
+# The desktop app (filex-gui): Qt, HEIC support, and Word/Excel automation on Windows.
+gui = [
+	"PySide6-Essentials>=6.8",
+	"pillow-heif>=0.18",
+	"pywin32>=306; sys_platform == 'win32'",
+]
+
 [project.scripts]
 filex = "filex.cli:app"
+
+[project.gui-scripts]
+filex-gui = "filex.gui.app:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
+# The installer recipe lives beside the GUI code but is not part of the package.
+exclude = ["filex.gui.installer*"]
+
+[tool.setuptools.package-data]
+"filex.gui" = ["assets/*"]

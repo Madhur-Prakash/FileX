@@ -80,7 +80,7 @@ def _parse_sizes(sizes: str | list[int] | None) -> list[int]:
         parsed = sorted({int(p) for p in parts})
     except (TypeError, ValueError) as exc:
         raise ConvertXError(
-            f"Invalid favicon size list {sizes!r} — use comma-separated integers, e.g. 16,32,48,64,256"
+            f"Invalid favicon size list {sizes!r} - use comma-separated integers, e.g. 16,32,48,64,256"
         ) from exc
     if not parsed:
         raise ConvertXError("At least one icon size is required")
@@ -97,14 +97,14 @@ def generate_favicon(
 ) -> None:
     if input_path.suffix.lower() not in _SOURCE_EXTS:
         raise UnsupportedFormatError(
-            f"Unsupported favicon source: {input_path.suffix or '<none>'} — use jpg, png, webp, bmp, tiff, or svg"
+            f"Unsupported favicon source: {input_path.suffix or '<none>'} - use jpg, png, webp, bmp, tiff, or svg"
         )
 
     size_list = _parse_sizes(sizes)
     ensure_parent(output_path)
     magick = find_magick()
 
-    # ImageMagick's icon:auto-resize wants a single consistent raster input —
+    # ImageMagick's icon:auto-resize wants a single consistent raster input -
     # normalize anything that isn't already a PNG (including rasterizing SVG)
     # via the same conversion path the img-convert command uses.
     if input_path.suffix.lower() == ".png":

@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
+
+# Keeps console programs (ffmpeg, LibreOffice) from flashing a window when FileX runs
+# without a console of its own, as the desktop app does.
+NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 
 
 def normalize_path(value: str | Path) -> Path:

@@ -38,7 +38,7 @@ def _cutout(input_path: Path) -> Image.Image:
     """Return an RGBA image with the background removed."""
     if input_path.suffix.lower() not in _INPUT_EXTS:
         raise UnsupportedFormatError(
-            f"Unsupported image source: {input_path.suffix or '<none>'} — use jpg, png, webp, bmp, or tiff"
+            f"Unsupported image source: {input_path.suffix or '<none>'} - use jpg, png, webp, bmp, or tiff"
         )
 
     from rembg import remove
@@ -55,7 +55,7 @@ def parse_color(value: str) -> tuple[int, int, int]:
         return ImageColor.getrgb(value)[:3]
     except ValueError as exc:
         raise ConvertXError(
-            f"Unrecognized color {value!r} — use a color name (e.g. 'red') or a hex code (e.g. '#ff5733')"
+            f"Unrecognized color {value!r} - use a color name (e.g. 'red') or a hex code (e.g. '#ff5733')"
         ) from exc
 
 
@@ -67,7 +67,7 @@ def remove_background(input_path: Path, output_path: Path) -> None:
         )
     if dst_suffix in _NO_ALPHA_EXTS:
         raise UnsupportedFormatError(
-            f"Background removal needs a transparent output format — use .png, .webp, or .tiff instead of {output_path.suffix}"
+            f"Background removal needs a transparent output format - use .png, .webp, or .tiff instead of {output_path.suffix}"
         )
 
     ensure_parent(output_path)

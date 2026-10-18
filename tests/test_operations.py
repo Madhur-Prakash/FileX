@@ -85,7 +85,7 @@ class OperationTests(unittest.TestCase):
             with zipfile.ZipFile(archive, "w") as bundle:
                 bundle.writestr("secret.txt", "s" * 500)
 
-            # zipfile cannot write encrypted entries — set the "encrypted" flag by hand
+            # zipfile cannot write encrypted entries - set the "encrypted" flag by hand
             raw = bytearray(archive.read_bytes())
             raw[raw.find(b"PK\x01\x02") + 8] |= 0x01
             archive.write_bytes(bytes(raw))

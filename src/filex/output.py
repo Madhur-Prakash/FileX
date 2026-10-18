@@ -87,7 +87,7 @@ def startup_animation(keep_art: bool = False) -> None:
 
         time.sleep(0.3)
 
-    # transient=True cleared everything — reprint art permanently for interactive mode
+    # transient=True cleared everything - reprint art permanently for interactive mode
     if keep_art:
         _console.print()
         for line, color in zip(_FILEX_ART, _ART_COLORS):

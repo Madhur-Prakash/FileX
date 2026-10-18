@@ -66,7 +66,7 @@ def compress_pdf(
                 on_progress(i, total)
             if doc.xref_get_key(xref, "Subtype")[1] != "/Image":
                 continue
-            # Skip images with a transparency mask — lossy re-encode would drop the alpha
+            # Skip images with a transparency mask - lossy re-encode would drop the alpha
             if doc.xref_get_key(xref, "SMask")[1] not in ("null", ""):
                 continue
             try:

@@ -38,7 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=1,
         metavar="N",
-        help="Pages per output file (default: 1 — one file per page)",
+        help="Pages per output file (default: 1 - one file per page)",
     )
     split_parser.set_defaults(command="split")
 
@@ -86,7 +86,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Remove the background from a photo",
     )
     remove_bg_parser.add_argument("input", help="Image file (jpg, png, webp, bmp, tiff) to remove the background from")
-    remove_bg_parser.add_argument("-o", "--output", help="Output image path — must be .png, .webp, or .tiff (needs transparency)")
+    remove_bg_parser.add_argument("-o", "--output", help="Output image path - must be .png, .webp, or .tiff (needs transparency)")
     remove_bg_parser.set_defaults(command="remove-bg")
 
     change_bg_parser = subparsers.add_parser(

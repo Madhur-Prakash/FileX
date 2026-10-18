@@ -1,8 +1,8 @@
 """Layout-preserving PDF to DOCX conversion.
 
-Uses pdf2docx, which rebuilds each PDF page as editable Word content — fonts, sizes,
+Uses pdf2docx, which rebuilds each PDF page as editable Word content - fonts, sizes,
 colours, bold/italic/underline, alignment, spacing, tables, images, columns, page size
-and margins — instead of extracting plain text. Around it:
+and margins - instead of extracting plain text. Around it:
 
 * running headers, footers and page numbers are lifted off a working copy of the PDF
   and come back as real Word headers and footers (``pdf_running_heads``);

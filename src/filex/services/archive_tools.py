@@ -31,9 +31,9 @@ _SAMPLE_RATIO = 0.95  # a sample must shrink past this for the entry to be worth
 
 _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff", ".tif"}
 # ZIP-based formats that can be repacked by recursing into this module. ODF and EPUB
-# are excluded on purpose — they require an uncompressed `mimetype` entry first.
+# are excluded on purpose - they require an uncompressed `mimetype` entry first.
 _NESTED_ZIP_EXTS = {".zip", ".docx", ".xlsx", ".pptx"}
-# Entries already held in a compressed form — deflating them again only costs time
+# Entries already held in a compressed form - deflating them again only costs time
 _PRECOMPRESSED_EXTS = _IMAGE_EXTS | _NESTED_ZIP_EXTS | VIDEO_EXTS | {
     ".gif", ".avif", ".heic", ".pdf",
     ".gz", ".tgz", ".bz2", ".xz", ".zst", ".7z", ".rar",
@@ -73,7 +73,7 @@ def compress_zip(
         items = source.infolist()
         if any(item.flag_bits & 0x1 for item in items):
             raise ConvertXError(
-                f"{input_path.name} is password-protected — FileX cannot repack encrypted archives"
+                f"{input_path.name} is password-protected - FileX cannot repack encrypted archives"
             )
 
         total_bytes = max(1, sum(item.file_size for item in items))
@@ -197,7 +197,7 @@ def _recompress_file(
             extracted.unlink(missing_ok=True)
             return produced
     except Exception:
-        # A missing ffmpeg, an unreadable nested file, or an encrypted inner ZIP —
+        # A missing ffmpeg, an unreadable nested file, or an encrypted inner ZIP -
         # the entry is simply copied across untouched.
         pass
     extracted.unlink(missing_ok=True)
@@ -288,7 +288,7 @@ def _compress_type_for(
 
     if item is not None and source is not None:
         if item.compress_type != zipfile.ZIP_STORED and item.file_size:
-            # The source archive already measured this entry — trust its verdict
+            # The source archive already measured this entry - trust its verdict
             return zipfile.ZIP_DEFLATED if item.compress_size < item.file_size * 0.95 else zipfile.ZIP_STORED
         if item.file_size >= _SAMPLE_MIN_SIZE and not _sample_deflates(source, item):
             return zipfile.ZIP_STORED

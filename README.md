@@ -9,7 +9,7 @@
 
 </div>
 
-FileX is a fully offline Python CLI for document conversion with an interactive menu, a full command-line interface, and a plugin-style architecture.
+FileX is a fully offline Python CLI for document conversion with an interactive menu, a full command-line interface, and a plugin-style architecture. On Windows it also comes as a [desktop app](#desktop-app-windows) with its own installer: it waits in the tray, and when you hold **Shift** while dragging a file, a wheel of everything FileX can do with it opens right there.
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's new.
 
@@ -19,11 +19,11 @@ Two options are supported: **uv** (recommended) and **pip**.
 
 ---
 
-### Option A — uv (recommended)
+### Option A - uv (recommended)
 
 uv is faster than pip and handles Windows paths correctly, including OneDrive folders and paths with spaces that cause `pip install` to fail with `Failed to canonicalize script path`.
 
-**Step 1 — Install uv** (skip if already installed):
+**Step 1 - Install uv** (skip if already installed):
 
 <details>
 <summary><strong>Windows</strong></summary>
@@ -45,7 +45,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 > For all install methods (pip, cargo, winget, brew, etc.) see the [official uv installation docs](https://docs.astral.sh/uv/getting-started/installation/).
 
-**Step 2 — Install FileX**:
+**Step 2 - Install FileX**:
 
 ```bash
 uv pip install .
@@ -57,11 +57,11 @@ uv pip install .
 uv pip install -e .
 ```
 
-> **Ubuntu / Debian:** `uv pip install .` fails here with `No virtual environment found` (or `externally managed` with `--system`). Use `uv tool install .` instead — see [Installing on Ubuntu / Debian](#installing-on-ubuntu--debian).
+> **Ubuntu / Debian:** `uv pip install .` fails here with `No virtual environment found` (or `externally managed` with `--system`). Use `uv tool install .` instead - see [Installing on Ubuntu / Debian](#installing-on-ubuntu--debian).
 
 ---
 
-### Option B — pip
+### Option B - pip
 
 ```bash
 pip install .
@@ -75,7 +75,7 @@ pip install -e .
 
 > **Windows note:** If your project is stored inside an OneDrive folder or any path with spaces, `pip install` will fail with `Failed to canonicalize script path`. Use **Option A** (uv) instead.
 
-> **Ubuntu / Debian note:** `pip install .` (and `sudo pip install .`) fails here with `externally-managed-environment` — see [Installing on Ubuntu / Debian](#installing-on-ubuntu--debian).
+> **Ubuntu / Debian note:** `pip install .` (and `sudo pip install .`) fails here with `externally-managed-environment` - see [Installing on Ubuntu / Debian](#installing-on-ubuntu--debian).
 
 ---
 
@@ -107,7 +107,7 @@ error: The interpreter at `/usr` is externally managed, and indicates the follow
 
 **Why it happens:** the distribution ships a marker file (for example `/usr/lib/python3.12/EXTERNALLY-MANAGED`) that declares the system Python as owned by `apt`. Ubuntu's own tools depend on the packages installed in that interpreter, so pip and uv refuse to install into it: a pip install could upgrade or replace a package those tools need. `sudo` does not help, because this is a policy check, not a permissions problem. `uv pip install` only installs into a virtual environment unless you pass `--system`, and with `--system` it hits the same check.
 
-**The fix — install FileX as a uv tool** (install uv first if needed, see Option A, Step 1):
+**The fix - install FileX as a uv tool** (install uv first if needed, see Option A, Step 1):
 
 ```bash
 uv tool install .
@@ -198,13 +198,13 @@ Tesseract is required for OCR operations. After installing, use `filex tesseract
 <details>
 <summary><strong>Windows</strong></summary>
 
-**Option A — Chocolatey** (recommended, installs and adds to PATH automatically):
+**Option A - Chocolatey** (recommended, installs and adds to PATH automatically):
 
 ```powershell
 choco install tesseract
 ```
 
-**Option B — Installer**:
+**Option B - Installer**:
 
 1. Download from the [UB Mannheim Tesseract wiki](https://github.com/UB-Mannheim/tesseract/wiki)
 2. Run with default settings
@@ -256,13 +256,13 @@ ffmpeg is required for video compression. After installing, use `filex ffmpeg se
 <details>
 <summary><strong>Windows</strong></summary>
 
-**Option A — Chocolatey** (recommended):
+**Option A - Chocolatey** (recommended):
 
 ```powershell
 choco install ffmpeg
 ```
 
-**Option B — Manual**:
+**Option B - Manual**:
 
 1. Download a Windows build from [ffmpeg.org/download.html](https://ffmpeg.org/download.html) → Windows → select a build (e.g. gyan.dev or BtbN)
 2. Extract the archive to a folder, e.g. `C:\ffmpeg`
@@ -309,18 +309,18 @@ sudo pacman -S ffmpeg
 
 ### Installing LibreOffice
 
-LibreOffice is **optional** if you already have Microsoft Word or Excel installed — FileX will use Microsoft Office first. It is only required when Microsoft Office is not available. After installing, use `filex libreoffice set-path` if it isn't found automatically.
+LibreOffice is **optional** if you already have Microsoft Word or Excel installed - FileX will use Microsoft Office first. It is only required when Microsoft Office is not available. After installing, use `filex libreoffice set-path` if it isn't found automatically.
 
 <details>
 <summary><strong>Windows</strong></summary>
 
-**Option A — Chocolatey**:
+**Option A - Chocolatey**:
 
 ```powershell
 choco install libreoffice-fresh
 ```
 
-**Option B — Installer**:
+**Option B - Installer**:
 
 1. Download from [libreoffice.org](https://www.libreoffice.org/download/download-libreoffice/)
 2. Run the installer with default settings
@@ -377,13 +377,13 @@ ImageMagick is required for the `favicon` command (multi-resolution `.ico` gener
 <details>
 <summary><strong>Windows</strong></summary>
 
-**Option A — Chocolatey** (recommended, installs and adds to PATH automatically):
+**Option A - Chocolatey** (recommended, installs and adds to PATH automatically):
 
 ```powershell
 choco install imagemagick -y
 ```
 
-**Option B — Installer**:
+**Option B - Installer**:
 
 1. Download from the [ImageMagick download page](https://imagemagick.org/script/download.php#windows)
 2. Run the installer with default settings (make sure "Add application directory to your system path" is checked)
@@ -424,6 +424,162 @@ sudo pacman -S imagemagick
 ```
 
 </details>
+
+---
+
+## Desktop app (Windows)
+
+FileX also runs as a desktop app that stays out of sight. It waits in the tray. When you **hold Shift while dragging a file**, a wheel of everything FileX can do with that file opens around it. Drop the file on an option, and the result is saved next to the original. Nothing else ever pops up.
+
+### Install
+
+**With the installer** (no Python needed on the computer you install on):
+
+1. Build `FileX-Setup-<version>.exe` from `src\filex\gui\installer\FileX.iss`, as described in [Building the installer](#building-the-installer).
+2. Run it. FileX installs for your user account; no administrator rights are needed.
+3. Tick **Start FileX when I sign in** (it's ticked by default) so the Shift-drag wheel is always available.
+
+**From the repository**, if you already work with FileX's Python code:
+
+```powershell
+uv pip install -e ".[gui]"
+filex-gui
+```
+
+`filex-gui` (or `python -m filex.gui`) starts FileX in the tray. Running it again while it's already running opens its settings window.
+
+### Using the wheel
+
+- **Hold Shift and drag one or more files.** This works from Explorer, the desktop, or any app you can drag files out of. Shift can be pressed before or during the drag.
+- **The wheel opens centred on the file.** Move onto an option and let go.
+- **Your original is never moved.** In Explorer, Shift normally means *move*, but FileX always takes a copy.
+- **There are two rings, Convert and Tools.** To switch between them, move back into the centre of the wheel.
+- **The centre shows what an option does**, or the file's name and size.
+- **Greyed-out options** need a program FileX can't find. The centre says which one.
+- **Changed your mind?** Drag back out of the wheel and drop the file somewhere else. Pressing Esc cancels the drag.
+- **Ordinary drags, without Shift, are never affected.** Neither are Shift-drags that carry no file, such as selecting text. FileX stays out of the way in both cases.
+
+### What the wheel offers
+
+| File | Convert | Tools |
+|------|---------|-------|
+| PDF | DOCX (formatting kept), JPG, PNG (every page), TXT | Compress, Pages, Split, Watermark, Redact, Metadata, Lock / Unlock |
+| Image (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, ICO) | PNG, JPG, WEBP, HEIC, AVIF, TIFF, BMP, PDF, DOCX, ICO, TXT (OCR) | Compress, Crop, Edit, Annotate, Add BG, Remove BG, New BG, Redact, Metadata |
+| SVG | PNG, JPG, WEBP, PDF, ICO | - |
+| Word (DOCX, DOC, RTF, ODT) | PDF, TXT | Compress (DOCX) |
+| Excel (XLSX, XLS, XLSM, ODS) | PDF | - |
+| Video | MP4, GIF, MP3 | Compress, Mute |
+| Audio | MP3, WAV, M4A, OGG | - |
+| ZIP | - | Compress, Extract |
+| Text (TXT, MD, CSV, LOG) | PDF, DOCX | - |
+
+**Several files of one kind** get the same conversions, run on each file. They also get:
+
+- **Images:** combine into one PDF or Word document.
+- **PDFs:** merge into one.
+- **Any group:** ZIP.
+
+**Mixed files** can be zipped, or compressed when every file supports it.
+
+Some options ask one quick question before they run:
+
+- **Compress:** Balanced, Smaller, High quality, or *fit under* a size in MB.
+- **Lock / Unlock:** the password.
+- **Split:** how many pages go in each file.
+- **Watermark:** the text, and how strong it is.
+- **New BG:** the colour to put behind the cut-out subject.
+
+### Editors
+
+These tools open a window instead of running straight away:
+
+- **Crop:** drag the handles or draw a new box. Pick an aspect ratio (Free, 1:1, 16:9, 9:16, 4:3, 3:4) or type the size in pixels.
+- **Add BG:** frame the image on a gradient, a solid colour or a picture of your own. Sliders set the padding, rounded corners and shadow; Auto, 1:1, 16:9, 4:5 and 9:16 set the shape of the canvas.
+- **Edit:** rotate, flip, black and white, brightness, contrast, saturation, sharpness, and resize.
+- **Annotate:** pen, highlighter, arrow, rectangle, ellipse and text, in eight colours, with undo and redo.
+- **Redact:**
+  - On images, cover areas with black boxes, pixelation or blur.
+  - On PDFs, draw boxes on any page. The text, pictures and drawings under them are removed from the file, not just covered.
+- **Metadata:**
+  - On images, see the EXIF details (camera, date, GPS) and save a copy without them.
+  - On PDFs, edit the title, author, subject and keywords.
+- **Pages:** reorder a PDF's pages by dragging, rotate or delete them, or extract the selected ones into a new PDF.
+
+### Where results go
+
+Results are saved next to the original by default, or in a folder you choose in the settings. Nothing is ever overwritten:
+
+- `Page 001.pdf` becomes `Page 001.docx`, `Page 001 Compressed.pdf`, and so on.
+- If a name is already taken, FileX adds a number: `Page 001 Cropped (2).jpg`.
+
+Each job shows its progress in a card in the bottom-right corner. When it finishes, the card has *Open* and *Show in folder* buttons.
+
+### Settings
+
+Click the FileX icon in the tray, or open FileX from the Start menu, to see:
+
+- **Recent results:** double-click one to open it, or right-click it to show it in its folder.
+- **Settings:** turn the Shift-drag wheel on or off (this is also in the tray menu), start FileX with Windows, and choose where results are saved.
+- **External programs:** whether ffmpeg, Tesseract OCR and Microsoft Office or LibreOffice were found. Use *Locate…* to point FileX at a copy in an unusual place. FileX uses the same setting as `filex config set`.
+
+Closing the window keeps FileX running in the tray. To stop it, use **Quit FileX** in the tray menu.
+
+### Building the installer
+
+Everything for the installer is in `src\filex\gui\installer\`:
+
+| File | What it is |
+|------|------------|
+| `FileX.iss` | The Inno Setup 7 script. Compiling it builds everything. |
+| `FileX.spec` | The PyInstaller recipe for `FileX.exe`. `FileX.iss` runs it. |
+| `filex_gui.py` | The entry point PyInstaller turns into `FileX.exe`. |
+
+Open `FileX.iss` in Inno Setup 7 and choose **Build → Compile**, or run `ISCC FileX.iss`. Compiling does four things:
+
+1. Installs FileX's requirements and PyInstaller into the newest Python 3.11+ installed on the machine. It finds Python through the registry, so an active virtual environment is never used by mistake.
+2. Downloads the background-removal model, about 176 MB, once. The installer bundles it, so Remove BG and New BG work offline from the first run.
+3. Builds `FileX.exe` with PyInstaller into `build\dist\FileX`.
+4. Packs everything into **`FileX-Setup-<version>.exe` in the same folder**. If ffmpeg and Tesseract OCR are installed on the machine, they're bundled too, so video, audio and OCR work without installing anything else.
+
+The first compile takes several minutes. Each step writes a log in `build\` (`pip.log`, `model.log` or `pyinstaller.log`), and if a step fails the error names the log to read. The version comes from `pyproject.toml`.
+
+Compiler options (`ISCC /D<name>=<value> FileX.iss`):
+
+| Option | What it does |
+|--------|--------------|
+| `/DPython="C:\path\python.exe"` | Build with a specific Python. |
+| `/DBuildApp=0` | Package the existing `build\dist` without rebuilding. |
+| `/DFfmpegExe=""` | Don't bundle ffmpeg. |
+| `/DTesseractDir=""` | Don't bundle Tesseract. |
+| `/DFfmpegExe=…` or `/DTesseractDir=…` | Bundle a copy from a different location. |
+
+The installer:
+
+- installs per user, or for all users if you choose that in Setup;
+- adds Start-menu and optional desktop shortcuts, which open FileX's settings;
+- can start FileX when you sign in;
+- asks to close a running FileX before an upgrade;
+- removes FileX and its settings when uninstalled.
+
+`FileX-Setup-*.exe` and `build\` are git-ignored: the installer is far larger than GitHub's 100 MB file limit.
+
+### Checking an installation
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\FileX\FileX.exe" --self-test "$env:TEMP\filex-check.txt"
+```
+
+The self-test runs every option on sample files it creates, without opening any windows. It writes PASS, FAIL or SKIP for each option to the report and exits with code 1 if something that should work failed. SKIP means an optional program isn't installed. Use `filex-gui --self-test report.txt` when FileX runs from the repository.
+
+### What some options need
+
+The installer bundles ffmpeg, Tesseract and the background-removal model when the building machine has them. When FileX runs from the repository instead:
+
+- **Video and audio** need ffmpeg ([install](#installing-ffmpeg)).
+- **Reading text from images and scans** needs Tesseract ([install](#installing-tesseract)).
+- **Remove BG and New BG** download their model, about 176 MB, on first use.
+
+**Word or Excel to PDF** always needs Microsoft Office or LibreOffice on the computer running FileX.
 
 ---
 
@@ -482,7 +638,7 @@ Supported conversions:
 |-------|--------|
 | PDF | DOCX, Image (PNG per page) |
 | Image (JPG, PNG, BMP, TIFF, WebP) | PDF, DOCX, another image format |
-| SVG (`.svg`) | Image (JPG, PNG, WebP, BMP, TIFF) — rasterized |
+| SVG (`.svg`) | Image (JPG, PNG, WebP, BMP, TIFF) - rasterized |
 | DOCX (`.docx`) | PDF |
 | Excel (`.xlsx` `.xls` `.xlsm`) | PDF |
 
@@ -573,11 +729,11 @@ A real-time progress bar is shown during compression:
 Compressing…  67%|████████████████████░░░░░░░░░░| [00:04]
 ```
 
-- **PDF** — progress tracks each embedded image object processed
-- **DOCX** — progress tracks each entry in the ZIP container
-- **Video** — progress is driven by ffmpeg's own frame-by-frame output
-- **Image** — single-step operation, bar completes instantly
-- **ZIP** — progress tracks bytes processed, so the bar keeps moving through a single multi-gigabyte entry
+- **PDF** - progress tracks each embedded image object processed
+- **DOCX** - progress tracks each entry in the ZIP container
+- **Video** - progress is driven by ffmpeg's own frame-by-frame output
+- **Image** - single-step operation, bar completes instantly
+- **ZIP** - progress tracks bytes processed, so the bar keeps moving through a single multi-gigabyte entry
 
 If `-o` is omitted, the compressed file is saved in your **current working directory** with the same filename as the input.
 
@@ -622,11 +778,11 @@ filex compress photo.jpg --quality 40 -o photo_small.jpg
 
 | Quality | Effect |
 |---------|--------|
-| `100` | Structure-only — removes unreferenced fonts, resources, and old revision data; recompresses streams; images untouched |
-| `95` | Near-lossless — barely any visual difference |
-| `85` | Default — good balance of size and quality |
-| `65` | Noticeable reduction — smaller file, slight quality loss |
-| `40` | Aggressive — smallest file, visible quality loss |
+| `100` | Structure-only - removes unreferenced fonts, resources, and old revision data; recompresses streams; images untouched |
+| `95` | Near-lossless - barely any visual difference |
+| `85` | Default - good balance of size and quality |
+| `65` | Noticeable reduction - smaller file, slight quality loss |
+| `40` | Aggressive - smallest file, visible quality loss |
 
 For **PDF**, embedded images are re-encoded as JPEG at the given quality, then all streams are deflate-compressed and duplicate objects are removed.
 
@@ -634,7 +790,7 @@ For **DOCX**, embedded media in `word/media/` is re-encoded and the ZIP containe
 
 For **images**, the file is re-encoded by Pillow at the given quality (PNG uses lossless compression levels).
 
-For **ZIP**, the archive is repacked entry by entry. Each entry is deflated only when that is worth doing: formats already held compressed (images, video, audio, nested archives) are stored as-is, entries the source archive already measured keep its verdict, and any remaining entry over 4 MB is probed by deflating a 256 KB sample first — so gigabytes of incompressible data (model weights, encrypted blobs, media) are copied at I/O speed instead of being recompressed for nothing. Below quality 100 the media *inside* the archive is also re-encoded: images with Pillow, PDFs through the PDF compressor, videos through ffmpeg, and nested `.zip` / `.docx` / `.xlsx` / `.pptx` files by recursing into them (up to 3 levels deep). Every replacement is kept only when it is actually smaller than the entry it replaces, so no entry can grow. Nothing is renamed, reordered, or dropped — unpacking the output gives the same files. Entries whose nested compressor is unavailable (for example a video when ffmpeg is not installed) are copied across untouched.
+For **ZIP**, the archive is repacked entry by entry. Each entry is deflated only when that is worth doing: formats already held compressed (images, video, audio, nested archives) are stored as-is, entries the source archive already measured keep its verdict, and any remaining entry over 4 MB is probed by deflating a 256 KB sample first - so gigabytes of incompressible data (model weights, encrypted blobs, media) are copied at I/O speed instead of being recompressed for nothing. Below quality 100 the media *inside* the archive is also re-encoded: images with Pillow, PDFs through the PDF compressor, videos through ffmpeg, and nested `.zip` / `.docx` / `.xlsx` / `.pptx` files by recursing into them (up to 3 levels deep). Every replacement is kept only when it is actually smaller than the entry it replaces, so no entry can grow. Nothing is renamed, reordered, or dropped - unpacking the output gives the same files. Entries whose nested compressor is unavailable (for example a video when ffmpeg is not installed) are copied across untouched.
 
 For **video**, ffmpeg encodes at a target bitrate derived from `quality%` of the original bitrate, guaranteeing a smaller output. At quality below 50 the resolution is also scaled down to a maximum of 720p. Requires `ffmpeg` to be installed and on your PATH.
 
@@ -643,25 +799,25 @@ For **video**, ffmpeg encodes at a target bitrate derived from `quality%` of the
 Automatically selects compression settings to fit within a given file size. Mutually exclusive with `--quality`.
 
 ```bash
-# Video — compress to under 20 MB
+# Video - compress to under 20 MB
 filex compress clip.mp4 --target-size 20 -o clip_small.mp4
 
-# PDF — compress to under 5 MB
+# PDF - compress to under 5 MB
 filex compress report.pdf --target-size 5 -o report_small.pdf
 
-# Image — compress to under 2 MB
+# Image - compress to under 2 MB
 filex compress photo.jpg --target-size 2 -o photo_small.jpg
 
-# DOCX — compress to under 10 MB
+# DOCX - compress to under 10 MB
 filex compress document.docx --target-size 10 -o document_small.docx
 
-# ZIP — compress to under 1000 MB
+# ZIP - compress to under 1000 MB
 filex compress submission.zip --target-size 1000 -o submission_small.zip
 ```
 
-- **Video** — calculates the exact bitrate needed for the target size from the video duration: `target_bps = (target_bytes × 8) / duration_s`. Single encode pass.
-- **PDF / DOCX / Image** — steps through quality levels `85 → 70 → 55 → 40 → 25 → 10`, stopping as soon as the output fits within the target.
-- **ZIP** — a full repack is expensive, so the starting quality is derived from the reduction actually needed (`target ÷ original`) and at most **three** passes are run. Asking 1338 MB to fit in 1000 MB starts at quality 70 rather than walking down from 85.
+- **Video** - calculates the exact bitrate needed for the target size from the video duration: `target_bps = (target_bytes × 8) / duration_s`. Single encode pass.
+- **PDF / DOCX / Image** - steps through quality levels `85 → 70 → 55 → 40 → 25 → 10`, stopping as soon as the output fits within the target.
+- **ZIP** - a full repack is expensive, so the starting quality is derived from the reduction actually needed (`target ÷ original`) and at most **three** passes are run. Asking 1338 MB to fit in 1000 MB starts at quality 70 rather than walking down from 85.
 - If the file already fits within the target, it is copied as-is.
 
 The result message tells you whether the target was reached:
@@ -723,7 +879,7 @@ filex img-convert photo.jpg -o photo.png
 filex img-convert icon.svg -o icon.png
 ```
 
-`-o`/`--output` is **required** — the target format is inferred from its extension.
+`-o`/`--output` is **required** - the target format is inferred from its extension.
 
 For SVG sources, `--scale` controls the output resolution (default **2.0**, i.e. the SVG's declared size × 2):
 
@@ -737,7 +893,7 @@ Alias:
 filex imgc photo.jpg -o photo.png
 ```
 
-> This is also available through the generic `convert` command (`filex convert photo.jpg -o photo.png`) and as its own **Convert Image Format** entry in the interactive menu. The interactive flow accepts either a raster image (JPG, PNG, WebP, BMP, TIFF) or an SVG file — it only asks for a render scale when the input is SVG.
+> This is also available through the generic `convert` command (`filex convert photo.jpg -o photo.png`) and as its own **Convert Image Format** entry in the interactive menu. The interactive flow accepts either a raster image (JPG, PNG, WebP, BMP, TIFF) or an SVG file - it only asks for a render scale when the input is SVG.
 
 ### Remove background
 
@@ -747,7 +903,7 @@ Remove the background from a photo (JPG, PNG, WebP, BMP, or TIFF), producing a c
 filex remove-bg photo.jpg -o photo_nobg.png
 ```
 
-If `-o` is omitted, the output is saved as `<stem>.png` in your **current working directory**. The output format **must** support transparency — `.png`, `.webp`, or `.tiff` — since `.jpg` and `.bmp` cannot represent a transparent background.
+If `-o` is omitted, the output is saved as `<stem>.png` in your **current working directory**. The output format **must** support transparency - `.png`, `.webp`, or `.tiff` - since `.jpg` and `.bmp` cannot represent a transparent background.
 
 Alias:
 
@@ -755,11 +911,11 @@ Alias:
 filex rbg photo.jpg -o photo_nobg.png
 ```
 
-> The first run downloads a background-removal model (~176 MB, via [rembg](https://github.com/danielgatis/rembg)) and caches it locally — an internet connection is required only once. See [Notes](#notes).
+> The first run downloads a background-removal model (~176 MB, via [rembg](https://github.com/danielgatis/rembg)) and caches it locally - an internet connection is required only once. See [Notes](#notes).
 
 ### Change background color
 
-Replace a photo's background with a solid color — either a named color (e.g. `red`) or a hex code (e.g. `#ff5733`).
+Replace a photo's background with a solid color - either a named color (e.g. `red`) or a hex code (e.g. `#ff5733`).
 
 ```bash
 filex change-bg photo.jpg -o photo_bg.png --color red
@@ -778,7 +934,7 @@ filex cbg photo.jpg -o photo_bg.png --color red
 
 ### Generate a favicon
 
-Generate a multi-resolution Windows `.ico` favicon from any image (JPG, PNG, WebP, BMP, TIFF, or SVG) via [ImageMagick](#installing-imagemagick). Non-PNG sources (including SVG, which is rasterized) are automatically converted to PNG first — you don't need to do this yourself.
+Generate a multi-resolution Windows `.ico` favicon from any image (JPG, PNG, WebP, BMP, TIFF, or SVG) via [ImageMagick](#installing-imagemagick). Non-PNG sources (including SVG, which is rasterized) are automatically converted to PNG first - you don't need to do this yourself.
 
 ```bash
 filex favicon logo.png -o favicon.ico
@@ -792,7 +948,7 @@ Default icon sizes are **16, 32, 48, 64, 256** (pixels), matching the classic Wi
 filex favicon logo.png -o favicon.ico --sizes 16,32,48
 ```
 
-In the interactive menu, sizes are chosen with a checkbox list (the defaults pre-checked) plus an optional custom-size text field — the equivalent of `--sizes` for people who don't want to type a comma-separated list.
+In the interactive menu, sizes are chosen with a checkbox list (the defaults pre-checked) plus an optional custom-size text field - the equivalent of `--sizes` for people who don't want to type a comma-separated list.
 
 Alias:
 
@@ -800,9 +956,9 @@ Alias:
 filex fav logo.png -o favicon.ico
 ```
 
-Progress is reported in two steps: normalizing the source to PNG, then generating the `.ico` — visible as the progress bar fills in the interactive menu, or via `--verbose` on the CLI.
+Progress is reported in two steps: normalizing the source to PNG, then generating the `.ico` - visible as the progress bar fills in the interactive menu, or via `--verbose` on the CLI.
 
-> Requires ImageMagick — see [Installing ImageMagick](#installing-imagemagick). Manage its path the same way as ffmpeg/LibreOffice: `filex imagemagick set-path/check/unset-path`.
+> Requires ImageMagick - see [Installing ImageMagick](#installing-imagemagick). Manage its path the same way as ffmpeg/LibreOffice: `filex imagemagick set-path/check/unset-path`.
 
 ### PDF to Image
 
@@ -857,7 +1013,7 @@ Extract text from an image or PDF and save it to a `.txt` file.
 
 If `-o` is omitted, the `.txt` file is saved as `<stem>.txt` in your **current working directory**.
 
-**Basic usage** — auto-detects whether the input is an image or PDF:
+**Basic usage** - auto-detects whether the input is an image or PDF:
 
 ```bash
 filex ocr <input> -o <output>
@@ -874,7 +1030,7 @@ filex txt <input> -o <output>
 # eg: filex txt scan.png -o scan.txt
 ```
 
-**Force image mode** — treat the input as an image even if the extension is ambiguous:
+**Force image mode** - treat the input as an image even if the extension is ambiguous:
 
 ```bash
 filex ocr <input> --mode image -o <output>
@@ -882,7 +1038,7 @@ filex ocr <input> --mode image -o <output>
 # eg: filex ocr page.tiff --mode image -o page.txt
 ```
 
-**Force PDF mode** — extract embedded text from a PDF without Tesseract:
+**Force PDF mode** - extract embedded text from a PDF without Tesseract:
 
 ```bash
 filex ocr <input> --mode pdf -o <output>
@@ -891,13 +1047,13 @@ filex ocr <input> --mode pdf -o <output>
 # eg: filex txt report.pdf --mode pdf -o report.txt
 ```
 
-OCR source modes (CLI only — the interactive menu always uses `auto`):
+OCR source modes (CLI only - the interactive menu always uses `auto`):
 
-- `auto` *(default)* — detects source type from the file extension
-- `image` — always run Tesseract OCR on the file
-- `pdf` — extract embedded text directly from the PDF (no Tesseract needed)
+- `auto` *(default)* - detects source type from the file extension
+- `image` - always run Tesseract OCR on the file
+- `pdf` - extract embedded text directly from the PDF (no Tesseract needed)
 
-**Override the Tesseract binary for a single run** — useful when testing a different installation without changing saved config:
+**Override the Tesseract binary for a single run** - useful when testing a different installation without changing saved config:
 
 ```bash
 filex ocr <input> --tesseract-path <path> -o <output>
@@ -913,7 +1069,7 @@ FileX resolves the Tesseract binary in this order:
 1. `--tesseract-path` flag on the `ocr` command (per-run override)
 2. Saved config (`~/.filex/config.json`)
 3. `TESSERACT_CMD` / `TESSERACT_PATH` environment variables
-4. Default install locations — `C:\Program Files\Tesseract-OCR\tesseract.exe` (Windows), `/opt/homebrew/bin/tesseract` (macOS Homebrew)
+4. Default install locations - `C:\Program Files\Tesseract-OCR\tesseract.exe` (Windows), `/opt/homebrew/bin/tesseract` (macOS Homebrew)
 
 #### `filex tesseract` commands
 
@@ -950,7 +1106,7 @@ ffmpeg is required for video compression. FileX resolves it in this order:
 1. Saved config (`~/.filex/config.json`)
 2. `FFMPEG_PATH` / `FFMPEG_CMD` environment variables
 3. System PATH (`ffmpeg` on PATH)
-4. Default install locations — `C:\ffmpeg\bin\ffmpeg.exe` / `C:\Program Files\ffmpeg\bin\ffmpeg.exe` (Windows), `/opt/homebrew/bin/ffmpeg` (macOS Homebrew)
+4. Default install locations - `C:\ffmpeg\bin\ffmpeg.exe` / `C:\Program Files\ffmpeg\bin\ffmpeg.exe` (Windows), `/opt/homebrew/bin/ffmpeg` (macOS Homebrew)
 
 #### `filex ffmpeg` commands
 
@@ -987,7 +1143,7 @@ LibreOffice is only needed if Microsoft Office is **not** installed. FileX resol
 1. Saved config (`~/.filex/config.json`)
 2. `LIBREOFFICE_PATH` / `SOFFICE_PATH` environment variables
 3. System PATH (`soffice` on PATH)
-4. Default install locations — `C:\Program Files\LibreOffice\program\soffice.exe` (Windows), `/Applications/LibreOffice.app/Contents/MacOS/soffice` (macOS)
+4. Default install locations - `C:\Program Files\LibreOffice\program\soffice.exe` (Windows), `/Applications/LibreOffice.app/Contents/MacOS/soffice` (macOS)
 
 #### `filex libreoffice` commands
 
@@ -1024,7 +1180,7 @@ ImageMagick is required for the `favicon` command. FileX resolves it in this ord
 1. Saved config (`~/.filex/config.json`)
 2. `IMAGEMAGICK_PATH` / `MAGICK_PATH` environment variables
 3. System PATH (`magick` on PATH)
-4. Default install locations — `C:\Program Files\ImageMagick-*\magick.exe` (Windows, any installed version), `/opt/homebrew/bin/magick` (macOS Homebrew)
+4. Default install locations - `C:\Program Files\ImageMagick-*\magick.exe` (Windows, any installed version), `/opt/homebrew/bin/magick` (macOS Homebrew)
 
 #### `filex imagemagick` commands
 
@@ -1147,11 +1303,11 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 
 The interactive compress flow walks you through these steps in order:
 
-1. **File path** — enter or browse to the file. The original file size is shown immediately after selection.
-2. **Compression mode** — choose between:
-   - *Quality-based* — pick a quality preset (Structure only / Maximum / High / Medium / Low)
-   - *Target file size* — enter a maximum output size in MB (e.g. `20`); settings are calculated automatically
-3. **Output path** — defaults to `<original_name>_compressed.<ext>` in the same folder
+1. **File path** - enter or browse to the file. The original file size is shown immediately after selection.
+2. **Compression mode** - choose between:
+   - *Quality-based* - pick a quality preset (Structure only / Maximum / High / Medium / Low)
+   - *Target file size* - enter a maximum output size in MB (e.g. `20`); settings are calculated automatically
+3. **Output path** - defaults to `<original_name>_compressed.<ext>` in the same folder
 
 `Esc` at step 2 (mode, quality, or MB prompt) steps back to the previous prompt. `Esc` at step 1 returns to the main menu.
 
@@ -1173,15 +1329,15 @@ The interactive compress flow walks you through these steps in order:
 ## Notes
 
 - All conversions run fully offline once the required local tools are installed.
-- **OCR** requires Tesseract — see [Installing Tesseract](#installing-tesseract).
-- **Video compression** requires ffmpeg — see [Installing ffmpeg](#installing-ffmpeg). ffmpeg is also what re-encodes videos found inside a ZIP; without it those entries are copied unchanged.
+- **OCR** requires Tesseract - see [Installing Tesseract](#installing-tesseract).
+- **Video compression** requires ffmpeg - see [Installing ffmpeg](#installing-ffmpeg). ffmpeg is also what re-encodes videos found inside a ZIP; without it those entries are copied unchanged.
 - **ZIP compression** repacks the archive and re-encodes the media inside it. Password-protected archives are rejected, since they cannot be repacked without the password. Use `--quality 100` for a fast lossless repack that never re-encodes anything inside the archive. Scratch files for nested media are written next to the output file, so that volume needs room for the largest entry being re-encoded.
-- **Word / Excel to PDF** uses MS Office automation when available, otherwise LibreOffice — see [Installing LibreOffice](#installing-libreoffice).
-- **Background removal / background color change** (`remove-bg`, `change-bg`) uses the [rembg](https://github.com/danielgatis/rembg) library. On first use it downloads a ~176 MB model file to `~/.u2net/` — this requires an internet connection once; every run after that is fully offline and reuses the cached model.
-- **Favicon generation** (`favicon`) requires ImageMagick — see [Installing ImageMagick](#installing-imagemagick).
+- **Word / Excel to PDF** uses MS Office automation when available, otherwise LibreOffice - see [Installing LibreOffice](#installing-libreoffice).
+- **Background removal / background color change** (`remove-bg`, `change-bg`) uses the [rembg](https://github.com/danielgatis/rembg) library. On first use it downloads a ~176 MB model file to `~/.u2net/` - this requires an internet connection once; every run after that is fully offline and reuses the cached model.
+- **Favicon generation** (`favicon`) requires ImageMagick - see [Installing ImageMagick](#installing-imagemagick).
 - Use `filex config check` to verify all tools are found and see where each was resolved from.
 - **Windows / OneDrive users:** always install with `uv pip install .` or `uv pip install -e .`. Standard `pip install` fails on paths containing spaces or OneDrive reparse points.
 
 ## License
 
-This project is **not open source**. All rights reserved by the original author. Any use — including personal or private use — requires explicit prior written approval from the author. See the [LICENSE](LICENSE.md) file for details.
+This project is **not open source**. All rights reserved by the original author. Any use - including personal or private use - requires explicit prior written approval from the author. See the [LICENSE](LICENSE.md) file for details.

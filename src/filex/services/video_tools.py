@@ -9,6 +9,8 @@ import tempfile
 from pathlib import Path
 from typing import Callable
 
+from ..utils import NO_WINDOW
+
 VIDEO_EXTS = {".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v", ".flv", ".wmv"}
 
 _FFMPEG_DEFAULT_PATHS = [
@@ -62,7 +64,7 @@ def _find_ffmpeg(explicit_path: str | None = None) -> str:
 
 def _probe_video_info(input_path: Path, ffmpeg: str) -> tuple[int, int, int]:
     """Return (duration_ms, video_bps, audio_bps). Unknown values are 0."""
-    result = subprocess.run([ffmpeg, "-i", str(input_path)], capture_output=True, text=True)
+    result = subprocess.run([ffmpeg, "-i", str(input_path)], capture_output=True, text=True, creationflags=NO_WINDOW)
     stderr = result.stderr
 
     duration_ms = 0
@@ -122,7 +124,7 @@ def compress_video(
         if not is_webm:
             cmd += ["-preset", "slow"]
     else:
-        # Probe failed — fall back to CRF (no size guarantee)
+        # Probe failed - fall back to CRF (no size guarantee)
         crf = round(40 - (quality - 1) * 22 / 99)
         target_audio_bps = 96_000 if quality < 70 else 128_000
         if is_webm:
@@ -144,7 +146,8 @@ def compress_video(
         total_ms = duration_ms or 1
         progress_cmd = [ffmpeg, "-progress", "pipe:1", "-nostats"] + cmd[1:]
         with tempfile.TemporaryFile(mode="w+", suffix=".log") as stderr_tmp:
-            proc = subprocess.Popen(progress_cmd, stdout=subprocess.PIPE, stderr=stderr_tmp, text=True)
+            proc = subprocess.Popen(progress_cmd, stdout=subprocess.PIPE, stderr=stderr_tmp, text=True,
+                                    creationflags=NO_WINDOW)
             for line in proc.stdout:  # type: ignore[union-attr]
                 if line.startswith("out_time_ms="):
                     try:
@@ -160,6 +163,6 @@ def compress_video(
                 raise RuntimeError(f"ffmpeg error:\n{stderr_tmp.read()[-800:]}")
         on_progress(total_ms, total_ms)
     else:
-        result = subprocess.run(cmd, capture_output=True, text=True)
+        result = subprocess.run(cmd, capture_output=True, text=True, creationflags=NO_WINDOW)
         if result.returncode != 0:
             raise RuntimeError(f"ffmpeg error:\n{result.stderr[-800:]}")

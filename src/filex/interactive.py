@@ -44,14 +44,14 @@ def _filepath_input(message: str, default: str = "", only_directories: bool = Fa
     """filepath() wrapper: re-prompts when a directory is selected instead of submitting it.
 
     The default is set WITHOUT a trailing separator so InquirerPy's autocomplete
-    fires as soon as the user types '\\' — no backspace required.
+    fires as soon as the user types '\\' - no backspace required.
     """
     _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
     current = default
     nav = False
     while True:
         if nav:
-            display_msg = f"Inside '{Path(current).name}' — type \\ to browse files:"
+            display_msg = f"Inside '{Path(current).name}' - type \\ to browse files:"
         else:
             display_msg = message
         try:
@@ -132,7 +132,7 @@ def _run(args: SimpleNamespace, status: str):
     def on_progress(completed: int, total: int) -> None:
         if total > 0:
             pct = min(100, round(completed * 100 / total))
-            if pct < last[0]:  # new compression attempt started — reset bar
+            if pct < last[0]:  # new compression attempt started - reset bar
                 bar.reset()
                 last[0] = 0
             bar.update(pct - last[0])
@@ -350,11 +350,11 @@ def _split_interactive() -> int:
 
 
 _QUALITY_PRESETS = [
-    ("Structure only (100) — removes unused data, images untouched", 100),
-    ("Maximum  (95) — near-lossless",          95),
-    ("High     (85) — default",                85),
-    ("Medium   (65) — smaller, slight loss",   65),
-    ("Low      (40) — smallest file",          40),
+    ("Structure only (100) - removes unused data, images untouched", 100),
+    ("Maximum  (95) - near-lossless",          95),
+    ("High     (85) - default",                85),
+    ("Medium   (65) - smaller, slight loss",   65),
+    ("Low      (40) - smallest file",          40),
 ]
 
 
@@ -417,7 +417,7 @@ def _compress_interactive() -> int:
                 continue  # Esc at quality preset → re-show mode selection
             quality = next(q for label, q in _QUALITY_PRESETS if label == quality_label)
 
-        break  # valid input received — proceed
+        break  # valid input received - proceed
 
     stem = Path(file_path).stem
     suffix = Path(file_path).suffix
@@ -589,7 +589,7 @@ def _change_bg_interactive() -> int:
             try:
                 parse_color(raw_color)
             except ConvertXError:
-                console.print("[red]Unrecognized color — try a name like 'red' or a hex code like #ff5733[/red]")
+                console.print("[red]Unrecognized color - try a name like 'red' or a hex code like #ff5733[/red]")
                 continue
             color = raw_color
             break
@@ -653,7 +653,7 @@ def _favicon_interactive() -> int:
 
     sizes = sorted(set(selected_sizes) | set(extra_sizes)) or list(DEFAULT_SIZES)
     if not selected_sizes and not extra_sizes:
-        console.print(f"[yellow]No sizes selected — using default ({', '.join(str(s) for s in DEFAULT_SIZES)})[/yellow]")
+        console.print(f"[yellow]No sizes selected - using default ({', '.join(str(s) for s in DEFAULT_SIZES)})[/yellow]")
 
     default_out = str(Path(file_path).parent / f"{Path(file_path).stem}.ico")
     output_path = _filepath_input("Output .ico path:", default=default_out)
