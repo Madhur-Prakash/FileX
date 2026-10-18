@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import subprocess
 import sys
 from pathlib import Path
@@ -20,9 +21,29 @@ def open_path(path: Path) -> None:
 def reveal(path: Path) -> None:
     """Open the folder in Explorer with the file selected."""
     if sys.platform == "win32" and path.exists() and not path.is_dir():
-        subprocess.Popen(["explorer", f"/select,{path}"])
+        if not _select_in_explorer(path):
+            # Explorer reads its own command line: only the path may be quoted. Passed as a
+            # list, "/select,<path with spaces>" gets quoted whole and opens Documents instead.
+            subprocess.Popen(f'explorer /select,"{path.absolute()}"')
     else:
         open_path(path if path.is_dir() else path.parent)
+
+
+def _select_in_explorer(path: Path) -> bool:
+    """Have the shell open the file's folder with the file selected (reusing a window
+    already showing that folder). Any name works, spaces and commas included."""
+    shell32, ole32 = ctypes.WinDLL("shell32"), ctypes.WinDLL("ole32")
+    shell32.SHParseDisplayName.argtypes = [ctypes.c_wchar_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p),
+                                           ctypes.c_ulong, ctypes.c_void_p]
+    shell32.SHOpenFolderAndSelectItems.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_ulong]
+    ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+    item = ctypes.c_void_p()
+    if shell32.SHParseDisplayName(str(path.absolute()), None, ctypes.byref(item), 0, None) != 0:
+        return False
+    try:
+        return shell32.SHOpenFolderAndSelectItems(item, 0, None, 0) == 0
+    finally:
+        ole32.CoTaskMemFree(item)
 
 
 def launch_command(*args: str) -> str:
