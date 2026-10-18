@@ -5,8 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased]
+## [1.0.0](https://github.com/Madhur-Prakash/FileX/compare/v0.2.0...v1.0.0) - 2026-10-19
 
+First stable release. Alongside the CLI, FileX now ships as a Windows desktop app with its own installer: hold Shift while dragging any file, and a wheel of everything FileX can do with it opens right there.
 
 ### Added
 
@@ -95,6 +96,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `filex --version` still said 0.2.0 and `filex.__version__` said 0.1.0. `--version` now reads `filex.__version__`, and both report 1.0.0.
 - Every `filex` command printed `warning: The fitz API is deprecated and will be removed in future. Use import pymupdf instead.` PyMuPDF is now imported as `pymupdf` instead of the legacy `fitz` alias, which also keeps FileX working once PyMuPDF drops `fitz`.
 
 ---

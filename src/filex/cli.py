@@ -11,6 +11,7 @@ from .output import startup_animation
 from .converters import load_builtin_converters
 from .operations import run_operation
 from .interactive import interactive_mode
+from . import __version__
 from . import config as _cfg
 
 
@@ -194,7 +195,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     magick_parser.set_defaults(command="imagemagick")
 
-    parser.add_argument("-v", "--version", action="version", version="%(prog)s 0.2.0", help="Show version")
+    parser.add_argument("-v", "--version", action="version", version=f"%(prog)s {__version__}", help="Show version")
     parser.add_argument("--verbose", action="store_true", help="Show verbose logs")
     return parser
 
