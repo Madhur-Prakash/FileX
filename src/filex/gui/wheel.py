@@ -7,7 +7,10 @@ back into the hub flips between the Convert and Tools rings.
 
 from __future__ import annotations
 
+import ctypes
 import math
+import sys
+from ctypes import wintypes
 from pathlib import Path
 
 from PySide6.QtCore import (QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRectF, Qt, QTimer,
@@ -31,11 +34,37 @@ _GAP_DEGREES = 2.4
 # Windows mixes badly with per-pixel alpha (black bands while dragging).
 _HIT_FILL = QColor(255, 255, 255, 1)
 _RING_NAMES = {CONVERT: "Convert", "tools": "Tools"}
+# Windows draws a picture of the dragged file, with "+ Copy", in a window of its own next
+# to the pointer. Over the wheel it would cover the options (the hub already shows the
+# file), so while the drag is over the wheel that window gets an empty visible area.
+_DRAG_WINDOW_FORMAT = 'application/x-qt-windows-mime;value="DragWindow"'
+_DRAG_WINDOW_CLASS = "SysDragImage"
+
+if sys.platform == "win32":
+    _user32 = ctypes.WinDLL("user32")
+    _gdi32 = ctypes.WinDLL("gdi32")
+    _user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    _user32.SetWindowRgn.argtypes = [wintypes.HWND, wintypes.HRGN, wintypes.BOOL]
+    _gdi32.CreateRectRgn.restype = wintypes.HRGN
+    _gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
 
 
 def _lerp(a: QColor, b: QColor, t: float) -> QColor:
     return QColor(*(round(getattr(a, c)() + (getattr(b, c)() - getattr(a, c)()) * t)
                     for c in ("red", "green", "blue", "alpha")))
+
+
+def _drag_image_window(event) -> int | None:
+    """The window Windows shows the dragged file's picture in, if this drag has one."""
+    if sys.platform != "win32":
+        return None
+    raw = bytes(event.mimeData().data(_DRAG_WINDOW_FORMAT))
+    if len(raw) < 4:
+        return None
+    hwnd = int.from_bytes(raw[:4], "little")
+    name = ctypes.create_unicode_buffer(32)
+    _user32.GetClassNameW(hwnd, name, len(name))
+    return hwnd if name.value == _DRAG_WINDOW_CLASS else None
 
 
 def _human_size(paths: list[Path]) -> str:
@@ -425,6 +454,7 @@ class WheelWindow(QWidget):
         self._fade.setDuration(150)
         self._fade.finished.connect(self._fade_done)
         self._closing = False
+        self._hidden_drag_image: int | None = None
         self.winId()  # create the native window now, so it is a drop target the moment it shows
 
     @property
@@ -457,6 +487,7 @@ class WheelWindow(QWidget):
 
     def disarm(self) -> None:
         """Go away: fade out if the wheel was showing, vanish at once if it never did."""
+        self._restore_drag_image()
         if not self.isVisible() or self._closing:
             return
         if not self.revealed:
@@ -487,6 +518,23 @@ class WheelWindow(QWidget):
         event.setDropAction(Qt.DropAction.CopyAction)
         event.accept()
 
+    def _hide_drag_image(self, event) -> None:
+        hwnd = _drag_image_window(event)
+        if hwnd is None or hwnd == self._hidden_drag_image:
+            return
+        self._restore_drag_image()
+        empty = _gdi32.CreateRectRgn(0, 0, 0, 0)
+        if _user32.SetWindowRgn(hwnd, empty, True):
+            self._hidden_drag_image = hwnd
+        else:
+            _gdi32.DeleteObject(empty)
+
+    def _restore_drag_image(self) -> None:
+        """Give the file's picture back, before the drag moves on or ends."""
+        if self._hidden_drag_image is not None:
+            _user32.SetWindowRgn(self._hidden_drag_image, None, True)
+            self._hidden_drag_image = None
+
     def dragEnterEvent(self, event) -> None:
         paths = [path for path in self._local_files(event) if path.exists()]
         if not paths:
@@ -494,6 +542,7 @@ class WheelWindow(QWidget):
             self.hide()  # not a file: step aside for whatever is underneath
             return
         self._accept_copy(event)
+        self._hide_drag_image(event)
         if not self.revealed or paths != self.wheel.paths:
             self._reveal(paths)
         self.wheel.point(event.position())
@@ -503,9 +552,11 @@ class WheelWindow(QWidget):
         self.wheel.point(event.position())
 
     def dragLeaveEvent(self, event) -> None:
+        self._restore_drag_image()
         self.wheel.point(None)
 
     def dropEvent(self, event) -> None:
+        self._restore_drag_image()
         self._accept_copy(event)
         action = self.wheel.action_at(event.position())
         paths = list(self.wheel.paths)

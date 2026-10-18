@@ -32,7 +32,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     - Metadata: view and strip EXIF and GPS, and edit PDF properties;
     - Pages: reorder, rotate, delete or extract PDF pages.
   - Results are saved next to the original under names that are never overwritten. Each job shows a progress card with *Open* and *Show in folder*.
-  - The settings window, opened from the tray, lists recent results. It also holds the Shift-drag switch, start with Windows, the output folder, and the paths to ffmpeg, Tesseract and LibreOffice.
+  - Over the wheel, Windows' picture of the dragged file is hidden so it never covers an option; it comes back when the file leaves the wheel.
+  - The settings window, opened from the tray, lists recent results: click one to open it, or its folder button to show it in File Explorer. It also holds the Shift-drag switch, start with Windows, the output folder, and the paths to ffmpeg, Tesseract and LibreOffice.
   - A dark theme in FileX's own cyan, and the FileX "F" icon (`src/filex/gui/assets/filex.ico`), which stays sharp from 16 to 256 px.
   - Only one copy of FileX runs at a time; starting it again opens the settings.
   - `--self-test REPORT` checks an installation without any UI.

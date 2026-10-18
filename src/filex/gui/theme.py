@@ -267,6 +267,7 @@ QListWidget, QTableWidget {{
     outline: 0;
 }}
 QListWidget::item {{ border-radius: 6px; }}
+QListWidget#Recent::item {{ padding: 5px 44px 5px 6px; }}
 QListWidget::item:hover, QTableWidget::item:hover {{ background: {RAISED.name()}; }}
 QListWidget::item:selected, QTableWidget::item:selected {{ background: rgba(41, 185, 219, 51); color: {TEXT.name()}; }}
 QHeaderView::section {{

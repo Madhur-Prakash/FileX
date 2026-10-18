@@ -5,11 +5,13 @@ starting FileX again); the wheel itself only ever comes from a Shift-drag."""
 from __future__ import annotations
 
 import sys
+import time
 from pathlib import Path
 
-from PySide6.QtCore import QFileInfo, QPoint, QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFileIconProvider, QGridLayout, QHBoxLayout, QLabel,
+from PySide6.QtCore import QEvent, QFileInfo, QPoint, QPointF, QRect, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QCursor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QFileIconProvider, QGridLayout,
+                               QHBoxLayout, QLabel, QStyle, QStyledItemDelegate,
                                QListWidget, QListWidgetItem, QMainWindow, QMenu, QPushButton, QScrollArea, QVBoxLayout,
                                QWidget)
 
@@ -98,6 +100,35 @@ class HowToCard(QWidget):
                          "From Explorer, the desktop or any app. The wheel opens around the file; "
                          "drop it on what you want done. Move back to the middle to switch between "
                          "Convert and Tools.")
+
+
+class RecentDelegate(QStyledItemDelegate):
+    """Draws a 'Show in folder' button at the end of each recent result."""
+
+    BUTTON = 28
+
+    def __init__(self, view: QListWidget) -> None:
+        super().__init__(view)
+        self._view = view
+
+    def button_rect(self, row: QRect) -> QRect:
+        return QRect(row.right() - self.BUTTON - 8, row.center().y() - self.BUTTON // 2 + 1, self.BUTTON, self.BUTTON)
+
+    def paint(self, painter: QPainter, option, index) -> None:
+        super().paint(painter, option, index)
+        rect = self.button_rect(option.rect)
+        on_row = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        on_button = on_row and rect.contains(self._view.viewport().mapFromGlobal(QCursor.pos()))
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if on_row:
+            painter.setPen(QPen(theme.BORDER_STRONG if on_button else theme.BORDER, 1))
+            painter.setBrush(theme.BORDER_STRONG if on_button else theme.HOVER)
+            painter.drawRoundedRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5), 7, 7)
+        painter.setPen(theme.ACCENT if on_button else theme.TEXT_SOFT if on_row else theme.TEXT_FAINT)
+        painter.setFont(theme.icon_font(11))
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, "\ue838")  # folder
+        painter.restore()
 
 
 class ToolRow(QWidget):
@@ -210,13 +241,19 @@ class MainWindow(QMainWindow):
 
         layout.addWidget(self._section("Recent results"))
         self.recent = QListWidget()
+        self.recent.setObjectName("Recent")
         self.recent.setIconSize(self.recent.iconSize() * 1.6)
         self.recent.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.recent.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.recent.setMinimumHeight(150)
         self.recent.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.recent.customContextMenuRequested.connect(self._recent_menu)
-        self.recent.itemDoubleClicked.connect(lambda item: shell.open_path(Path(item.data(Qt.ItemDataRole.UserRole))))
+        # A click opens the result; the folder button at the end of the row shows it in Explorer.
+        self._recent_buttons = RecentDelegate(self.recent)
+        self.recent.setItemDelegate(self._recent_buttons)
+        self.recent.viewport().setMouseTracking(True)
+        self.recent.viewport().installEventFilter(self)
+        self._last_open: tuple[str, float] = ("", 0.0)
         self._empty = QLabel("Files you make with FileX show up here.")
         self._empty.setObjectName("Subtle")
         self._empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -356,7 +393,7 @@ class MainWindow(QMainWindow):
                 break
         item = QListWidgetItem(self._icons.icon(QFileInfo(str(path))), f"{path.name}\n{path.parent}")
         item.setData(Qt.ItemDataRole.UserRole, str(path))
-        item.setToolTip(str(path))
+        item.setToolTip(f"{path}\nClick to open it. The folder button shows it in File Explorer.")
         self.recent.insertItem(0, item)
         while self.recent.count() > _RECENT_LIMIT:
             self.recent.takeItem(self.recent.count() - 1)
@@ -376,6 +413,38 @@ class MainWindow(QMainWindow):
         has_items = self.recent.count() > 0
         self.recent.setVisible(has_items)
         self._empty.setVisible(not has_items)
+
+    def eventFilter(self, watched, event) -> bool:
+        if watched is self.recent.viewport():
+            kind = event.type()
+            if kind == QEvent.Type.MouseMove:
+                over = self.recent.itemAt(event.position().toPoint()) is not None
+                watched.setCursor(Qt.CursorShape.PointingHandCursor if over else Qt.CursorShape.ArrowCursor)
+                watched.update()  # the folder button lights up under the pointer
+            elif kind == QEvent.Type.Leave:
+                watched.update()
+            elif kind == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton:
+                point = event.position().toPoint()
+                item = self.recent.itemAt(point)
+                if item is not None:
+                    on_button = self._recent_buttons.button_rect(self.recent.visualItemRect(item)).contains(point)
+                    self._go_to(item, reveal=on_button)
+        return super().eventFilter(watched, event)
+
+    def _go_to(self, item: QListWidgetItem, reveal: bool) -> None:
+        """Open a recent result, or show it in Explorer."""
+        path = Path(item.data(Qt.ItemDataRole.UserRole))
+        key, now = f"{reveal}:{path}", time.monotonic()
+        if key == self._last_open[0] and now - self._last_open[1] < QApplication.doubleClickInterval() / 1000:
+            return  # the second click of a double-click
+        self._last_open = (key, now)
+        if not path.exists():
+            self._forget(item)  # moved or deleted since
+            return
+        if reveal:
+            shell.reveal(path)
+        else:
+            shell.open_path(path)
 
     def _recent_menu(self, point: QPoint) -> None:
         item = self.recent.itemAt(point)

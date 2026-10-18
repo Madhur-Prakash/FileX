@@ -455,6 +455,7 @@ filex-gui
 - **Hold Shift and drag one or more files.** This works from Explorer, the desktop, or any app you can drag files out of. Shift can be pressed before or during the drag.
 - **The wheel opens centred on the file.** Move onto an option and let go.
 - **Your original is never moved.** In Explorer, Shift normally means *move*, but FileX always takes a copy.
+- **Nothing covers the options.** Over the wheel, Windows' picture of the dragged file is hidden; the centre of the wheel shows the file instead.
 - **There are two rings, Convert and Tools.** To switch between them, move back into the centre of the wheel.
 - **The centre shows what an option does**, or the file's name and size.
 - **Greyed-out options** need a program FileX can't find. The centre says which one.
@@ -520,7 +521,7 @@ Each job shows its progress in a card in the bottom-right corner. When it finish
 
 Click the FileX icon in the tray, or open FileX from the Start menu, to see:
 
-- **Recent results:** double-click one to open it, or right-click it to show it in its folder.
+- **Recent results:** click one to open it, or click the folder button at the end of its row to show it in File Explorer. Right-click for both, or to remove it from the list.
 - **Settings:** turn the Shift-drag wheel on or off (this is also in the tray menu), start FileX with Windows, and choose where results are saved.
 - **External programs:** whether ffmpeg, Tesseract OCR and Microsoft Office or LibreOffice were found. Use *Locate…* to point FileX at a copy in an unusual place. FileX uses the same setting as `filex config set`.
 
