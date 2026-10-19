@@ -63,7 +63,7 @@ class WheelTests(unittest.TestCase):
 
     def _enter(self, window: WheelWindow, mime: QMimeData, point: QPointF) -> QDragEnterEvent:
         event = QDragEnterEvent(point.toPoint(), self._ACTIONS, mime, Qt.MouseButton.LeftButton,
-                                Qt.KeyboardModifier.ShiftModifier)
+                                Qt.KeyboardModifier.ControlModifier)
         window.dragEnterEvent(event)
         return event
 
@@ -109,7 +109,7 @@ class WheelTests(unittest.TestCase):
         enter = self._enter(window, mime, point)
         self.assertTrue(enter.isAccepted())
         self.assertEqual(enter.dropAction(), Qt.DropAction.CopyAction)
-        drop = QDropEvent(point, self._ACTIONS, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ShiftModifier)
+        drop = QDropEvent(point, self._ACTIONS, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier)
         window.dropEvent(drop)
         self.assertEqual(drop.dropAction(), Qt.DropAction.CopyAction)
         self.assertEqual(chosen, [("to:jpg", [self.pdf])])

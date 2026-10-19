@@ -40,7 +40,7 @@ version_info = VSVersionInfo(
     kids=[
         StringFileInfo([StringTable("040904B0", [
             StringStruct("CompanyName", "FileX"),
-            StringStruct("FileDescription", "FileX - Shift-drag a file to convert, compress and edit it"),
+            StringStruct("FileDescription", "FileX - Ctrl-drag a file to convert, compress and edit it"),
             StringStruct("FileVersion", VERSION),
             StringStruct("InternalName", "FileX"),
             StringStruct("OriginalFilename", "FileX.exe"),

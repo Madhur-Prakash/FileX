@@ -1,6 +1,6 @@
 """The FileX settings window: how to use the wheel, recent results, settings and the
 external programs some options need. It only opens when asked for (tray icon, or
-starting FileX again); the wheel itself only ever comes from a Shift-drag."""
+starting FileX again); the wheel itself only ever comes from a Ctrl-drag."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ _RECENT_LIMIT = 30
 
 
 class HowToCard(QWidget):
-    """'Hold Shift + drag a file' with a little wheel, so the one gesture is never forgotten."""
+    """'Hold Ctrl + drag a file' with a little wheel, so the one gesture is never forgotten."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -49,7 +49,7 @@ class HowToCard(QWidget):
         painter.drawRoundedRect(key, 10, 10)
         painter.setPen(theme.TEXT)
         painter.setFont(theme.text_font(11, QFont.Weight.DemiBold))
-        painter.drawText(key, Qt.AlignmentFlag.AlignCenter, "⇧ Shift")
+        painter.drawText(key, Qt.AlignmentFlag.AlignCenter, "Ctrl")
         painter.setPen(theme.TEXT_SOFT)
         painter.setFont(theme.text_font(16, QFont.Weight.Light))
         painter.drawText(QRectF(key.right(), key.top(), 34, key.height()), Qt.AlignmentFlag.AlignCenter, "+")
@@ -93,7 +93,7 @@ class HowToCard(QWidget):
         text = QRectF(centre.x() + 66, rect.top() + 22, rect.right() - centre.x() - 86, rect.height() - 44)
         painter.setPen(theme.TEXT)
         painter.setFont(theme.text_font(12, QFont.Weight.DemiBold))
-        painter.drawText(text, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, "Hold Shift and drag any file")
+        painter.drawText(text, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, "Hold Ctrl and drag any file")
         painter.setPen(theme.TEXT_SOFT)
         painter.setFont(theme.text_font(9.5))
         painter.drawText(text.adjusted(0, 28, 0, 0), Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap,
@@ -304,13 +304,13 @@ class MainWindow(QMainWindow):
         grid = QVBoxLayout(panel)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setSpacing(6)
-        self.shift_drag = QCheckBox("Open the wheel when I hold Shift while dragging a file")
-        self.shift_drag.setChecked(self.settings.value("shift_drag", True, bool))
-        self.shift_drag.toggled.connect(lambda on: self._store("shift_drag", on))
+        self.ctrl_drag = QCheckBox("Open the wheel when I hold Ctrl while dragging a file")
+        self.ctrl_drag.setChecked(self.settings.value("ctrl_drag", True, bool))
+        self.ctrl_drag.toggled.connect(lambda on: self._store("ctrl_drag", on))
         self.autostart = QCheckBox("Start FileX with Windows (it waits in the tray)")
         self.autostart.setChecked(shell.autostart_enabled())
         self.autostart.toggled.connect(self._set_autostart)
-        grid.addWidget(self.shift_drag)
+        grid.addWidget(self.ctrl_drag)
         grid.addWidget(self.autostart)
 
         row = QHBoxLayout()
@@ -461,7 +461,7 @@ class MainWindow(QMainWindow):
     # --- closing -----------------------------------------------------------------
 
     def closeEvent(self, event) -> None:
-        """Closing hides the window; FileX keeps waiting in the tray for Shift-drags."""
+        """Closing hides the window; FileX keeps waiting in the tray for Ctrl-drags."""
         if self.tray_available:
             event.ignore()
             self.hide()

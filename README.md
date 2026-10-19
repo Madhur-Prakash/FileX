@@ -9,7 +9,7 @@
 
 </div>
 
-FileX is a fully offline Python CLI for document conversion with an interactive menu, a full command-line interface, and a plugin-style architecture. On Windows it also comes as a [desktop app](#desktop-app-windows) with its own installer: it waits in the tray, and when you hold **Shift** while dragging a file, a wheel of everything FileX can do with it opens right there.
+FileX is a fully offline Python CLI for document conversion with an interactive menu, a full command-line interface, and a plugin-style architecture. On Windows it also comes as a [desktop app](#desktop-app-windows) with its own installer: it waits in the tray, and when you hold **Ctrl** while dragging a file, a wheel of everything FileX can do with it opens right there.
 
 > See [CHANGELOG.md](CHANGELOG.md) for what's new.
 
@@ -435,7 +435,7 @@ sudo pacman -S imagemagick
 
 ## Desktop app (Windows)
 
-FileX also runs as a desktop app that stays out of sight. It waits in the tray. When you **hold Shift while dragging a file**, a wheel of everything FileX can do with that file opens around it. Drop the file on an option, and the result is saved next to the original. Nothing else ever pops up.
+FileX also runs as a desktop app that stays out of sight. It waits in the tray. When you **hold Ctrl while dragging a file**, a wheel of everything FileX can do with that file opens around it. Drop the file on an option, and the result is saved next to the original. Nothing else ever pops up.
 
 The app shares the CLI's look: a dark theme in the cyan of the `filex` banner. Its icon, a cyan "F" whose top bar is a folded page, appears in the tray, the Start menu and the taskbar.
 
@@ -445,7 +445,7 @@ The app shares the CLI's look: a dark theme in the cyan of the `filex` banner. I
 
 1. Build `FileX-Setup-<version>.exe` from `src\filex\gui\installer\FileX.iss`, as described in [Building the installer](#building-the-installer).
 2. Run it. FileX installs for your user account; no administrator rights are needed.
-3. Tick **Start FileX when I sign in** (it's ticked by default) so the Shift-drag wheel is always available.
+3. Tick **Start FileX when I sign in** (it's ticked by default) so the Ctrl-drag wheel is always available.
 
 **From the repository**, if you already work with FileX's Python code:
 
@@ -458,15 +458,15 @@ filex-gui
 
 ### Using the wheel
 
-- **Hold Shift and drag one or more files.** This works from Explorer, the desktop, or any app you can drag files out of. Shift can be pressed before or during the drag.
+- **Hold Ctrl and drag one or more files.** This works from Explorer, the desktop, or any app you can drag files out of. Ctrl can be pressed before or during the drag.
 - **The wheel opens centred on the file.** Move onto an option and let go.
-- **Your original is never moved.** In Explorer, Shift normally means *move*, but FileX always takes a copy.
+- **Your original is never moved or changed.** FileX always works on a copy.
 - **Nothing covers the options.** Over the wheel, Windows' picture of the dragged file is hidden; the centre of the wheel shows the file instead.
 - **There are two rings, Convert and Tools.** To switch between them, move back into the centre of the wheel.
 - **The centre shows what an option does**, or the file's name and size.
 - **Greyed-out options** need a program FileX can't find. The centre says which one.
 - **Changed your mind?** Drag back out of the wheel and drop the file somewhere else. Pressing Esc cancels the drag.
-- **Ordinary drags, without Shift, are never affected.** Neither are Shift-drags that carry no file, such as selecting text. FileX stays out of the way in both cases.
+- **Ordinary drags, without Ctrl, are never affected.** Neither are Ctrl-drags that carry no file, such as copying selected text. FileX stays out of the way in both cases.
 
 ### What the wheel offers
 
@@ -528,7 +528,7 @@ Each job shows its progress in a card in the bottom-right corner. When it finish
 Click the FileX icon in the tray, or open FileX from the Start menu, to see:
 
 - **Recent results:** click one to open it, or click the folder button at the end of its row to show it in File Explorer. Right-click for both, or to remove it from the list.
-- **Settings:** turn the Shift-drag wheel on or off (this is also in the tray menu), start FileX with Windows, and choose where results are saved.
+- **Settings:** turn the Ctrl-drag wheel on or off (this is also in the tray menu), start FileX with Windows, and choose where results are saved.
 - **External programs:** whether ffmpeg, Tesseract OCR and Microsoft Office or LibreOffice were found. Use *Locate…* to point FileX at a copy in an unusual place. FileX uses the same setting as `filex config set`.
 
 Closing the window keeps FileX running in the tray. To stop it, use **Quit FileX** in the tray menu.

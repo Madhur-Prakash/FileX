@@ -1,8 +1,8 @@
-"""Notice a drag made while Shift is held, so the wheel can wait under the pointer.
+"""Notice a drag made while Ctrl is held, so the wheel can wait under the pointer.
 
 Windows does not announce drags to other programs, so this polls the mouse and keyboard
-(no system-wide hooks): the left button held, the pointer moved, and Shift down. That is
-also true of some drags that carry no file (shift-selecting text, say), so the wheel
+(no system-wide hooks): the left button held, the pointer moved, and Ctrl down. That is
+also true of some drags that carry no file (Ctrl-dragging selected text, say), so the wheel
 starts out invisible and only shows itself once files are dragged into it.
 """
 
@@ -17,7 +17,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 _POLL_MS = 30
 _START_DISTANCE = 6
 
-_VK_LBUTTON, _VK_RBUTTON, _VK_SHIFT = 0x01, 0x02, 0x10
+_VK_LBUTTON, _VK_RBUTTON, _VK_CONTROL = 0x01, 0x02, 0x11
 _SM_SWAPBUTTON = 23
 _GA_ROOT = 2
 
@@ -52,7 +52,7 @@ class _Win32:
 
 
 class DragWatcher(QObject):
-    """Emits ``started`` once a Shift-drag is under way, ``ended`` when the button is released."""
+    """Emits ``started`` once a Ctrl-drag is under way, ``ended`` when the button is released."""
 
     started = Signal()
     ended = Signal()
@@ -98,7 +98,7 @@ class DragWatcher(QObject):
                 return
             x, y = win.cursor()
             moved = abs(x - self._origin[0]) + abs(y - self._origin[1]) >= _START_DISTANCE
-            if moved and self._from_outside and win.down(_VK_SHIFT):
+            if moved and self._from_outside and win.down(_VK_CONTROL):
                 self._state = "active"
                 self.started.emit()
         elif self._state == "active" and not pressed:

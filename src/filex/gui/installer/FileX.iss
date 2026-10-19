@@ -156,7 +156,7 @@ VersionInfoProductName={#AppName}
 VersionInfoDescription={#AppName} Setup
 
 [Tasks]
-Name: "startup"; Description: "Start FileX when I sign in (it waits in the tray for Shift-drags)"
+Name: "startup"; Description: "Start FileX when I sign in (it waits in the tray for Ctrl-drags)"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
@@ -192,4 +192,4 @@ Filename: "{app}\{#AppExe}"; Description: "Start FileX now"; Flags: nowait posti
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM {#AppExe} /F"; Flags: runhidden; RunOnceId: "StopFileX"
 
 [Messages]
-FinishedLabel=FileX is installed.%n%nIt waits in the tray: hold Shift while you drag any file, and a wheel of options opens around it. Drop the file on what you want done.
+FinishedLabel=FileX is installed.%n%nIt waits in the tray: hold Ctrl while you drag any file, and a wheel of options opens around it. Drop the file on what you want done.

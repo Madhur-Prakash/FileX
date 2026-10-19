@@ -1,6 +1,6 @@
 """The radial wheel: options for the file arranged in a ring around it.
 
-It waits, invisible, under a Shift-drag and shows itself once files are dragged into it,
+It waits, invisible, under a Ctrl-drag and shows itself once files are dragged into it,
 centred on the file. Moving outward highlights an option, dropping runs it, and moving
 back into the hub flips between the Convert and Tools rings.
 """
@@ -432,10 +432,10 @@ class RadialWheel(QWidget):
 class WheelWindow(QWidget):
     """The floating, always-on-top window the wheel lives in.
 
-    ``arm`` puts it, invisible, under the pointer when a Shift-drag starts. If the drag
+    ``arm`` puts it, invisible, under the pointer when a Ctrl-drag starts. If the drag
     carries files it shows itself and takes the drop; any other drag (text, a selection)
     makes it step aside. The drop is always accepted as a copy, so Explorer never moves
-    or deletes the original, even though Shift otherwise means "move" there.
+    or deletes the original.
     """
 
     chosen = Signal(object, list)  # Action, [Path]

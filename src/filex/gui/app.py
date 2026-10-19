@@ -1,6 +1,6 @@
-"""FileX for Windows: stays out of sight until you Shift-drag a file.
+"""FileX for Windows: stays out of sight until you Ctrl-drag a file.
 
-Run ``filex-gui`` (or the installed FileX.exe). It starts in the tray. Hold Shift while
+Run ``filex-gui`` (or the installed FileX.exe). It starts in the tray. Hold Ctrl while
 dragging a file and the wheel of options opens under it; nothing else ever pops up.
 Starting it again while it runs opens its settings. ``--self-test REPORT`` checks an
 installation without showing anything and writes what it found to REPORT.
@@ -60,8 +60,8 @@ class FileXApp(QObject):
         self.runner.completed.connect(lambda result: self.main.add_results(result.outputs))
 
         self.watcher = DragWatcher(self._own_windows, self)
-        self.watcher.started.connect(self._shift_drag_started)
-        self.watcher.ended.connect(self._shift_drag_ended)
+        self.watcher.started.connect(self._ctrl_drag_started)
+        self.watcher.ended.connect(self._ctrl_drag_ended)
 
         self._build_tray()
         self.apply_settings()
@@ -74,7 +74,7 @@ class FileXApp(QObject):
             self.main.bring_forward()
         elif not self.settings.value("tray_tip_shown", False, bool):
             self.settings.setValue("tray_tip_shown", True)
-            self.tray.showMessage("FileX is running", "Hold Shift while you drag a file to open the wheel.",
+            self.tray.showMessage("FileX is running", "Hold Ctrl while you drag a file to open the wheel.",
                                   theme.app_icon(), 6000)
 
     # --- settings ---------------------------------------------------------------------
@@ -82,15 +82,15 @@ class FileXApp(QObject):
     def apply_settings(self) -> None:
         folder = self.settings.value("output_folder", "", str)
         paths.output_folder = Path(folder) if folder else None
-        shift_drag = self.settings.value("shift_drag", True, bool)
-        if shift_drag and self.watcher.supported:
+        ctrl_drag = self.settings.value("ctrl_drag", True, bool)
+        if ctrl_drag and self.watcher.supported:
             self.watcher.start()
         else:
             self.watcher.stop()
         if self.tray is not None:
-            self._shift_action.blockSignals(True)
-            self._shift_action.setChecked(shift_drag)
-            self._shift_action.blockSignals(False)
+            self._ctrl_action.blockSignals(True)
+            self._ctrl_action.setChecked(ctrl_drag)
+            self._ctrl_action.blockSignals(False)
 
     # --- tray -----------------------------------------------------------------------------
 
@@ -100,13 +100,13 @@ class FileXApp(QObject):
         menu = QMenu()
         menu.addAction("Settings and recent files", self.main.bring_forward)
         menu.addSeparator()
-        self._shift_action = QAction("Shift-drag wheel", menu, checkable=True)
-        self._shift_action.toggled.connect(self._toggle_shift_drag)
-        menu.addAction(self._shift_action)
+        self._ctrl_action = QAction("Ctrl-drag wheel", menu, checkable=True)
+        self._ctrl_action.toggled.connect(self._toggle_ctrl_drag)
+        menu.addAction(self._ctrl_action)
         menu.addSeparator()
         menu.addAction("Quit FileX", self.quit)
         self.tray.setContextMenu(menu)
-        self.tray.setToolTip("FileX - hold Shift while dragging a file")
+        self.tray.setToolTip("FileX - hold Ctrl while dragging a file")
         self.tray.activated.connect(self._tray_clicked)
         self.tray.show()
         self._tray_menu = menu
@@ -115,11 +115,11 @@ class FileXApp(QObject):
         if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
             self.main.bring_forward()
 
-    def _toggle_shift_drag(self, on: bool) -> None:
-        self.settings.setValue("shift_drag", on)
-        self.main.shift_drag.blockSignals(True)
-        self.main.shift_drag.setChecked(on)
-        self.main.shift_drag.blockSignals(False)
+    def _toggle_ctrl_drag(self, on: bool) -> None:
+        self.settings.setValue("ctrl_drag", on)
+        self.main.ctrl_drag.blockSignals(True)
+        self.main.ctrl_drag.setChecked(on)
+        self.main.ctrl_drag.blockSignals(False)
         self.apply_settings()
 
     # --- the wheel --------------------------------------------------------------------
@@ -128,11 +128,11 @@ class FileXApp(QObject):
         return {int(widget.winId()) for widget in self.app.topLevelWidgets()
                 if widget.isVisible() and widget is not self.wheel}
 
-    def _shift_drag_started(self) -> None:
+    def _ctrl_drag_started(self) -> None:
         if not self.wheel.active:
             self.wheel.arm(QCursor.pos())
 
-    def _shift_drag_ended(self) -> None:
+    def _ctrl_drag_ended(self) -> None:
         # A drop on the wheel puts it away itself; otherwise the drag ended elsewhere.
         QTimer.singleShot(200, self.wheel.disarm)
 

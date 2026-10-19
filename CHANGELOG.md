@@ -7,14 +7,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [1.0.0](https://github.com/Madhur-Prakash/FileX/compare/v0.2.0...v1.0.0) - 2026-10-19
 
-First stable release. Alongside the CLI, FileX now ships as a Windows desktop app with its own installer: hold Shift while dragging any file, and a wheel of everything FileX can do with it opens right there.
+First stable release. Alongside the CLI, FileX now ships as a Windows desktop app with its own installer: hold Ctrl while dragging any file, and a wheel of everything FileX can do with it opens right there.
 
 ### Added
 
 - **Desktop app for Windows** (FileX.exe from the installer, or `filex-gui` from the repository):
-  - It waits in the tray and only appears when you **hold Shift while dragging a file**, from Explorer, the desktop or any app. A wheel then opens around the file with the options for that file type. There are two rings, Convert and Tools; moving back into the centre switches between them. Drop on an option to run it.
+  - It waits in the tray and only appears when you **hold Ctrl while dragging a file**, from Explorer, the desktop or any app. A wheel then opens around the file with the options for that file type. There are two rings, Convert and Tools; moving back into the centre switches between them. Drop on an option to run it.
   - Drops are always taken as a copy, so the original never moves.
-  - Ordinary drags, and Shift-drags that carry no file, are left alone. Until files are dragged into it, the wheel stays invisible.
+  - Ordinary drags, and Ctrl-drags that carry no file, are left alone. Until files are dragged into it, the wheel stays invisible.
   - Covers every CLI conversion and tool, plus new ones:
     - compress at three levels or to a target size;
     - New BG, which cuts out the subject and puts it on a colour (the CLI's change-bg);
@@ -34,7 +34,7 @@ First stable release. Alongside the CLI, FileX now ships as a Windows desktop ap
     - Pages: reorder, rotate, delete or extract PDF pages.
   - Results are saved next to the original under names that are never overwritten. Each job shows a progress card with *Open* and *Show in folder*.
   - Over the wheel, Windows' picture of the dragged file is hidden so it never covers an option; it comes back when the file leaves the wheel.
-  - The settings window, opened from the tray, lists recent results: click one to open it, or its folder button to show it in File Explorer. It also holds the Shift-drag switch, start with Windows, the output folder, and the paths to ffmpeg, Tesseract and LibreOffice.
+  - The settings window, opened from the tray, lists recent results: click one to open it, or its folder button to show it in File Explorer. It also holds the Ctrl-drag switch, start with Windows, the output folder, and the paths to ffmpeg, Tesseract and LibreOffice.
   - A dark theme in FileX's own cyan, and the FileX "F" icon (`src/filex/gui/assets/filex.ico`), which stays sharp from 16 to 256 px.
   - Only one copy of FileX runs at a time; starting it again opens the settings.
   - `--self-test REPORT` checks an installation without any UI.
