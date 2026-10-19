@@ -67,6 +67,14 @@ def _drag_image_window(event) -> int | None:
     return hwnd if name.value == _DRAG_WINDOW_CLASS else None
 
 
+def _nothing_on_offer(paths: list[Path]) -> str:
+    """What the hub says when FileX has no options for what was dragged in."""
+    suffixes = {path.suffix.lower() for path in paths}
+    if len(suffixes) == 1 and "" not in suffixes:
+        return f"No options for\n{suffixes.pop()} files yet"
+    return "No options for\nthis file yet" if len(paths) == 1 else "No options for\nthese files yet"
+
+
 def _human_size(paths: list[Path]) -> str:
     size = sum(p.stat().st_size for p in paths if p.is_file())
     for unit in ("B", "KB", "MB", "GB"):
@@ -141,7 +149,7 @@ class RadialWheel(QWidget):
         self._ring = 0
         self._hover = None
         self._glow.clear()
-        self._message = "" if self._rings else "Nothing to do with this file yet"
+        self._message = "" if self._rings else _nothing_on_offer(self.paths)
         try:
             self._size_text = _human_size(self.paths)
         except OSError:
@@ -380,9 +388,14 @@ class RadialWheel(QWidget):
                                                         box.width() - 4)
         painter.drawText(QRectF(box.left(), 0, box.width(), 16), Qt.AlignmentFlag.AlignCenter, name)
         painter.setPen(theme.TEXT_SOFT)
-        painter.setFont(theme.text_font(7.2))
-        painter.drawText(QRectF(box.left(), 15, box.width(), 14), Qt.AlignmentFlag.AlignCenter,
-                         self._message or self._size_text)
+        if self._message:  # nothing on offer: say so, wrapped inside the hub
+            painter.setFont(theme.text_font(7))
+            painter.drawText(QRectF(box.left() + 6, 16, box.width() - 12, 28),
+                             Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
+                             self._message)
+        else:
+            painter.setFont(theme.text_font(7.2))
+            painter.drawText(QRectF(box.left(), 15, box.width(), 14), Qt.AlignmentFlag.AlignCenter, self._size_text)
         if len(self._rings) > 1:
             self._paint_ring_dots(painter)
 
