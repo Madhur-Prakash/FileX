@@ -5,9 +5,10 @@ from __future__ import annotations
 import ctypes
 import subprocess
 import sys
+from ctypes import wintypes
 from pathlib import Path
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -44,6 +45,45 @@ def _select_in_explorer(path: Path) -> bool:
         return shell32.SHOpenFolderAndSelectItems(item, 0, None, 0) == 0
     finally:
         ole32.CoTaskMemFree(item)
+
+
+def bring_to_front(widget) -> None:
+    """Show a window in front of everything, though FileX is not the program in use.
+
+    Windows lets only the program the user is working in hand out the foreground, and
+    FileX never is: its wheel takes a drop without taking focus. So a window it opens
+    after a drop would land behind Explorer. Sharing the foreground program's input
+    state for a moment lets FileX take the foreground for its own window.
+    """
+    widget.show()
+    widget.setWindowState(widget.windowState() & ~Qt.WindowState.WindowMinimized)
+    widget.raise_()
+    widget.activateWindow()
+    if sys.platform != "win32":
+        return
+    user32, kernel32 = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.c_void_p]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                    ctypes.c_int, ctypes.c_uint]
+    user32.BringWindowToTop.argtypes = [wintypes.HWND]
+    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    hwnd = int(widget.winId())
+    own = kernel32.GetCurrentThreadId()
+    foreground = user32.GetForegroundWindow()
+    other = user32.GetWindowThreadProcessId(foreground, None) if foreground else 0
+    attached = bool(other and other != own and user32.AttachThreadInput(own, other, True))
+    try:
+        flags = 0x0001 | 0x0002 | 0x0040  # SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW
+        user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, flags)  # HWND_TOPMOST, then back: on top, not pinned
+        user32.SetWindowPos(hwnd, -2, 0, 0, 0, 0, flags)
+        user32.BringWindowToTop(hwnd)
+        user32.SetForegroundWindow(hwnd)
+    finally:
+        if attached:
+            user32.AttachThreadInput(own, other, False)
 
 
 def launch_command(*args: str) -> str:

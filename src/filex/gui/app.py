@@ -20,7 +20,7 @@ from PySide6.QtGui import QAction, QCursor
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
-from . import jobs, paths, theme
+from . import jobs, paths, shell, theme
 from .catalog import EDITOR, PROMPT, Action
 from .dragwatch import DragWatcher
 from .main_window import MainWindow
@@ -159,8 +159,7 @@ class FileXApp(QObject):
         dialog = EDITORS[action.id](source, self.runner)
         self._windows.append(dialog)
         dialog.finished.connect(lambda *_: self._windows.remove(dialog) if dialog in self._windows else None)
-        dialog.show()
-        bring_to_front(dialog)
+        shell.bring_to_front(dialog)
 
     # --- single instance -----------------------------------------------------------------
 
@@ -181,19 +180,6 @@ class FileXApp(QObject):
         if self.tray is not None:
             self.tray.hide()
         self.app.quit()
-
-
-def bring_to_front(widget: QWidget) -> None:
-    """Raise a window above Explorer even though FileX was not the active program."""
-    widget.raise_()
-    widget.activateWindow()
-    if sys.platform == "win32":
-        user32 = ctypes.windll.user32
-        hwnd = int(widget.winId())
-        topmost, not_topmost, flags = -1, -2, 0x0001 | 0x0002 | 0x0040  # NOSIZE | NOMOVE | SHOWWINDOW
-        user32.SetWindowPos(hwnd, topmost, 0, 0, 0, 0, flags)
-        user32.SetWindowPos(hwnd, not_topmost, 0, 0, 0, 0, flags)
-        user32.SetForegroundWindow(hwnd)
 
 
 def use_bundled_tools() -> None:

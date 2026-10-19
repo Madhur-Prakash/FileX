@@ -5,12 +5,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QDialog, QDialogButtonBox, QDoubleSpinBox,
                                QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QSpinBox,
                                QVBoxLayout, QWidget)
 
-from . import theme
+from ..utils import human_size
+from . import shell, theme
 from .editors.base import LabeledSlider
 
 
@@ -40,6 +42,11 @@ class _Prompt(QDialog):
 
     def ok_button(self):
         return self.buttons.button(QDialogButtonBox.StandardButton.Ok)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        # Opened right after a drop, while Explorer is still the program in use.
+        QTimer.singleShot(0, lambda: shell.bring_to_front(self))
 
 
 def ask_password(paths: list[Path], lock: bool, parent: QWidget | None = None) -> dict | None:
@@ -101,9 +108,9 @@ COMPRESS_LEVELS = [("Balanced (recommended)", 70), ("Smaller files, lower qualit
 
 
 def ask_compress(paths: list[Path], parent: QWidget | None = None) -> dict | None:
-    size = sum(path.stat().st_size for path in paths if path.is_file()) / (1024 * 1024)
+    size = sum(path.stat().st_size for path in paths if path.is_file())
     names = paths[0].name if len(paths) == 1 else f"{len(paths)} files"
-    dialog = _Prompt("Compress", f"How small should {names} get? ({size:.1f} MB now)", parent)
+    dialog = _Prompt("Compress", f"How small should {names} get? ({human_size(size)} now)", parent)
     group = QButtonGroup(dialog)
     choices: list[tuple[QRadioButton, int]] = []
     for index, (label, quality) in enumerate(COMPRESS_LEVELS):
@@ -114,17 +121,19 @@ def ask_compress(paths: list[Path], parent: QWidget | None = None) -> dict | Non
         choices.append((button, quality))
     target_button = QRadioButton("Fit under")
     group.addButton(target_button)
+    # Small files get their target in KB: "0.07 MB" means nothing to most people.
+    unit = 1024 if size < 1024 * 1024 else 1024 * 1024
     target = QDoubleSpinBox()
-    target.setRange(0.05, 100_000)
-    target.setDecimals(2)
-    target.setSuffix(" MB")
-    target.setValue(max(0.05, round(size / 2, 2)) if size else 1.0)
+    target.setDecimals(0 if unit == 1024 else 2)
+    target.setRange(5 if unit == 1024 else 0.05, 100_000_000 if unit == 1024 else 100_000)
+    target.setSuffix(" KB" if unit == 1024 else " MB")
+    target.setValue(max(target.minimum(), round(size / unit / 2, target.decimals())) if size else 1.0)
     target.valueChanged.connect(lambda _: target_button.setChecked(True))
     dialog.form.addRow(target_button, target)
     if dialog.exec() != QDialog.DialogCode.Accepted:
         return None
     if target_button.isChecked():
-        return {"target_mb": target.value()}
+        return {"target_mb": target.value() * unit / (1024 * 1024)}
     return {"quality": next(quality for button, quality in choices if button.isChecked())}
 
 

@@ -135,10 +135,22 @@ class JobTests(unittest.TestCase):
         result = jobs.run("compress", [source], {"quality": 45})
         self.assertEqual(result.outputs[0].name, "photo Compressed.png")
 
-    def test_compress_to_a_target_size(self) -> None:
+    def test_a_file_already_under_the_target_is_left_alone(self) -> None:
         source = _pdf(self.tmp / "a.pdf", 2)
         result = jobs.run("compress", [source], {"target_mb": 5})
-        self.assertIn("within 5", result.message)
+        self.assertEqual(result.outputs, [])
+        self.assertIn("already under 5.0 MB", result.message)
+        self.assertEqual(sorted(p.name for p in self.tmp.iterdir()), ["a.pdf"])
+
+    def test_compressing_again_keeps_no_copy_that_is_not_smaller(self) -> None:
+        source = _pdf(self.tmp / "a.pdf", 2)
+        first = jobs.run("compress", [source], {"quality": 70})
+        again = first.outputs[0] if first.outputs else source
+        before = sorted(p.name for p in self.tmp.iterdir())
+        result = jobs.run("compress", [again], {"quality": 70})
+        self.assertEqual(result.outputs, [])
+        self.assertIn("already as small as it gets", result.message)
+        self.assertEqual(sorted(p.name for p in self.tmp.iterdir()), before)
 
     def test_merge_split_lock_unlock_watermark(self) -> None:
         a, b = _pdf(self.tmp / "a.pdf", 2), _pdf(self.tmp / "b.pdf", 3)

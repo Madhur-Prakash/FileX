@@ -66,7 +66,10 @@ class Runner(QObject):
         signals.progress.connect(toast.set_progress)
 
         def finished(result: JobResult) -> None:
-            toast.succeed(result.message, result.outputs)
+            if result.outputs:
+                toast.succeed(result.message, result.outputs)
+            else:  # nothing to show, e.g. a file that was already as small as it gets
+                toast.note(result.message)
             self.completed.emit(result)
             self._live.discard(signals)
 

@@ -11,6 +11,15 @@ from pathlib import Path
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 
 
+def human_size(size: float) -> str:
+    """A byte count for people: ``148070`` -> ``"144.6 KB"``."""
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024 or unit == "GB":
+            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{size:.1f} GB"
+
+
 def normalize_path(value: str | Path) -> Path:
     return Path(value).expanduser().resolve()
 

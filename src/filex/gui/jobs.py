@@ -17,7 +17,7 @@ from types import SimpleNamespace
 from typing import Callable
 
 from ..exceptions import ConvertXError
-from ..utils import NO_WINDOW
+from ..utils import NO_WINDOW, human_size
 from . import paths as out
 from .catalog import file_kind
 
@@ -279,24 +279,46 @@ def ffmpeg(source: Path, target: Path, args: list[str], progress: Progress) -> N
 # --- tools -----------------------------------------------------------------------
 
 
+# A compressed copy is only kept when it is at least this much smaller than the original.
+_MIN_SAVING = 0.01
+
+
 def _compress(sources: list[Path], options: dict, progress: Progress) -> JobResult:
     """``quality`` (1-100), or ``target_mb`` to aim for a size, as the CLI's --target-size."""
     from ..operations import run_operation
 
     quality = int(options.get("quality", 70))
     target_mb = options.get("target_mb")
+    target_bytes = float(target_mb) * 1024 * 1024 if target_mb else None
     messages: list[str] = []
+    unchanged: list[str] = []
 
     def work(source: Path, step: Progress) -> list[Path]:
+        size = source.stat().st_size
+        if target_bytes and size <= target_bytes:
+            unchanged.append(f"{source.name} is already under {human_size(target_bytes)} ({human_size(size)}), "
+                             "so nothing was changed.")
+            return []
         target = out.output_path(source, source.suffix, "Compressed")
         args = SimpleNamespace(command="compress", input=str(source), output=str(target),
                                quality=quality, target_size_mb=float(target_mb) if target_mb else None)
         result = run_operation(args, on_progress=step)
+        if target.exists() and target.stat().st_size > size * (1 - _MIN_SAVING):
+            # Already compressed, or nothing in it compresses: a copy would only be clutter.
+            target.unlink()
+            unchanged.append(f"{source.name} is already as small as it gets ({human_size(size)}), "
+                             "so no copy was made.")
+            return []
         messages.append(result.message)
         return [target]
 
     outputs = _each(sources, progress, work)
-    return JobResult(outputs, messages[0] if len(messages) == 1 else f"Compressed {len(outputs)} files")
+    if len(sources) == 1:
+        return JobResult(outputs, (messages or unchanged)[0])
+    summary = f"Compressed {len(outputs)} files"
+    if unchanged:
+        summary += f"; {len(unchanged)} already as small as they get"
+    return JobResult(outputs, summary)
 
 
 def _combine(suffix: str):

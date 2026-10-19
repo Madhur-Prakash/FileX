@@ -470,7 +470,4 @@ class MainWindow(QMainWindow):
             self.quit_requested.emit()
 
     def bring_forward(self) -> None:
-        self.show()
-        self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
-        self.raise_()
-        self.activateWindow()
+        shell.bring_to_front(self)
