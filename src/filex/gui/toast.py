@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QRectF, Qt, QTimer
@@ -13,6 +14,20 @@ from . import shell, theme
 _WIDTH = 360
 _MARGIN = 16
 _LINGER_MS = 7000
+_ZWSP = "​"  # an invisible chance to break a line
+
+
+def _breakable(text: str) -> str:
+    """Let long file names and paths wrap inside the card: a label only breaks lines at
+    spaces, so give long runs a chance after _ . - \\ / and every 24 characters."""
+    words = []
+    for word in text.split(" "):
+        if len(word) > 24:
+            word = re.sub(r"([_.\-\\/])", "\\1" + _ZWSP, word)
+            word = _ZWSP.join(_ZWSP.join(piece[i:i + 24] for i in range(0, len(piece), 24))
+                              for piece in word.split(_ZWSP))
+        words.append(word)
+    return " ".join(words)
 
 
 class Toast(QWidget):
@@ -32,7 +47,7 @@ class Toast(QWidget):
         self._badge = QLabel("\ue895")  # sync
         self._badge.setFont(theme.icon_font(13))
         self._badge.setFixedWidth(26)
-        self._title = QLabel(title)
+        self._title = QLabel(_breakable(title))
         self._title.setFont(theme.text_font(10, QFont.Weight.DemiBold))
         self._title.setWordWrap(True)
         close = QPushButton("\ue711")
@@ -76,6 +91,9 @@ class Toast(QWidget):
         layout.addWidget(self._buttons)
 
         self._linger = QTimer(self, singleShot=True, interval=_LINGER_MS, timeout=self.dismiss)
+        self.slide = QPropertyAnimation(self, b"pos", self)
+        self.slide.setDuration(220)
+        self.slide.setEasingCurve(QEasingCurve.Type.OutCubic)
 
     # --- state ----------------------------------------------------------------
 
@@ -89,11 +107,11 @@ class Toast(QWidget):
         self._outputs = [p for p in outputs if p.exists()]
         self._badge.setText("\ue73e")  # check
         self._badge.setStyleSheet(f"color: {theme.ACCENT.name()};")
-        self._title.setText(message)
+        self._title.setText(_breakable(message))
         self._progress.hide()
         if self._outputs:
             names = ", ".join(p.name for p in self._outputs[:3]) + (" …" if len(self._outputs) > 3 else "")
-            self._message.setText(f"{names}\nin {self._outputs[0].parent}")
+            self._message.setText(_breakable(f"{names}\nin {self._outputs[0].parent}"))
             self._message.show()
             self._open.setText("Open folder" if self._outputs[0].is_dir() or len(self._outputs) > 1 else "Open")
             if len(self._outputs) > 1:
@@ -108,7 +126,7 @@ class Toast(QWidget):
         self._badge.setText("\ue783")  # error
         self._badge.setStyleSheet(f"color: {theme.DANGER.name()};")
         self._title.setText("That didn't work")
-        self._message.setText(message)
+        self._message.setText(_breakable(message))
         self._message.show()
         self._progress.hide()
         self._relayout()
@@ -116,9 +134,9 @@ class Toast(QWidget):
     def note(self, title: str, message: str = "") -> None:
         self._state = "done"
         self._badge.setText("\ue946")
-        self._title.setText(title)
+        self._title.setText(_breakable(title))
         if message:
-            self._message.setText(message)
+            self._message.setText(_breakable(message))
             self._message.show()
         self._progress.hide()
         self._relayout()
@@ -128,9 +146,25 @@ class Toast(QWidget):
         self._stack.remove(self)
         self.close()
 
+    def fit(self) -> None:
+        """Take exactly the height the content needs at the card's fixed width. Wrapped
+        text only knows its height once the width is known, which adjustSize misses: the
+        card then grew after it was placed and slid down behind the taskbar."""
+        layout = self.layout()
+        layout.activate()
+        if layout.hasHeightForWidth():
+            height = layout.totalHeightForWidth(_WIDTH)
+        else:
+            height = layout.totalSizeHint().height()
+        self.resize(_WIDTH, max(height, layout.totalMinimumSize().height()))
+
     def _relayout(self) -> None:
-        self.adjustSize()
+        self.fit()
         self._stack.arrange()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._stack.arrange()  # keep the bottom edge above the taskbar whatever the height
 
     # --- behaviour --------------------------------------------------------------
 
@@ -165,7 +199,7 @@ class ToastStack:
     def start(self, title: str) -> Toast:
         toast = Toast(self, title)
         self._toasts.append(toast)
-        toast.adjustSize()
+        toast.fit()
         self.arrange(new=toast)
         toast.show()
         return toast
@@ -181,17 +215,20 @@ class ToastStack:
             self.arrange()
 
     def arrange(self, new: Toast | None = None) -> None:
+        """Stack the cards up from the bottom-right corner of the work area, the part of
+        the screen the taskbar does not cover."""
         screen = QGuiApplication.primaryScreen().availableGeometry()
         bottom = screen.bottom() - _MARGIN
         for toast in reversed(self._toasts):
-            target = QPoint(screen.right() - toast.width() - _MARGIN + 4, bottom - toast.height())
+            y = max(screen.top() + _MARGIN, bottom - toast.height())
+            target = QPoint(screen.right() - toast.width() - _MARGIN + 4, y)
+            slide = toast.slide
             if toast is new:
                 toast.move(target + QPoint(0, 24))
-                animation = QPropertyAnimation(toast, b"pos", toast)
-                animation.setDuration(220)
-                animation.setEndValue(target)
-                animation.setEasingCurve(QEasingCurve.Type.OutCubic)
-                animation.start()
+                slide.setEndValue(target)
+                slide.start()
+            elif slide.state() == QPropertyAnimation.State.Running:
+                slide.setEndValue(target)  # still sliding in: land on the new spot
             else:
                 toast.move(target)
             bottom = target.y() + 6
