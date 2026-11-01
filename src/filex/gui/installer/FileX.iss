@@ -47,6 +47,8 @@
 #ifndef BuildApp
   #define BuildApp 1
 #endif
+; ISCC /DBuildApp=0 arrives as the text "0", which #if would take as true.
+#define BuildApp Int(BuildApp, 1)
 
 #define AppName "FileX"
 #define AppExe "FileX.exe"

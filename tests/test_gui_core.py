@@ -162,8 +162,12 @@ class JobTests(unittest.TestCase):
         self.assertTrue(pdf_edit.is_encrypted(locked))
         with self.assertRaises(jobs.JobError):
             jobs.run("unlock", [locked], {"password": "wrong"})
+        with pymupdf.open(locked) as doc:
+            self.assertTrue(doc.authenticate("pw"))
+            self.assertIn("256-bit AES", doc.metadata["encryption"])  # never the obsolete RC4
         unlocked = jobs.run("unlock", [locked], {"password": "pw"}).outputs[0]
         self.assertFalse(pdf_edit.is_encrypted(unlocked))
+        self.assertEqual(pdf_edit.page_count(unlocked), 2)
         marked = jobs.run("watermark", [a], {"text": "DRAFT"}).outputs[0]
         self.assertIn("DRAFT", pdf_edit.extract_text(marked))
 

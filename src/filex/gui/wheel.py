@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PySide6.QtCore import (QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRectF, Qt, QTimer,
                             Signal, Property)
-from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QFont, QFontMetricsF, QGuiApplication,
+from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QGuiApplication, QLinearGradient,
                            QPainter, QPainterPath, QPen, QRadialGradient)
 from PySide6.QtWidgets import QWidget
 
@@ -281,10 +281,10 @@ class RadialWheel(QWidget):
             painter.setBrush(QColor(0, 0, 0, 16))
             painter.drawEllipse(QPointF(0, 6), GLASS + spread, GLASS + spread)
         glass = QRadialGradient(QPointF(0, -GLASS * 0.35), GLASS * 1.5)
-        glass.setColorAt(0, QColor(24, 31, 42, 240))
-        glass.setColorAt(1, QColor(11, 15, 21, 240))
+        glass.setColorAt(0, theme.GLASS[0])
+        glass.setColorAt(1, theme.GLASS[1])
         painter.setBrush(glass)
-        painter.setPen(QPen(QColor(85, 224, 245, 56), 1.2))
+        painter.setPen(QPen(QColor(28, 25, 23, 26), 1.2))
         painter.drawEllipse(QPointF(0, 0), GLASS, GLASS)
 
     def _sector(self, index: int, count: int, inset: float = 0.0) -> QPainterPath:
@@ -307,7 +307,7 @@ class RadialWheel(QWidget):
         if action.available:
             base = theme.SEGMENT
             brush: QBrush | QColor = base
-            if glow > 0.02:  # lit from the hub outward
+            if glow > 0.02:  # lit from the hub outward, raspberry into coral
                 gradient = QRadialGradient(QPointF(0, 0), OUTER)
                 gradient.setColorAt(INNER / OUTER, _lerp(base, theme.ACCENT, glow))
                 gradient.setColorAt(1, _lerp(base, theme.ACCENT_SOFT, glow))
@@ -324,7 +324,7 @@ class RadialWheel(QWidget):
         radius = (OUTER + INNER) / 2 + glow * 4
         anchor = QPointF(math.cos(middle) * radius, math.sin(middle) * radius)
         colour = _lerp(theme.TEXT, theme.ON_ACCENT, glow) if action.available else theme.TEXT_FAINT
-        if action.glyph:
+        if action.glyph:  # a tool: its icon in the accent, its name in plain text
             painter.setPen(_lerp(theme.ACCENT, theme.ON_ACCENT, glow) if action.available else theme.TEXT_FAINT)
             painter.setFont(theme.icon_font(13))
             painter.drawText(QRectF(anchor.x() - 30, anchor.y() - 24, 60, 22), Qt.AlignmentFlag.AlignCenter, action.glyph)
@@ -340,21 +340,20 @@ class RadialWheel(QWidget):
 
     def _paint_empty_ring(self, painter: QPainter) -> None:
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        pen = QPen(QColor(41, 185, 219, 110), 2, Qt.PenStyle.DashLine)
+        pen = QPen(QColor(107, 99, 91, 90), 2, Qt.PenStyle.DashLine)
         pen.setDashPattern([3, 5])
         painter.setPen(pen)
         painter.drawEllipse(QPointF(0, 0), (OUTER + INNER) / 2, (OUTER + INNER) / 2)
 
     def _paint_hub(self, painter: QPainter) -> None:
         hub = QRadialGradient(QPointF(0, -HUB * 0.5), HUB * 1.5)
-        hub.setColorAt(0, QColor("#1a222d"))
-        hub.setColorAt(1, theme.BG)
-        ring = QConicalGradient(QPointF(0, 0), 90)
-        ring.setColorAt(0, theme.ACCENT_SOFT)
-        ring.setColorAt(0.5, theme.ACCENT_DEEP)
-        ring.setColorAt(1, theme.ACCENT_SOFT)
+        hub.setColorAt(0, theme.SURFACE)
+        hub.setColorAt(1, QColor("#f1ece6"))
+        ring = QLinearGradient(QPointF(0, -HUB), QPointF(0, HUB))  # the rim, rose at the top to raspberry
+        ring.setColorAt(0, QColor("#fb7185"))
+        ring.setColorAt(1, theme.ACCENT)
         painter.setBrush(hub)
-        painter.setPen(QPen(QBrush(ring), 2))
+        painter.setPen(QPen(QBrush(ring), 2.2))
         painter.drawEllipse(QPointF(0, 0), HUB, HUB)
         box = QRectF(-HUB + 10, -HUB + 12, 2 * HUB - 20, 2 * HUB - 24)
 
@@ -408,14 +407,15 @@ class RadialWheel(QWidget):
         page.lineTo(x + w, y + h)
         page.lineTo(x, y + h)
         page.closeSubpath()
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(theme.TEXT)
+        painter.setPen(QPen(theme.BORDER_STRONG, 1))
+        painter.setBrush(theme.SURFACE)
         painter.drawPath(page)
         corner = QPainterPath(QPointF(x + w - fold, y))
         corner.lineTo(x + w - fold, y + fold)
         corner.lineTo(x + w, y + fold)
         corner.closeSubpath()
-        painter.setBrush(QColor("#9fb0c3"))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(theme.PAPER)
         painter.drawPath(corner)
         suffix = self.paths[0].suffix.lstrip(".").upper()[:4] if len({p.suffix.lower() for p in self.paths}) == 1 else "•••"
         badge = QRectF(x - 6, y + h - 13, w + 12, 11)

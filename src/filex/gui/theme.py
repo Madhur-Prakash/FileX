@@ -1,7 +1,7 @@
 """Colours, fonts, the app icon and the stylesheet shared by every FileX window.
 
-The palette is FileX's own: the cyan of the ``filex`` banner on a near-black,
-blue-grey background.
+The look is "Daylight": warm paper-white surfaces and near-black text, like a native
+Windows 11 app, with raspberry-to-coral for the main actions and the lit wheel option.
 """
 
 from __future__ import annotations
@@ -11,24 +11,26 @@ from pathlib import Path
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 
-BG = QColor("#0d1117")
-SURFACE = QColor("#161b22")
-RAISED = QColor("#1f2632")
-HOVER = QColor("#273141")
-BORDER = QColor("#2a3340")
-BORDER_STRONG = QColor("#3b4655")
-TEXT = QColor("#e6edf3")
-TEXT_SOFT = QColor("#8d99a8")
-TEXT_FAINT = QColor("#566173")
-ACCENT = QColor("#29b9db")
-ACCENT_SOFT = QColor("#55e0f5")
-ACCENT_DEEP = QColor("#1f7fe5")
-ON_ACCENT = QColor("#04121a")
-SUCCESS = QColor("#3fb950")
-WARNING = QColor("#e3a84a")
-DANGER = QColor("#f85149")
-SEGMENT = QColor(35, 44, 58, 245)
-SEGMENT_DISABLED = QColor(22, 27, 34, 215)
+BG = QColor("#f6f3ef")
+SURFACE = QColor("#ffffff")
+RAISED = QColor("#efebe6")
+HOVER = QColor("#e9e3dc")
+BORDER = QColor("#e3ddd5")
+BORDER_STRONG = QColor("#cfc7bd")
+TEXT = QColor("#1c1917")
+TEXT_SOFT = QColor("#6b635b")
+TEXT_FAINT = QColor("#a8a097")
+ACCENT = QColor("#e11d48")       # raspberry: primary buttons, checks, selection, labels
+ACCENT_SOFT = QColor("#f97354")  # coral: the other end of the accent gradient
+ACCENT_DEEP = QColor("#be123c")
+ON_ACCENT = QColor("#ffffff")    # text on the accent
+SUCCESS = QColor("#15803d")
+WARNING = QColor("#b45309")
+DANGER = QColor("#dc2626")
+SEGMENT = QColor(242, 238, 233, 250)
+SEGMENT_DISABLED = QColor(238, 234, 229, 150)
+GLASS = (QColor(255, 255, 255, 248), QColor(243, 239, 234, 248))  # the disc behind the wheel, top to edge
+PAPER = QColor("#ddd5cb")        # the folded corner on file icons
 
 ICON_FONT_FAMILIES = ("Segoe Fluent Icons", "Segoe MDL2 Assets")
 TEXT_FONT_FAMILIES = ("Segoe UI Variable Text", "Segoe UI")
@@ -36,11 +38,11 @@ ASSETS = Path(__file__).parent / "assets"
 
 
 def apply(app) -> None:
-    """Fusion style, the dark palette (for whatever the stylesheet does not cover) and the stylesheet."""
+    """Fusion style, the light palette (for whatever the stylesheet does not cover) and the stylesheet."""
     from PySide6.QtGui import QPalette
 
-    try:  # dark title bars on Windows; Qt 6.8 and later
-        app.styleHints().setColorScheme(Qt.ColorScheme.Dark)
+    try:  # light title bars on Windows, even in dark mode; Qt 6.8 and later
+        app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     except AttributeError:
         pass
     app.setStyle("Fusion")
@@ -51,8 +53,8 @@ def apply(app) -> None:
                         (roles.Text, TEXT), (roles.BrightText, TEXT), (roles.PlaceholderText, TEXT_FAINT),
                         (roles.Highlight, ACCENT), (roles.HighlightedText, ON_ACCENT),
                         (roles.ToolTipBase, RAISED), (roles.ToolTipText, TEXT), (roles.Link, ACCENT),
-                        (roles.Light, HOVER), (roles.Midlight, RAISED), (roles.Mid, BORDER),
-                        (roles.Dark, BG), (roles.Shadow, QColor("black"))):
+                        (roles.Light, SURFACE), (roles.Midlight, RAISED), (roles.Mid, BORDER),
+                        (roles.Dark, BORDER_STRONG), (roles.Shadow, QColor("black"))):
         palette.setColor(role, color)
     for role in (roles.WindowText, roles.Text, roles.ButtonText):
         palette.setColor(QPalette.ColorGroup.Disabled, role, TEXT_FAINT)
@@ -88,7 +90,7 @@ ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 
 
 def app_icon() -> QIcon:
-    """The FileX mark: an F whose top bar is a page with a folded corner, on a navy tile."""
+    """The FileX mark: an F whose top bar is a page with a folded corner, on a paper-white tile."""
     icon = QIcon()
     for size in ICON_SIZES:
         icon.addPixmap(draw_logo(size))
@@ -113,13 +115,13 @@ def draw_logo(size: int) -> QPixmap:
     tile = QRectF(inset, inset, size - 2 * inset, size - 2 * inset)
     radius = tile.width() * 0.225
     fill = QLinearGradient(tile.topLeft(), tile.bottomLeft())
-    fill.setColorAt(0, QColor("#11203a"))
-    fill.setColorAt(1, QColor("#08111f"))
+    fill.setColorAt(0, QColor("#ffffff"))
+    fill.setColorAt(1, QColor("#f3eee8"))
     painter.setBrush(fill)
     painter.drawRoundedRect(tile, radius, radius)
-    if size >= 40:  # a hairline so the tile holds its edge on a dark taskbar
+    if size >= 24:  # a hairline so the tile holds its edge on a light taskbar
         edge = max(1.0, size / 128)
-        painter.setPen(QPen(QColor(110, 190, 255, 38), edge))
+        painter.setPen(QPen(QColor(120, 100, 80, 70), edge))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         half = edge / 2
         painter.drawRoundedRect(tile.adjusted(half, half, -half, -half), radius - half, radius - half)
@@ -146,8 +148,8 @@ def draw_logo(size: int) -> QPixmap:
     letter.lineTo(left, top + height)
     letter.closeSubpath()
     ink = QLinearGradient(QPointF(left, top), QPointF(left + top_bar, top + height))
-    ink.setColorAt(0, QColor("#4fe3fa"))
-    ink.setColorAt(1, QColor("#1c86f2"))
+    ink.setColorAt(0, QColor("#f43f5e"))
+    ink.setColorAt(1, QColor("#f97354"))
     painter.setBrush(ink)
     painter.drawPath(letter)
 
@@ -156,7 +158,7 @@ def draw_logo(size: int) -> QPixmap:
         flap.lineTo(left + top_bar - fold, top + fold)
         flap.lineTo(left + top_bar, top + fold)
         flap.closeSubpath()
-        painter.setBrush(QColor("#1665c9"))
+        painter.setBrush(QColor("#9f1239"))
         painter.drawPath(flap)
     painter.end()
     return pixmap
@@ -190,13 +192,15 @@ QPushButton:disabled {{ color: {TEXT_FAINT.name()}; background: {SURFACE.name()}
 QPushButton#Primary {{
     color: {ON_ACCENT.name()};
     border: none;
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {ACCENT_SOFT.name()}, stop:1 {ACCENT.name()});
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {ACCENT.name()}, stop:1 {ACCENT_SOFT.name()});
     font-weight: 600;
     padding: 7px 18px;
 }}
-QPushButton#Primary:hover {{ background: {ACCENT_SOFT.name()}; }}
-QPushButton#Primary:pressed {{ background: {ACCENT.name()}; }}
-QPushButton#Primary:disabled {{ background: #1b3f4b; color: #5f7f8a; }}
+QPushButton#Primary:hover {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #f43f5e, stop:1 #fb8a6e);
+}}
+QPushButton#Primary:pressed {{ background: {ACCENT_DEEP.name()}; }}
+QPushButton#Primary:disabled {{ background: #f4c7d0; color: #ffffff; }}
 QPushButton#Chip {{
     border-radius: 13px;
     padding: 4px 8px;
@@ -210,7 +214,7 @@ QToolButton {{
     padding: 5px;
 }}
 QToolButton:hover {{ background: {RAISED.name()}; border-color: {BORDER.name()}; }}
-QToolButton:checked {{ background: rgba(41, 185, 219, 46); border-color: {ACCENT.name()}; }}
+QToolButton:checked {{ background: rgba(225, 29, 72, 26); border-color: {ACCENT.name()}; }}
 QLineEdit, QAbstractSpinBox, QComboBox, QPlainTextEdit {{
     background: {SURFACE.name()};
     border: 1px solid {BORDER.name()};
@@ -255,7 +259,7 @@ QCheckBox:disabled, QRadioButton:disabled {{ color: {TEXT_FAINT.name()}; }}
 QSlider::groove:horizontal {{ height: 4px; background: {BORDER.name()}; border-radius: 2px; }}
 QSlider::sub-page:horizontal {{ background: {ACCENT.name()}; border-radius: 2px; }}
 QSlider::handle:horizontal {{
-    background: {BG.name()}; border: 2px solid {ACCENT.name()};
+    background: {SURFACE.name()}; border: 2px solid {ACCENT.name()};
     width: 14px; height: 14px; margin: -7px 0; border-radius: 9px;
 }}
 QSlider::handle:horizontal:hover {{ background: {ACCENT.name()}; }}
@@ -269,7 +273,7 @@ QListWidget, QTableWidget {{
 QListWidget::item {{ border-radius: 6px; }}
 QListWidget#Recent::item {{ padding: 5px 44px 5px 6px; }}
 QListWidget::item:hover, QTableWidget::item:hover {{ background: {RAISED.name()}; }}
-QListWidget::item:selected, QTableWidget::item:selected {{ background: rgba(41, 185, 219, 51); color: {TEXT.name()}; }}
+QListWidget::item:selected, QTableWidget::item:selected {{ background: rgba(225, 29, 72, 30); color: {TEXT.name()}; }}
 QHeaderView::section {{
     background: {RAISED.name()}; color: {TEXT_SOFT.name()};
     border: none; padding: 5px; font-weight: 600;

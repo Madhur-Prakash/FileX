@@ -5,6 +5,34 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased](https://github.com/Madhur-Prakash/FileX/compare/v1.0.0...HEAD)
+
+### Added
+
+- `SECURITY.md`: how to report a security problem privately, and how FileX treats your files, passwords and settings. The README links to it.
+- Screenshots of the desktop app in the README.
+
+### Security
+
+- **Lock now encrypts with AES-256.** It used to use RC4-128, which is obsolete and weak. Applies to the CLI's `filex lock` and the desktop app's Lock. PDFs locked by older versions keep their RC4 encryption: unlock them and lock them again to upgrade.
+
+### Changed
+
+- **A new look for the desktop app, "Daylight":** a light theme in place of the dark blue-grey and cyan one. Surfaces are warm paper white and text is near-black, like a native Windows 11 app, with raspberry as the accent. The windows' title bars are light too, even when Windows is in dark mode.
+  - The wheel is a white disc. Tool icons are raspberry, and option names are dark. The option under the file fills with a raspberry-to-coral gradient, and the hub has a raspberry rim.
+  - Main buttons are a raspberry-to-coral gradient; checkboxes, radio buttons, sliders, selections and section labels are raspberry. The tick on a "saved" card is green.
+  - The "F" icon is now raspberry to coral on a white tile, with a deep red folded corner, in the tray, the Start menu, the taskbar and on `FileX.exe`.
+  - The editors show pictures on a light canvas and checkerboard.
+  - In the settings window, the how-to card shows the Ctrl key lit in raspberry.
+
+### Fixed
+
+- **Unlock works on AES-encrypted PDFs**, which most PDF tools make today. It used to fail with an error about a missing `cryptography` package, which FileX doesn't install.
+- **Lock keeps the whole document**, including bookmarks and document properties such as the title and author. It used to copy only the pages.
+- Installer: `ISCC /DBuildApp=0` built `FileX.exe` anyway, because Inno Setup reads a command-line value as text, and `#if "0"` is true. It now only packages the existing build, as documented. Setting `BuildApp` inside `FileX.iss` already worked.
+
+---
+
 ## [1.0.0](https://github.com/Madhur-Prakash/FileX/compare/v0.2.0...v1.0.0) - 2026-10-19
 
 First stable release. Alongside the CLI, FileX now ships as a Windows desktop app with its own installer: hold Ctrl while dragging any file, and a wheel of everything FileX can do with it opens right there.

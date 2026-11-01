@@ -51,7 +51,7 @@ class Swatch(QAbstractButton):
                 painter.setBrush(gradient)
             else:
                 painter.setBrush(QColor(colors[0]))
-            painter.setPen(QPen(QColor(255, 255, 255, 40), 1))
+            painter.setPen(QPen(theme.BORDER_STRONG, 1))
             painter.drawRoundedRect(rect, 7, 7)
         if self.isChecked():
             painter.setBrush(Qt.BrushStyle.NoBrush)

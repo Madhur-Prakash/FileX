@@ -103,29 +103,22 @@ def compress_pdf(
 
 
 def lock_pdf(input_path: Path, output_path: Path, password: str) -> None:
-    reader = PdfReader(str(input_path))
-    writer = PdfWriter()
-    for page in reader.pages:
-        writer.add_page(page)
-    writer.encrypt(password)
-    ensure_parent(output_path)
-    with output_path.open("wb") as output_stream:
-        writer.write(output_stream)
+    """Save a copy that needs ``password`` to open, encrypted with AES-256 (PyMuPDF does
+    this natively; pypdf would fall back to the obsolete RC4)."""
+    with pymupdf.open(input_path) as doc:
+        if doc.needs_pass:
+            raise ValueError("This PDF already has a password")
+        ensure_parent(output_path)
+        doc.save(output_path, encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw=password, owner_pw=password)
 
 
 def unlock_pdf(input_path: Path, output_path: Path, password: str) -> None:
-    reader = PdfReader(str(input_path))
-    if reader.is_encrypted:
-        status = reader.decrypt(password)
-        if status == 0:
+    """Save a copy without encryption. Reads every PDF encryption, AES included."""
+    with pymupdf.open(input_path) as doc:
+        if doc.needs_pass and not doc.authenticate(password):
             raise ValueError("Incorrect PDF password")
-
-    writer = PdfWriter()
-    for page in reader.pages:
-        writer.add_page(page)
-    ensure_parent(output_path)
-    with output_path.open("wb") as output_stream:
-        writer.write(output_stream)
+        ensure_parent(output_path)
+        doc.save(output_path, encryption=pymupdf.PDF_ENCRYPT_NONE)
 
 
 def extract_pdf_text(input_path: Path) -> str:

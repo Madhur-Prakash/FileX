@@ -106,7 +106,7 @@ class Toast(QWidget):
         self._state = "done"
         self._outputs = [p for p in outputs if p.exists()]
         self._badge.setText("\ue73e")  # check
-        self._badge.setStyleSheet(f"color: {theme.ACCENT.name()};")
+        self._badge.setStyleSheet(f"color: {theme.SUCCESS.name()};")
         self._title.setText(_breakable(message))
         self._progress.hide()
         if self._outputs:

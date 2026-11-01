@@ -11,7 +11,7 @@
 
 FileX is a fully offline Python CLI for document conversion with an interactive menu, a full command-line interface, and a plugin-style architecture. On Windows it also comes as a [desktop app](#desktop-app-windows) with its own installer: it waits in the tray, and when you hold **Ctrl** while dragging a file, a wheel of everything FileX can do with it opens right there.
 
-> See [CHANGELOG.md](CHANGELOG.md) for what's new.
+> See [CHANGELOG.md](CHANGELOG.md) for what's new, and [SECURITY.md](SECURITY.md) for how FileX treats your files and passwords and how to report a security problem.
 
 ---
 
@@ -437,7 +437,17 @@ sudo pacman -S imagemagick
 
 FileX also runs as a desktop app that stays out of sight. It waits in the tray. When you **hold Ctrl while dragging a file**, a wheel of everything FileX can do with that file opens around it. Drop the file on an option, and the result is saved next to the original. Nothing else ever pops up.
 
-The app shares the CLI's look: a dark theme in the cyan of the `filex` banner. Its icon, a cyan "F" whose top bar is a folded page, appears in the tray, the Start menu and the taskbar.
+The app has a light look, paper white with a raspberry accent, like a native Windows 11 app. Its icon, a raspberry "F" whose top bar is a folded page, sits on a white tile in the tray, the Start menu and the taskbar.
+
+<p align="center">
+  <img src="docs/images/desktop-wheel.png" width="760" alt="The FileX wheel for a PDF. Left: the Tools ring with Watermark lit up and described in the centre. Right: the Convert ring with DOCX lit up.">
+</p>
+
+<p align="center">
+  <img src="docs/images/desktop-windows.png" width="860" alt="The FileX settings window with recent results and settings, a card saying a PDF was compressed with Open and Show in folder buttons, and the Compress prompt asking how small the PDF should get.">
+</p>
+
+Everything runs on your computer. The app watches only the main mouse button, the pointer and Ctrl, and it never changes your originals. [SECURITY.md](SECURITY.md) covers what it stores and how passwords are handled.
 
 ### Install
 
@@ -994,7 +1004,9 @@ filex pti report.pdf -o report_images/
 filex lock report.pdf --password secret -o report_locked.pdf
 ```
 
-If `-o` is omitted, the locked PDF is saved as `<stem>.pdf` in your **current working directory**.
+The copy is encrypted with AES-256, and needs the password to open. If `-o` is omitted, the locked PDF is saved as `<stem>.pdf` in your **current working directory**.
+
+> `--password` is part of the command line, so your shell history can keep it. See [SECURITY.md](SECURITY.md#passwords).
 
 Alias:
 
@@ -1346,6 +1358,10 @@ The interactive compress flow walks you through these steps in order:
 - **Favicon generation** (`favicon`) requires ImageMagick - see [Installing ImageMagick](#installing-imagemagick).
 - Use `filex config check` to verify all tools are found and see where each was resolved from.
 - **Windows / OneDrive users:** always install with `uv pip install .` or `uv pip install -e .`. Standard `pip install` fails on paths containing spaces or OneDrive reparse points.
+
+## Security
+
+FileX runs offline and never uploads your files. To report a security problem, please don't open a public issue: see [SECURITY.md](SECURITY.md) for how to report it privately, and for how FileX handles your files, passwords and settings.
 
 ## License
 
