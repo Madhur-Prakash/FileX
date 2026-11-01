@@ -4,6 +4,13 @@ FileX works on your own files, on your own computer. This page covers how to rep
 
 ---
 
+## Not for public distribution
+
+FileX is proprietary software, not open source, and all rights are reserved by its author. It is not for public distribution: you may not share, publish, sublicense or sell it or any build of it, such as `FileX.exe` or the installer. Using, running, copying or modifying it needs the author's prior written approval, and this includes personal use. The [LICENSE](LICENSE.md) has the full terms and how to ask for permission.
+
+- **Only install FileX from a copy the author gave you.** Any copy from elsewhere is unauthorised, and could have been tampered with.
+- Reporting a security problem is welcome, but it doesn't grant a licence to use FileX.
+
 ## Supported versions
 
 Security fixes go into the latest release.
