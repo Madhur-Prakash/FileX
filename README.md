@@ -15,7 +15,7 @@ FileX is a fully offline Python CLI for document conversion with an interactive 
 
 ---
 
-https://github.com/user-attachments/assets/5ad836ea-1bb8-4cae-bed0-4b54bbd5472b
+https://github.com/user-attachments/assets/d62c4cef-63fb-49b3-b7db-f2d6f41a8414
 
 ---
 
