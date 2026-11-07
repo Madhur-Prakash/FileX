@@ -6,12 +6,13 @@
 ![CLI](https://img.shields.io/badge/CLI-Interactive-0F766E?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![FileX](https://img.shields.io/badge/FileX-Document%20Suite-111827?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-2.0.0-E11D48?style=for-the-badge)
 
 </div>
 
 FileX is a fully offline Python CLI for document conversion with an interactive menu, a full command-line interface, and a plugin-style architecture. On Windows it also comes as a [desktop app](#desktop-app-windows) with its own installer: it waits in the tray, and when you hold **Ctrl** while dragging a file, a wheel of everything FileX can do with it opens right there.
 
-> See [CHANGELOG.md](CHANGELOG.md) for what's new, and [SECURITY.md](SECURITY.md) for how FileX treats your files and passwords and how to report a security problem.
+> **New in 2.0:** a rebuilt [compression engine](#compressing-images-and-videos) for images and videos. It has six modes, including your own quality and fit-under-a-size. It uses per-codec quality settings calibrated with VMAF, measures quality after compressing, and never writes a half-finished file. The app also has a new light look. See [CHANGELOG.md](CHANGELOG.md) for everything that changed, and [SECURITY.md](SECURITY.md) for how FileX treats your files and passwords and how to report a security problem.
 
 ---
 
@@ -162,9 +163,12 @@ Some FileX features require external tools to be installed separately.
 | Tool | Required for |
 |------|-------------|
 | Tesseract | OCR / text extraction from images |
-| ffmpeg | Video compression |
+| ffmpeg (with ffprobe) | Video compression, GIF compression, and video quality checks |
 | LibreOffice | Word / Excel to PDF conversion (when MS Office is not available) |
 | ImageMagick | Favicon generation (`favicon` / `fav`) |
+| cjxl / djxl, jpegtran, pngquant | *Optional.* JPEG XL output, lossless JPEG optimisation, and better PNG palettes. See [Optional image encoders](#optional-image-encoders) |
+
+OxiPNG, used for lossless PNG compression, is installed with FileX (the `pyoxipng` package), so it needs nothing extra.
 
 ---
 
@@ -257,7 +261,12 @@ sudo pacman -S tesseract
 
 ### Installing ffmpeg
 
-ffmpeg is required for video compression. After installing, use `filex ffmpeg set-path` to point FileX at the binary if it isn't found automatically.
+ffmpeg is required for video and GIF compression. After installing, use `filex ffmpeg set-path` to point FileX at the binary if it isn't found automatically.
+
+FileX also uses `ffprobe`, which every ffmpeg build ships beside `ffmpeg`. FileX looks for it in the same folder, then on PATH. Two things depend on which build you install:
+
+- **SVT-AV1**, a much faster AV1 encoder, comes with *full* builds (for example `choco install ffmpeg-full` on Windows). Without it, FileX uses libaom for AV1.
+- **VMAF**, the video quality score, needs an ffmpeg built with `libvmaf`. Without it, FileX checks quality with SSIM instead.
 
 <details>
 <summary><strong>Windows</strong></summary>
@@ -433,6 +442,46 @@ sudo pacman -S imagemagick
 
 ---
 
+### Optional image encoders
+
+Image compression works without any of these. When FileX finds them, it offers what they add; otherwise those choices are greyed out with the reason.
+
+| Tool | From | Adds |
+|------|------|------|
+| `cjxl` / `djxl` | [libjxl](https://github.com/libjxl/libjxl/releases) | JPEG XL output, including lossless JPEG recompression |
+| `jpegtran` | [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo/releases) | Lossless optimisation of JPEGs (Lossless mode) |
+| `pngquant` | [pngquant.org](https://pngquant.org/) | Better PNG palettes, including for PNGs with soft transparency |
+
+FileX looks for each one in the app's own `tools` folder (installer builds), then in an environment variable (`CJXL_PATH`, `DJXL_PATH`, `JPEGTRAN_PATH`, `PNGQUANT_PATH`), then on PATH.
+
+<details>
+<summary><strong>Windows</strong></summary>
+
+Download each tool from the links above, extract it to a folder, and add that folder to your PATH, or set the environment variable to the `.exe`.
+
+</details>
+
+<details>
+<summary><strong>macOS</strong></summary>
+
+```bash
+brew install jpeg-xl pngquant
+```
+
+</details>
+
+<details>
+<summary><strong>Linux</strong></summary>
+
+Ubuntu / Debian:
+```bash
+sudo apt install libjxl-tools libjpeg-turbo-progs pngquant
+```
+
+</details>
+
+---
+
 ## Desktop app (Windows)
 
 FileX also runs as a desktop app that stays out of sight. It waits in the tray. When you **hold Ctrl while dragging a file**, a wheel of everything FileX can do with that file opens around it. Drop the file on an option, and the result is saved next to the original. Nothing else ever pops up.
@@ -537,7 +586,15 @@ Compress opens a dialog with six modes. Your choices are remembered for next tim
 | **Custom quality** | Your own quality on a 10 to 100 slider, for images and videos alike. |
 | **Fit under** a size | The best quality that fits, checked on the file actually written. If it can't be done at acceptable quality, FileX says so and why. |
 
-**Advanced settings** (images, videos and the quality check):
+**PDFs, Word documents and ZIP archives** use the same dialog. For them, the modes stand for these qualities:
+
+- Balanced is 70, Maximum compression is 45, High quality is 85, and Lossless is 100.
+- Custom quality uses your number.
+- Fit under steps down through the qualities until the file fits.
+
+See [PDF, DOCX and ZIP](#pdf-docx-and-zip) for what each quality does to them.
+
+**Advanced settings** show the sections for the kinds of file you picked: images, videos, and the quality check.
 
 - **Images:** output format (Automatic, Same as the original, JPEG, WebP, AVIF, JPEG XL, PNG), lossy or lossless, quality, effort, and whether to keep EXIF details, the colour profile, transparency, orientation and the original resolution.
   - Automatic keeps each image's format. The exception is BMP, which has no compression of its own and becomes PNG or JPEG.
@@ -546,7 +603,7 @@ Compress opens a dialog with six modes. Your choices are remembered for next tim
   - Choices this computer can't do are greyed out with the reason.
 - **Quality check:** after compressing, FileX measures how alike the copy is to the original (SSIM for images; VMAF, SSIM and PSNR for videos) and keeps it only if it passes. You can set the limits yourself.
 
-While it runs, the card shows which file and which step it is on, with **Cancel** (and **Skip file** for several files). When it finishes, **Details** opens the results: for each file, the size before and after (as written to disk), the space saved, format and codec, time taken, whether metadata was kept, the quality scores, and a before and after preview.
+While it runs, the card shows which file and which step it is on, with **Cancel** (and **Skip file** for several files). When it finishes, the card's **Details** button opens the results: for each file, the size before and after (as written to disk), the space saved, format and codec, time taken, whether metadata was kept, the quality scores, and a before and after preview.
 
 ### Where results go
 
@@ -582,7 +639,7 @@ Open `FileX.iss` in Inno Setup 7 and choose **Build → Compile**, or run `ISCC 
 1. Installs FileX's requirements and PyInstaller into the newest Python 3.11+ installed on the machine. It finds Python through the registry, so an active virtual environment is never used by mistake.
 2. Downloads the background-removal model, about 176 MB, once. The installer bundles it, so Remove BG and New BG work offline from the first run.
 3. Builds `FileX.exe` with PyInstaller into `build\dist\FileX`.
-4. Packs everything into **`FileX-Setup-<version>.exe` in the same folder**. If ffmpeg and Tesseract OCR are installed on the machine, they're bundled too, so video, audio and OCR work without installing anything else.
+4. Packs everything into **`FileX-Setup-<version>.exe` in the same folder**. If ffmpeg (with ffprobe) and Tesseract OCR are installed on the machine, they're bundled too, so video, audio and OCR work without installing anything else. So are the JPEG XL tools (`cjxl`, `djxl`) and `jpegtran` when they're on the PATH. pngquant is GPL, so it is never bundled.
 
 The first compile takes several minutes. Each step writes a log in `build\` (`pip.log`, `model.log` or `pyinstaller.log`), and if a step fails the error names the log to read. The version comes from `pyproject.toml`.
 
@@ -594,7 +651,9 @@ Compiler options (`ISCC /D<name>=<value> FileX.iss`):
 | `/DBuildApp=0` | Package the existing `build\dist` without rebuilding. |
 | `/DFfmpegExe=""` | Don't bundle ffmpeg. |
 | `/DTesseractDir=""` | Don't bundle Tesseract. |
-| `/DFfmpegExe=…` or `/DTesseractDir=…` | Bundle a copy from a different location. |
+| `/DJxlDir=""` | Don't bundle the JPEG XL tools. |
+| `/DJpegtranExe=""` | Don't bundle jpegtran. |
+| `/DFfmpegExe=…`, `/DTesseractDir=…`, `/DJxlDir=…` or `/DJpegtranExe=…` | Bundle a copy from a different location. `JxlDir` is the folder holding `cjxl.exe` and `djxl.exe`. |
 
 The installer:
 
@@ -618,7 +677,8 @@ The self-test runs every option on sample files it creates, without opening any 
 
 The installer bundles ffmpeg, Tesseract and the background-removal model when the building machine has them. When FileX runs from the repository instead:
 
-- **Video and audio** need ffmpeg ([install](#installing-ffmpeg)).
+- **Video and audio**, and compressing GIFs, need ffmpeg ([install](#installing-ffmpeg)).
+- **JPEG XL, lossless JPEG and pngquant palettes** need their [optional encoders](#optional-image-encoders).
 - **Reading text from images and scans** needs Tesseract ([install](#installing-tesseract)).
 - **Remove BG and New BG** download their model, about 176 MB, on first use.
 
@@ -657,6 +717,8 @@ filex --verbose convert report.pdf
 | SVG | `.svg` (rasterizes to an image format only) |
 | Video | `.mp4` `.mov` `.avi` `.mkv` `.webm` `.m4v` `.flv` `.wmv` |
 | Archive | `.zip` (compression only) |
+
+`filex compress` also takes `.gif`, `.ico`, `.avif`, and `.heic` / `.heif` images. HEIC needs `pillow-heif`, which the `gui` extra installs.
 
 ## Command Reference
 
@@ -845,12 +907,7 @@ Quality is set the way encoders are meant to be driven: by CRF (or CQ on NVIDIA)
   4. If the size is too small for the length at acceptable quality, FileX says how big it needs to be. Allow a lower resolution, and it scales down to fit instead.
 - **Safe writing:** every copy is written to a temporary file and renamed into place only when complete. A cancelled or failed job leaves nothing behind, and the original is never touched.
 
-**Optional encoders:** FileX finds these on your PATH and offers what they add.
-
-- `cjxl` / `djxl` from libjxl, for JPEG XL.
-- `jpegtran` from libjpeg-turbo, for lossless JPEG.
-- `pngquant`, for better PNG palettes.
-- An ffmpeg *full* build, which adds SVT-AV1, a much faster AV1 encoder.
+**Optional encoders:** `cjxl` / `djxl` (JPEG XL), `jpegtran` (lossless JPEG) and `pngquant` (better PNG palettes) are used when FileX finds them. See [Optional image encoders](#optional-image-encoders). An ffmpeg *full* build adds SVT-AV1, a much faster AV1 encoder.
 
 The installer bundles ffmpeg and ffprobe, and the libjxl and jpegtran tools when the machine that builds it has them. pngquant is GPL, so it is never bundled.
 
@@ -1357,6 +1414,8 @@ The interactive compress flow walks you through these steps in order:
    - *Target file size* - enter a maximum output size in MB (e.g. `20`); settings are calculated automatically
 3. **Output path** - defaults to `<original_name>_compressed.<ext>` in the same folder
 
+For images and videos, the preset's number is passed to the compression engine as the quality. 100 means lossless. To choose the output format, codec or a named mode, use [`filex compress`](#compress-a-file) with `--mode`, `--format` or `--video-codec`, or the desktop app.
+
 `Esc` at step 2 (mode, quality, or MB prompt) steps back to the previous prompt. `Esc` at step 1 returns to the main menu.
 
 ### Navigation
@@ -1378,7 +1437,8 @@ The interactive compress flow walks you through these steps in order:
 
 - All conversions run fully offline once the required local tools are installed.
 - **OCR** requires Tesseract - see [Installing Tesseract](#installing-tesseract).
-- **Video compression** requires ffmpeg - see [Installing ffmpeg](#installing-ffmpeg). ffmpeg is also what re-encodes videos found inside a ZIP; without it those entries are copied unchanged.
+- **Video and GIF compression** require ffmpeg, and FileX reads videos with the `ffprobe` that comes with it - see [Installing ffmpeg](#installing-ffmpeg). ffmpeg is also what re-encodes videos found inside a ZIP; without it those entries are copied unchanged.
+- **Compressed copies are only kept when they're at least 1% smaller**, unless you asked for another format. Otherwise FileX says so and leaves just the original.
 - **ZIP compression** repacks the archive and re-encodes the media inside it. Password-protected archives are rejected, since they cannot be repacked without the password. Use `--quality 100` for a fast lossless repack that never re-encodes anything inside the archive. Scratch files for nested media are written next to the output file, so that volume needs room for the largest entry being re-encoded.
 - **Word / Excel to PDF** uses MS Office automation when available, otherwise LibreOffice - see [Installing LibreOffice](#installing-libreoffice).
 - **Background removal / background color change** (`remove-bg`, `change-bg`) uses the [rembg](https://github.com/danielgatis/rembg) library. On first use it downloads a ~176 MB model file to `~/.u2net/` - this requires an internet connection once; every run after that is fully offline and reuses the cached model.
