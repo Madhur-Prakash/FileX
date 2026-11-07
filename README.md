@@ -483,7 +483,7 @@ filex-gui
 | File | Convert | Tools |
 |------|---------|-------|
 | PDF | DOCX (formatting kept), JPG, PNG (every page), TXT | Compress, Pages, Split, Watermark, Redact, Metadata, Lock / Unlock |
-| Image (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, ICO) | PNG, JPG, WEBP, HEIC, AVIF, TIFF, BMP, PDF, DOCX, ICO, TXT (OCR) | Compress, Crop, Edit, Annotate, Add BG, Remove BG, New BG, Redact, Metadata |
+| Image (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, ICO) | PNG, JPG, WEBP, HEIC, AVIF, TIFF, BMP, PDF, DOCX, ICO, TXT (OCR) | Compress (not GIF or ICO), Crop, Edit, Annotate, Add BG, Remove BG, New BG, Redact, Metadata |
 | SVG | PNG, JPG, WEBP, PDF, ICO | - |
 | Word (DOCX, DOC, RTF, ODT) | PDF, TXT | Compress (DOCX) |
 | Excel (XLSX, XLS, XLSM, ODS) | PDF | - |
@@ -807,11 +807,22 @@ For **PDF**, embedded images are re-encoded as JPEG at the given quality, then a
 
 For **DOCX**, embedded media in `word/media/` is re-encoded and the ZIP container is repacked at maximum compression.
 
-For **images**, the file is re-encoded by Pillow at the given quality (PNG uses lossless compression levels).
+For **images**, the file is re-encoded in its own format by Pillow, keeping its EXIF details (including the rotation flag phone photos rely on), colour profile and XMP, and every frame of an animated WebP or PNG:
+
+- **JPEG, WebP, HEIC and AVIF** are re-encoded at the given quality.
+- **PNG** is lossless at quality 80 and above. Below that it gets what pngquant and TinyPNG do: at most 256 colours (128 below 50, 64 below 30), dithered so gradients stay smooth, with the image's own main colours kept exact. The reduced version is kept only if it still looks the same and is smaller than the lossless one. Images with soft transparency always stay lossless.
+- **BMP and TIFF** are kept as they are, since re-saving them doesn't make them smaller.
+- **GIF and ICO** can't be compressed.
+
+If the result isn't smaller than the original, the original is kept.
 
 For **ZIP**, the archive is repacked entry by entry. Each entry is deflated only when that is worth doing: formats already held compressed (images, video, audio, nested archives) are stored as-is, entries the source archive already measured keep its verdict, and any remaining entry over 4 MB is probed by deflating a 256 KB sample first - so gigabytes of incompressible data (model weights, encrypted blobs, media) are copied at I/O speed instead of being recompressed for nothing. Below quality 100 the media *inside* the archive is also re-encoded: images with Pillow, PDFs through the PDF compressor, videos through ffmpeg, and nested `.zip` / `.docx` / `.xlsx` / `.pptx` files by recursing into them (up to 3 levels deep). Every replacement is kept only when it is actually smaller than the entry it replaces, so no entry can grow. Nothing is renamed, reordered, or dropped - unpacking the output gives the same files. Entries whose nested compressor is unavailable (for example a video when ffmpeg is not installed) are copied across untouched.
 
 For **video**, ffmpeg encodes at a target bitrate derived from `quality%` of the original bitrate, guaranteeing a smaller output. At quality below 50 the resolution is also scaled down to a maximum of 720p. Requires `ffmpeg` to be installed and on your PATH.
+
+- **The codec follows the original.** H.264 stays H.264. HEVC, which iPhones and most recent phones record, stays HEVC (x265, tagged so Apple devices play it), and so do AV1 and VP9 videos, as long as the output is MP4, MOV or MKV. `.webm` files use VP9.
+- **Without x265 in your ffmpeg,** HEVC becomes H.264 with half as much bitrate again, since H.264 needs that to look the same.
+- **H.264 output is always 8-bit 4:2:0,** so 10-bit HDR phone videos play everywhere.
 
 #### `--target-size` flag
 

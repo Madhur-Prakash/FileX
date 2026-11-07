@@ -16,7 +16,8 @@ from .converter import convert
 from .services.archive_tools import ARCHIVE_EXTS, compress_zip
 from .services.background_tools import change_background, remove_background
 from .services.favicon_tools import generate_favicon
-from .services.image_tools import compress_docx, compress_image, convert_image, images_to_docx, images_to_pdf
+from .services.image_tools import (COMPRESSIBLE_EXTS, compress_docx, compress_image, convert_image, images_to_docx,
+                                   images_to_pdf)
 from .services.video_tools import VIDEO_EXTS, compress_video
 from .services.ocr import extract_text_from_image
 from .services.pdf_tools import compress_pdf, extract_pdf_text, lock_pdf, merge_pdfs, split_pdf, unlock_pdf
@@ -79,6 +80,7 @@ def _compress_to_target_size(
         duration_ms, orig_video_bps, orig_audio_bps = _probe_video_info(source, ffmpeg)
         duration_s = duration_ms / 1000
 
+        target_video_bps = None
         if duration_s > 0 and orig_video_bps > 0:
             # Reserve a fixed audio budget, give the rest to video
             target_audio_bps = max(32_000, min(128_000, orig_audio_bps or 128_000))
@@ -88,13 +90,13 @@ def _compress_to_target_size(
         else:
             quality = 50
 
-        compress_video(source, output_path, quality=quality, on_progress=on_progress)
+        compress_video(source, output_path, quality=quality, on_progress=on_progress, video_bps=target_video_bps)
 
     else:
         for quality in _quality_steps(suffix, source.stat().st_size, target_bytes):
             if suffix == ".pdf":
                 compress_pdf(source, output_path, quality=quality, on_progress=on_progress)
-            elif suffix in _IMAGE_EXTS:
+            elif suffix in COMPRESSIBLE_EXTS:
                 compress_image(source, output_path, quality=quality, on_progress=on_progress)
             elif suffix == ".docx":
                 compress_docx(source, output_path, quality=quality, on_progress=on_progress)
@@ -172,7 +174,7 @@ def run_operation(
 
         if suffix == ".pdf":
             output_path = _resolve_output_path(args.output, default_output_path(source, ".pdf"))
-        elif suffix in _IMAGE_EXTS:
+        elif suffix in COMPRESSIBLE_EXTS:
             output_path = _resolve_output_path(args.output, default_output_path(source, suffix))
         elif suffix == ".docx":
             output_path = _resolve_output_path(args.output, default_output_path(source, ".docx"))
@@ -182,7 +184,8 @@ def run_operation(
             output_path = _resolve_output_path(args.output, default_output_path(source, suffix))
         else:
             raise UnsupportedFormatError(
-                f"Compress does not support {suffix!r} files - use PDF, DOCX, image, video, or ZIP"
+                f"Compress does not support {suffix!r} files - use PDF, DOCX, an image (JPG, PNG, WEBP, HEIC, AVIF, "
+                f"BMP, TIFF), video, or ZIP"
             )
 
         prepare_output_path(output_path)
@@ -214,7 +217,7 @@ def run_operation(
 
         if suffix == ".pdf":
             compress_pdf(source, output_path, quality=quality, on_progress=on_progress)
-        elif suffix in _IMAGE_EXTS:
+        elif suffix in COMPRESSIBLE_EXTS:
             compress_image(source, output_path, quality=quality, on_progress=on_progress)
         elif suffix == ".docx":
             compress_docx(source, output_path, quality=quality, on_progress=on_progress)

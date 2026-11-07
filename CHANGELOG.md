@@ -27,6 +27,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Compressing a photo keeps its EXIF details, colour profile and XMP.** They used to be dropped, including the rotation flag, so a portrait phone photo could come out sideways and colours could shift. Applies to JPEG, WebP, PNG, HEIC and AVIF, and to images re-encoded inside DOCX and ZIP files.
+- **Compress works on HEIC and AVIF images.** It was offered on the wheel but always failed. GIF and ICO no longer offer Compress, since re-encoding them in their own format gains nothing.
+- **The PNG quality levels now make a difference.** The level used to be ignored, and every PNG was compressed losslessly the same way.
+  - High quality stays lossless.
+  - Balanced and Smaller reduce the colours to 256 or 128, the way pngquant and TinyPNG do. The result is dithered so gradients stay smooth, and the image's main colours are kept exact.
+  - The reduced version is kept only when it still looks the same and is smaller than the lossless one. Images with soft transparency stay lossless.
+- **Phone videos keep their quality when compressed.**
+  - HEVC (what iPhones record), AV1 and VP9 now stay HEVC in MP4, MOV and MKV. They used to become H.264 at a share of their bitrate, which looks much worse than the share suggests. The HEVC copy is tagged so Apple devices play it.
+  - If ffmpeg has no x265, H.264 gets half as much bitrate again.
+  - H.264 output is now 8-bit 4:2:0, so 10-bit HDR phone videos play everywhere.
+- **Compressing an animated WebP or PNG keeps every frame.** It used to keep only the first.
 - **Unlock works on AES-encrypted PDFs**, which most PDF tools make today. It used to fail with an error about a missing `cryptography` package, which FileX doesn't install.
 - **Lock keeps the whole document**, including bookmarks and document properties such as the title and author. It used to copy only the pages.
 - Installer: `ISCC /DBuildApp=0` built `FileX.exe` anyway, because Inno Setup reads a command-line value as text, and `#if "0"` is true. It now only packages the existing build, as documented. Setting `BuildApp` inside `FileX.iss` already worked.

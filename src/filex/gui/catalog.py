@@ -15,6 +15,7 @@ from pathlib import Path
 
 from ..services.archive_tools import ARCHIVE_EXTS
 from ..services.image_edit import READ_SUFFIXES, avif_supported, heif_supported
+from ..services.image_tools import COMPRESSIBLE_EXTS
 from ..services.video_tools import VIDEO_EXTS
 
 CONVERT, TOOLS = "convert", "tools"
@@ -158,6 +159,18 @@ def _pdf_actions(path: Path | None) -> list[Action]:
     return actions
 
 
+def _image_compress(suffixes: set[str]) -> Action | None:
+    """Compress for images with these suffixes, or None if any of them cannot be compressed
+    in its own format (GIF, ICO)."""
+    if not suffixes or not suffixes <= COMPRESSIBLE_EXTS:
+        return None
+    if suffixes & {".heic", ".heif"} and not heif_supported():
+        return _needs(COMPRESS, False, "Needs the pillow-heif package")
+    if ".avif" in suffixes and not avif_supported():
+        return _needs(COMPRESS, False, "This Pillow build cannot write AVIF")
+    return COMPRESS
+
+
 def _image_actions(suffix: str) -> list[Action]:
     own = _SAME_FORMAT.get(suffix, suffix)
     convert = []
@@ -173,8 +186,8 @@ def _image_actions(suffix: str) -> list[Action]:
             action = replace(action, hint="Windows icon with every size from 16 to 256 px")
         convert.append(action)
     convert.append(_needs(_to(".txt", "TXT", "Read the text in the image (OCR)"), has_tesseract(), "Needs Tesseract OCR"))
-    return convert + [
-        COMPRESS,
+    compress = _image_compress({suffix}) if suffix else None
+    return convert + ([compress] if compress else []) + [
         _tool("crop", "CROP", "\ue7a8", "Crop with handles and aspect ratios", EDITOR, multi=False),
         _tool("edit", "EDIT", "\ue70f", "Rotate, flip, resize, colours", EDITOR, multi=False),
         _tool("annotate", "ANNOTATE", "\uee56", "Draw, arrows, boxes and text", EDITOR, multi=False),
@@ -239,14 +252,20 @@ def actions_for(paths: list[Path]) -> list[Action]:
             own = next(iter(suffixes)) if len(suffixes) == 1 else ""
             actions = [Action("combine:pdf", "PDF", "All images in one PDF, in this order"),
                        Action("combine:docx", "DOCX", "All images in one Word document")]
-            actions += [a for a in _image_actions(own) if a.multi and a.id not in ("to:pdf", "to:docx")]
+            actions += [a for a in _image_actions(own) if a.multi and a.id not in ("to:pdf", "to:docx", "compress")]
+            compress = _image_compress(suffixes)
+            if compress:
+                actions.append(compress)
         if kind == "pdf":
             actions = [a for a in actions if a.id not in ("lock", "unlock")]
             actions.insert(0, Action("merge", "MERGE", "One PDF from all of them", ring=TOOLS, glyph="\uea3c"))
         return _ordered(_dedupe(actions + [ZIP]))
 
-    compressible = all(file_kind(p) in ("pdf", "image", "video", "archive") or p.suffix.lower() == ".docx" for p in paths)
-    return _ordered([COMPRESS, ZIP] if compressible else [ZIP])
+    images = {p.suffix.lower() for p in paths if file_kind(p) == "image"}
+    compress = _image_compress(images) if images else COMPRESS
+    compressible = compress is not None and all(
+        file_kind(p) in ("pdf", "image", "video", "archive") or p.suffix.lower() == ".docx" for p in paths)
+    return _ordered([compress, ZIP] if compressible else [ZIP])
 
 
 def _dedupe(actions: list[Action]) -> list[Action]:
