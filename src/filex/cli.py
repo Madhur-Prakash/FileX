@@ -15,6 +15,29 @@ from . import __version__
 from . import config as _cfg
 
 
+def _number(kind: type, low: float, high: float):
+    """An argparse type: a number of ``kind`` from ``low`` to ``high``, with a clear error."""
+    def parse(text: str):
+        try:
+            value = kind(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"{text!r} isn't a number") from None
+        if not low <= value <= high:
+            raise argparse.ArgumentTypeError(f"{text} is out of range: use {low:g} to {high:g}")
+        return value
+    return parse
+
+
+def _resolution(text: str) -> int | None:
+    """A video's short side: '4k', '1080p', '720' or 'original'."""
+    value = text.strip().lower().removesuffix("p")
+    if value == "original":
+        return None
+    if value == "4k":
+        return 2160
+    return _number(int, 144, 4320)(value)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="filex", description="Offline document conversion CLI")
     subparsers = parser.add_subparsers(dest="command")
@@ -43,21 +66,78 @@ def build_parser() -> argparse.ArgumentParser:
     )
     split_parser.set_defaults(command="split")
 
-    compress_parser = subparsers.add_parser("compress", aliases=["cmp"], help="Reduce file size of a PDF, image, DOCX, video, or ZIP")
+    compress_parser = subparsers.add_parser(
+        "compress", aliases=["cmp"], help="Reduce file size of a PDF, image, DOCX, video, or ZIP",
+        description="Compress a file. Images and videos go through the same compression engine as the desktop "
+                    "app, with every option its Compress dialog has. PDF, DOCX and ZIP files use the mode or "
+                    "--quality only.")
     compress_parser.add_argument("input", help="PDF, image (JPEG/PNG/WebP/AVIF/HEIC/GIF/TIFF/BMP/ICO), DOCX, video (MP4/MOV/MKV/WebM…), or ZIP file to compress")
     compress_parser.add_argument("-o", "--output", help="Output file path")
-    compress_mode = compress_parser.add_mutually_exclusive_group()
+
+    how = compress_parser.add_argument_group("how much to compress (choose one; default: --quality 85)")
+    compress_mode = how.add_mutually_exclusive_group()
     compress_mode.add_argument("--quality", type=int, default=85, metavar="1-100",
-                               help="Image quality for lossy compression (default: 85; 100 = structure-only, no image re-encoding)")
+                               help="Your own quality, like the app's Custom quality (100 = lossless; for PDF/DOCX/ZIP "
+                                    "100 = structure-only, no image re-encoding)")
     compress_mode.add_argument("--mode", choices=["balanced", "maximum", "high", "lossless"],
                                help="A preset instead of a number: balanced, maximum (compression), high (quality) or lossless")
-    compress_mode.add_argument("--target-size", dest="target_size_mb", type=float, metavar="MB",
-                               help="Compress to fit within this size in MB (e.g. 20). Auto-selects settings; mutually exclusive with --quality")
-    compress_parser.add_argument("--format", dest="image_format", choices=["auto", "original", "jpeg", "webp", "avif", "jxl", "png"],
-                                 help="Images: output format (default: auto, which keeps the format unless it has no compression of its own)")
-    compress_parser.add_argument("--video-codec", dest="video_codec", choices=["auto", "copy", "h264", "hevc", "av1", "vp9"],
-                                 help="Videos: codec (default: auto, which keeps the source's codec family)")
-    compress_parser.set_defaults(command="compress", target_size_mb=None, mode=None, image_format=None, video_codec=None)
+    compress_mode.add_argument("--target-size", dest="target_size_mb", type=_number(float, 0.001, 1_000_000), metavar="MB",
+                               help="The best quality that fits within this size in MB (e.g. 20)")
+    how.add_argument("--allow-resize", action="store_true",
+                     help="With --target-size: images and videos may be scaled down to reach the size")
+
+    images = compress_parser.add_argument_group("images (ignored for other files)")
+    images.add_argument("--format", dest="image_format", choices=["auto", "original", "jpeg", "webp", "avif", "jxl", "png"],
+                        help="Output format (default: auto, which keeps the format unless it has no compression of its own)")
+    images.add_argument("--image-compression", dest="image_kind", choices=["auto", "lossy", "lossless"],
+                        help="Lossy or lossless (default: auto, from the mode)")
+    images.add_argument("--image-quality", dest="image_quality", type=_number(int, 10, 100), metavar="10-100",
+                        help="The image encoder's quality (default: from the mode)")
+    images.add_argument("--effort", dest="image_effort", choices=["auto", "fast", "balanced", "maximum"],
+                        help="How hard to work; maximum is slowest and smallest (default: auto)")
+    images.add_argument("--keep-exif", action=argparse.BooleanOptionalAction, default=True,
+                        help="Keep EXIF details: camera, date, location")
+    images.add_argument("--keep-color-profile", dest="keep_icc", action=argparse.BooleanOptionalAction, default=True,
+                        help="Keep the colour profile")
+    images.add_argument("--keep-transparency", action=argparse.BooleanOptionalAction, default=True,
+                        help="Keep transparency (off: transparent areas are put on white)")
+    images.add_argument("--keep-orientation", action=argparse.BooleanOptionalAction, default=True,
+                        help="Keep the orientation, so portrait photos stay upright")
+
+    videos = compress_parser.add_argument_group("videos (ignored for other files)")
+    videos.add_argument("--video-codec", dest="video_codec", choices=["auto", "copy", "h264", "hevc", "av1", "vp9"],
+                        help="Codec (default: auto, which keeps the source's codec family; copy doesn't re-encode)")
+    videos.add_argument("--container", dest="video_container", choices=["original", "mp4", "mkv", "webm", "mov"],
+                        help="Container (default: original)")
+    videos.add_argument("--crf", dest="video_crf", type=_number(int, 0, 63), metavar="0-63",
+                        help="The encoder's own CRF (CQ on NVIDIA); lower is better quality (default: calibrated per "
+                             "codec from the mode)")
+    videos.add_argument("--speed", dest="video_speed", choices=["auto", "faster", "balanced", "slower"],
+                        help="Encoder speed; slower makes smaller files (default: auto)")
+    videos.add_argument("--resolution", dest="video_height", type=_resolution, metavar="HEIGHT",
+                        help="The short side: 4k (2160), 1440, 1080, 720, or any from 144 to 4320 (default: original; "
+                             "never scaled up)")
+    videos.add_argument("--fps", dest="video_fps", type=_number(float, 1, 240), metavar="1-240",
+                        help="Frame rate (default: original; never raised)")
+    videos.add_argument("--audio", dest="video_audio", choices=["keep", "aac", "opus", "remove"],
+                        help="Audio: keep the original stream, re-encode to AAC or Opus, or remove it (default: keep)")
+    videos.add_argument("--audio-bitrate", dest="audio_kbps", type=_number(int, 32, 320), metavar="32-320",
+                        help="Audio bitrate in kbps, when re-encoding audio (default: from the mode)")
+    videos.add_argument("--hardware", dest="video_hardware", choices=["auto", "cpu", "nvidia"],
+                        help="Encode on the CPU or an NVIDIA GPU (default: auto, the GPU for long or large videos)")
+
+    check = compress_parser.add_argument_group("quality check (images and videos)")
+    check.add_argument("--no-quality-check", dest="quality_check", action="store_false",
+                       help="Keep the result without measuring how alike it is to the original")
+    check.add_argument("--min-ssim", type=_number(float, 0.5, 1.0), metavar="0.5-1.0",
+                       help="Lowest similarity (SSIM) a result may have (default: from the mode)")
+    check.add_argument("--min-vmaf", type=_number(float, 40, 99), metavar="40-99",
+                       help="Videos: lowest VMAF a result may have, when ffmpeg has libvmaf (default: from the mode)")
+    compress_parser.set_defaults(command="compress", target_size_mb=None, mode=None)
+
+    encoders_parser = subparsers.add_parser("encoders", aliases=["enc"],
+                                            help="List the image and video encoders compression can use")
+    encoders_parser.set_defaults(command="encoders")
 
     excel_parser = subparsers.add_parser("excel-to-pdf", aliases=["etp"], help="Convert Excel workbooks to PDF")
     excel_parser.add_argument("input", help="Excel workbook to convert")
@@ -408,11 +488,77 @@ _SUBCOMMANDS = {
     "pdf-to-image", "pti", "img-convert", "imgc", "remove-bg", "rbg", "change-bg", "cbg",
     "favicon", "fav",
     "lock", "lk", "unlock", "ul", "ocr", "txt",
-    "config", "cfg", "tesseract", "ffmpeg", "libreoffice", "imagemagick",
+    "config", "cfg", "tesseract", "ffmpeg", "libreoffice", "imagemagick", "encoders", "enc",
 }
 
 
+def _print_encoders() -> None:
+    """What the compression engine found: the CLI's version of the Compress dialog's
+    "encoders found" lines."""
+    from .services.compression.encoder_registry import capabilities
+
+    caps = capabilities()
+    guide = "see README: Optional image encoders"
+
+    def row(name: str, value: str) -> None:
+        print(f"  {name:<24}{value}")
+
+    print("Image encoders")
+    row("OxiPNG (lossless PNG)", "found" if caps.oxipng else "not installed: PNGs are optimised by Pillow alone "
+                                                             "(see README: Which Python to use)")
+    row("AVIF", "found" if caps.avif else "not available in this Pillow")
+    row("HEIC", "found" if caps.heif else "not installed (pip install pillow-heif, or the gui extra)")
+    row("JPEG XL (cjxl)", caps.cjxl or f"not found ({guide})")
+    row("JPEG XL reader (djxl)", caps.djxl or f"not found ({guide})")
+    row("jpegtran", caps.jpegtran or f"not found ({guide})")
+    row("pngquant", caps.pngquant or f"not found ({guide})")
+    print()
+    print("Video")
+    row("ffmpeg", caps.ffmpeg or "not found (see README: Installing ffmpeg)")
+    row("ffprobe", caps.ffprobe or "not found")
+    if caps.ffmpeg:
+        names = ("libx264", "libx265", "libsvtav1", "libaom-av1", "libvpx-vp9")
+        row("Encoders", ", ".join(e for e in names if e in caps.video_encoders) or "none")
+        gpus = ", ".join(sorted(caps.gpu_encoders))
+        row("NVIDIA GPU", f"{caps.gpu or 'NVIDIA'}: {gpus}" if gpus else "none working")
+        row("Quality check", "VMAF, SSIM and PSNR" if caps.vmaf else "SSIM and PSNR (this ffmpeg has no libvmaf)")
+
+
+def _run_compress(args: argparse.Namespace):
+    """``compress`` with a progress bar on stderr (hidden when it isn't a terminal)."""
+    from tqdm import tqdm
+
+    bar = tqdm(total=100, desc="Compressing", unit="%", bar_format="{desc} {percentage:3.0f}%|{bar:30}| [{elapsed}]",
+               leave=False, disable=None)
+    last = [0]
+
+    def on_progress(done: int, total: int) -> None:
+        if total > 0:
+            pct = min(100, round(done * 100 / total))
+            if pct < last[0]:  # another attempt started
+                bar.reset()
+                last[0] = 0
+            bar.update(pct - last[0])
+            last[0] = pct
+
+    try:
+        return run_operation(args, on_progress=on_progress)
+    finally:
+        bar.close()
+
+
+def _tolerant_streams() -> None:
+    """Output piped or redirected on Windows is cp1252, which has no '→': print a stand-in
+    rather than crash after the work is done."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):  # not a text stream that can be reconfigured
+            pass
+
+
 def app(argv: Sequence[str] | None = None) -> int:
+    _tolerant_streams()
     load_builtin_converters()
 
     raw = list(argv) if argv is not None else sys.argv[1:]
@@ -446,12 +592,19 @@ def app(argv: Sequence[str] | None = None) -> int:
     if getattr(args, "command", None) == "imagemagick":
         return _handle_imagemagick(args, parser)
 
+    if getattr(args, "command", None) == "encoders":
+        _print_encoders()
+        return 0
+
     try:
-        result = run_operation(args)
+        result = _run_compress(args) if args.command == "compress" else run_operation(args)
     except ConvertXError as exc:
         parser.exit(1, f"filex: {exc}\n")
 
-    if getattr(args, "verbose", False):
+    if args.command == "compress":  # the measured result, like the app's results window
+        print(result.message)
+        print(f"File saved to {result.output_paths[0]}")
+    elif getattr(args, "verbose", False):
         print(result.message)
         for output_path in result.output_paths:
             print(output_path)

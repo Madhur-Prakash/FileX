@@ -12,7 +12,7 @@
 
 FileX is a fully offline Python CLI for document conversion with an interactive menu, a full command-line interface, and a plugin-style architecture. On Windows it also comes as a [desktop app](#desktop-app-windows) with its own installer: it waits in the tray, and when you hold **Ctrl** while dragging a file, a wheel of everything FileX can do with it opens right there.
 
-> **New in 2.0:** a rebuilt [compression engine](#compressing-images-and-videos) for images and videos. It has six modes, including your own quality and fit-under-a-size. It uses per-codec quality settings calibrated with VMAF, measures quality after compressing, and never writes a half-finished file. The app also has a new light look. See [CHANGELOG.md](CHANGELOG.md) for everything that changed, and [SECURITY.md](SECURITY.md) for how FileX treats your files and passwords and how to report a security problem.
+> **New in 2.0:** a rebuilt [compression engine](#compressing-images-and-videos) for images and videos. It has six modes, including your own quality and fit-under-a-size. It uses per-codec quality settings calibrated with VMAF, measures quality after compressing, and never writes a half-finished file. The desktop app, [`filex compress`](#compress-a-file) and the [interactive menu](#compress-file-flow) offer the same choices; [`filex encoders`](#checking-that-filex-found-them) shows what this computer can use. The app also has a new light look. See [CHANGELOG.md](CHANGELOG.md) for everything that changed, and [SECURITY.md](SECURITY.md) for how FileX treats your files and passwords and how to report a security problem.
 
 ---
 
@@ -719,13 +719,33 @@ Check them with `cjxl --version`, `jpegtran -version` and `pngquant --version`.
 
 Close the dialog without compressing if you were only checking.
 
-**From the repository**, with FileX's Python environment active:
+**From the command line:**
 
 ```bash
-python -c "from filex.services.compression.encoder_registry import capabilities; c = capabilities(); print('cjxl:', c.cjxl); print('djxl:', c.djxl); print('jpegtran:', c.jpegtran); print('pngquant:', c.pngquant)"
+filex encoders
 ```
 
-Each line shows where the program was found, or `None` if it wasn't.
+It lists every encoder compression can use, and where each one was found:
+
+```
+Image encoders
+  OxiPNG (lossless PNG)   found
+  AVIF                    found
+  HEIC                    found
+  JPEG XL (cjxl)          C:\Tools\libjxl\x64-windows-static\bin\cjxl.EXE
+  JPEG XL reader (djxl)   C:\Tools\libjxl\x64-windows-static\bin\djxl.EXE
+  jpegtran                C:\libjpeg-turbo64\bin\jpegtran.EXE
+  pngquant                C:\Tools\pngquant\pngquant.EXE
+
+Video
+  ffmpeg                  C:\ProgramData\chocolatey\bin\ffmpeg.EXE
+  ffprobe                 C:\ProgramData\chocolatey\bin\ffprobe.exe
+  Encoders                libx264, libx265, libaom-av1, libvpx-vp9
+  NVIDIA GPU              NVIDIA GeForce RTX 4060 Laptop GPU: av1_nvenc, h264_nvenc, hevc_nvenc
+  Quality check           VMAF, SSIM and PSNR
+```
+
+A tool that's missing says `not found`, with where to read about installing it.
 
 #### Bundling them in the Windows installer
 
@@ -858,7 +878,7 @@ These tools open a window instead of running straight away:
 
 ### Compressing images and videos
 
-Compress opens a dialog with six modes. Your choices are remembered for next time.
+Compress opens a dialog with six modes. Your choices are remembered for next time. Every choice here is also a flag of [`filex compress`](#compress-a-file), and the interactive menu offers the same six modes.
 
 | Mode | What you get |
 |------|--------------|
@@ -1127,26 +1147,79 @@ filex compress document.docx -o document_compressed.docx
 filex compress project.zip -o project_compressed.zip
 ```
 
-Alias: `filex cmp`. A real-time progress bar is shown, and the result gives the measured sizes:
+Alias: `filex cmp`. A progress bar shows while it works. The result gives the measured sizes, the format and codec, and the quality FileX measured, as the desktop app's results window does:
 
 ```
 Compressed IMG_0001.mov: 48.2 MB → 14.9 MB (69% smaller; MOV, H.265 / HEVC (x265))
+  Quality: VMAF 94.2, SSIM 0.982, PSNR 41.3 dB
+File saved to IMG_0001_small.mov
 ```
 
-Choose **one** of these, or none for `--quality 85`:
+**Every choice in the desktop app's [Compress dialog](#compressing-images-and-videos) has a flag**, so the CLI and the app compress alike. `filex compress --help` lists them all. Flags you leave out mean the same defaults as the dialog.
 
-| Flag | What it does |
-|------|--------------|
-| `--quality N` | A quality from 1 to 100: an image's own quality, and for video the codec's calibrated CRF for that quality (below). `100` means lossless. |
-| `--mode balanced\|maximum\|high\|lossless` | One of the desktop app's presets. |
-| `--target-size MB` | The best quality that fits within that size. |
+**The output's extension counts.** For an image or video, an `-o` with a different extension chooses the format or container, unless `--format` or `--container` says otherwise. `-o photo.webp` makes a WebP, and `-o clip.mkv` makes an MKV.
 
-And optionally:
+**How much to compress:** choose one, or none for `--quality 85`.
 
-| Flag | What it does |
-|------|--------------|
-| `--format auto\|original\|jpeg\|webp\|avif\|jxl\|png` | Images: the output format. `auto` keeps the format, except BMP. |
-| `--video-codec auto\|copy\|h264\|hevc\|av1\|vp9` | Videos: the codec. `auto` keeps the source's codec family; `copy` doesn't re-encode. |
+| Flag | In the app | What it does |
+|------|------------|--------------|
+| `--mode balanced\|maximum\|high\|lossless` | Balanced, Maximum compression, High quality, Lossless | One of the presets. |
+| `--quality N` | Custom quality | Your own quality from 1 to 100: the image's own quality, and for video the codec's calibrated CRF for that quality ([below](#how-videos-are-compressed)). `100` means lossless. |
+| `--target-size MB` | Fit under | The best quality that fits within that size, checked on the file actually written. |
+| `--allow-resize` | *Keep the original resolution* off, *Fit under may lower the resolution* on | With `--target-size`, images and videos may be scaled down to reach the size. |
+
+**Images** (ignored for other files):
+
+| Flag | In the app | What it does |
+|------|------------|--------------|
+| `--format auto\|original\|jpeg\|webp\|avif\|jxl\|png` | Output format | `auto` keeps the format, except BMP, which has no compression of its own. `jxl` needs [cjxl](#optional-image-encoders). |
+| `--image-compression auto\|lossy\|lossless` | Compression | Lossy or lossless; `auto` follows the mode. |
+| `--image-quality 10-100` | Quality | The encoder's quality, instead of the mode's. |
+| `--effort auto\|fast\|balanced\|maximum` | Effort | How hard to work: `maximum` is slowest and smallest. |
+| `--no-keep-exif` | Keep EXIF details | Removes camera, date and location details. |
+| `--no-keep-color-profile` | Keep the colour profile | Removes the colour profile. |
+| `--no-keep-transparency` | Keep transparency | Puts transparent areas on white, for example to make a JPEG. |
+| `--no-keep-orientation` | Keep orientation | Doesn't keep the rotation flag. |
+
+**Videos** (ignored for other files):
+
+| Flag | In the app | What it does |
+|------|------------|--------------|
+| `--video-codec auto\|copy\|h264\|hevc\|av1\|vp9` | Codec | `auto` keeps the source's codec family; `copy` doesn't re-encode. |
+| `--container original\|mp4\|mkv\|webm\|mov` | Container | The file type to write. |
+| `--crf 0-63` | Quality (CRF) | The encoder's own CRF (CQ on NVIDIA), instead of the calibrated one; lower is better. |
+| `--speed auto\|faster\|balanced\|slower` | Speed | `slower` makes smaller files. |
+| `--resolution 4k\|1440\|1080\|720\|N` | Resolution | The short side, from 144 to 4320 (`1080p` works too). Never scaled up. |
+| `--fps 1-240` | Frame rate | Never raised. |
+| `--audio keep\|aac\|opus\|remove` | Audio | Keep the original stream, re-encode it, or remove it. |
+| `--audio-bitrate 32-320` | Audio bitrate | In kbps, when re-encoding audio. |
+| `--hardware auto\|cpu\|nvidia` | Hardware | `auto` uses an NVIDIA GPU for long or large videos. |
+
+**Quality check** (images and videos):
+
+| Flag | In the app | What it does |
+|------|------------|--------------|
+| `--no-quality-check` | Check the result's quality | Keeps the result without measuring it. |
+| `--min-ssim 0.5-1.0` | Minimum similarity (SSIM) | The lowest similarity a result may have. |
+| `--min-vmaf 40-99` | Minimum VMAF | Videos: the lowest VMAF a result may have, when ffmpeg has libvmaf. |
+
+More examples:
+
+```bash
+# A phone video to share: 1080p H.264 with AAC audio, in an MP4
+filex compress IMG_0001.mov --video-codec h264 --resolution 1080 --audio aac -o IMG_0001_share.mp4
+
+# A screen recording under 25 MB, allowed to drop to a lower resolution if it must
+filex compress recording.mp4 --target-size 25 --allow-resize -o recording_small.mp4
+
+# A photo for the web: WebP, without location and camera details
+filex compress IMG_0002.jpg --format webp --no-keep-exif -o IMG_0002.webp
+
+# A PNG compressed losslessly, as hard as possible
+filex compress diagram.png --mode lossless --effort maximum -o diagram_small.png
+```
+
+`filex encoders` (alias `filex enc`) lists the image and video encoders this computer has, the same list the dialog shows. See [Checking that FileX found them](#checking-that-filex-found-them).
 
 #### How images are compressed
 
@@ -1692,14 +1765,18 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 The interactive compress flow walks you through these steps in order:
 
 1. **File path** - enter or browse to the file. The original file size is shown immediately after selection.
-2. **Compression mode** - choose between:
-   - *Quality-based* - pick a quality preset (Structure only / Maximum / High / Medium / Low)
-   - *Target file size* - enter a maximum output size in MB (e.g. `20`); settings are calculated automatically
-3. **Output path** - defaults to `<original_name>_compressed.<ext>` in the same folder
+2. **How to compress** - the same six modes as the desktop app's Compress dialog:
+   - *Balanced (recommended)*, *Maximum compression*, *High quality* or *Lossless*
+   - *Custom quality* - then enter a quality from 10 to 100
+   - *Fit under a size* - then enter the size in MB (e.g. `20` or `4.5`)
+3. **Output format** (images) or **Video codec** (videos) - *Automatic* keeps the format or codec; or choose one, as in the dialog's Advanced settings. PDFs, Word documents and ZIP files skip this step.
+4. **Output path** - defaults to `<original_name>_compressed.<ext>` in the same folder
 
-For images and videos, the preset's number is passed to the compression engine as the quality. 100 means lossless. To choose the output format, codec or a named mode, use [`filex compress`](#compress-a-file) with `--mode`, `--format` or `--video-codec`, or the desktop app.
+PDFs, Word documents and ZIP files get the same qualities as in the desktop app: Balanced is 70, Maximum compression 45, High quality 85 and Lossless 100. For the rest of the Advanced settings (effort, what to keep, resolution, audio and more), use [`filex compress`](#compress-a-file) or the desktop app.
 
-`Esc` at step 2 (mode, quality, or MB prompt) steps back to the previous prompt. `Esc` at step 1 returns to the main menu.
+The result shows the measured sizes and, for images and videos, the quality FileX measured.
+
+`Esc` at steps 2 and 3 steps back to the previous prompt. `Esc` at step 1 returns to the main menu.
 
 ### Navigation
 

@@ -7,7 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [2.0.0](https://github.com/Madhur-Prakash/FileX/compare/v1.0.0...v2.0.0) - 2026-11-08
 
-A new compression engine for images and videos, and a new light look for the desktop app.
+A new compression engine for images and videos, with the same choices in the desktop app, the CLI and the interactive menu, and a new light look for the desktop app.
 
 ### Added
 
@@ -36,7 +36,16 @@ A new compression engine for images and videos, and a new light look for the des
   - **A quality check:** after compressing, FileX measures how alike the copy is to the original and keeps it only if it passes. It uses SSIM and PSNR for images, and VMAF, SSIM and PSNR for videos. Quality is raised automatically when needed.
   - **A results window** (Details on the card): for each file, the measured size before and after, the space saved, format and codec, time, metadata, quality scores, and a before and after preview.
   - **While compressing:** a status line (which file, which pass), **Cancel**, and **Skip file** for several files.
-- CLI: `filex compress --mode balanced|maximum|high|lossless`, `--format` (image output format) and `--video-codec`.
+- **The CLI has every choice of the Compress dialog**, so the CLI and the app compress alike (`filex compress --help` lists them in groups):
+  - How much: `--mode balanced|maximum|high|lossless`, alongside `--quality` (now the app's Custom quality) and `--target-size`, plus `--allow-resize`.
+  - Images: `--format`, `--image-compression`, `--image-quality`, `--effort`, and `--no-keep-exif`, `--no-keep-color-profile`, `--no-keep-transparency`, `--no-keep-orientation`.
+  - Videos: `--video-codec`, `--container`, `--crf`, `--speed`, `--resolution` (`4k`, `1080p` or any short side), `--fps`, `--audio`, `--audio-bitrate` and `--hardware`.
+  - Quality check: `--no-quality-check`, `--min-ssim` and `--min-vmaf`.
+  - Out-of-range values are refused with the range to use.
+  - A different extension on `-o` chooses the image format or video container, unless `--format` or `--container` says otherwise.
+  - `filex compress` shows a progress bar, and always prints the measured result with the quality scores (VMAF, SSIM, PSNR), as the results window does.
+  - A test fails if a dialog setting has no flag, to keep the two in sync.
+- **`filex encoders`** (alias `enc`) lists the image and video encoders compression can use and where each was found: OxiPNG, AVIF, HEIC, JPEG XL, jpegtran, pngquant, ffmpeg, ffprobe, the video encoders, NVIDIA GPU encoders, and whether VMAF is available.
 - `SECURITY.md`: how to report a security problem privately, and how FileX treats your files, passwords and settings. The README links to it.
 - Screenshots of the desktop app in the README.
 - **Setup guides in the README:**
@@ -45,6 +54,7 @@ A new compression engine for images and videos, and a new light look for the des
 
 ### Changed
 
+- **The interactive menu's Compress offers the app's six modes**, with Custom quality and Fit under prompting for the number. It then asks for the output format (images) or video codec (videos). This replaces its old quality presets (Structure only, Maximum, High, Medium, Low).
 - **Video quality is set by CRF (CQ on NVIDIA), not by a share of the original bitrate.** The same CRF means different quality on different encoders, so each has its own values. They were measured on a real clip to give about the same VMAF on every encoder.
 - **Video:**
   - The codec follows the source. HEVC (iPhones and most phones) stays 10-bit HEVC, tagged so Apple devices play it. AV1 videos aren't re-encoded for nothing.
@@ -76,6 +86,8 @@ A new compression engine for images and videos, and a new light look for the des
 - **Compressing an animated WebP or PNG keeps every frame.** It used to keep only the first.
 - **Unlock works on AES-encrypted PDFs**, which most PDF tools make today. It used to fail with an error about a missing `cryptography` package, which FileX doesn't install.
 - **Lock keeps the whole document**, including bookmarks and document properties such as the title and author. It used to copy only the pages.
+- **`filex --version` reported 1.0.0.** The number was written in the code separately from `pyproject.toml`. It now reads the installed version, so `pyproject.toml` is the only place to change it.
+- **The CLI no longer crashes on a "→" in its output** when the output is piped or redirected on Windows (cp1252). Characters the output can't show are replaced instead. Before, this only happened with `--verbose`.
 - Installer: `ISCC /DBuildApp=0` built `FileX.exe` anyway, because Inno Setup reads a command-line value as text, and `#if "0"` is true. It now only packages the existing build, as documented. Setting `BuildApp` inside `FileX.iss` already worked.
 
 ---

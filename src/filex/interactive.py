@@ -349,17 +349,49 @@ def _split_interactive() -> int:
     return 0
 
 
-_QUALITY_PRESETS = [
-    ("Structure only (100) - removes unused data, images untouched", 100),
-    ("Maximum  (95) - near-lossless",          95),
-    ("High     (85) - default",                85),
-    ("Medium   (65) - smaller, slight loss",   65),
-    ("Low      (40) - smallest file",          40),
+# The desktop app's Compress modes, in the same order (keep the three in sync: the app's
+# dialog, `filex compress` and this menu).
+_COMPRESS_MODES = [
+    ("Balanced (recommended) - much smaller, with no loss you'd notice", "balanced"),
+    ("Maximum compression    - the smallest files; some fine detail may go", "maximum"),
+    ("High quality           - nearly every detail kept; saves less", "high"),
+    ("Lossless               - nothing is lost", "lossless"),
+    ("Custom quality         - your own number, 10 to 100", "custom"),
+    ("Fit under a size       - the best quality that fits, in MB", "target"),
+]
+_IMAGE_FORMATS = [
+    ("Automatic (recommended) - keeps the format, except BMP", None),
+    ("Same as the original", "original"), ("JPEG", "jpeg"), ("WebP", "webp"), ("AVIF", "avif"),
+    ("JPEG XL", "jxl"), ("PNG", "png"),
+]
+_VIDEO_CODECS = [
+    ("Automatic (recommended) - keeps the source's codec", None),
+    ("Keep original (no re-encoding)", "copy"), ("H.264", "h264"), ("H.265 / HEVC", "hevc"), ("AV1", "av1"),
+    ("VP9", "vp9"),
 ]
 
 
+def _ask_number(message: str, kind: type, low: float, high: float, esc: dict):
+    """A number from ``low`` to ``high``; None when Esc is pressed."""
+    while True:
+        try:
+            raw = text(message=message, keybindings=esc).execute()
+        except KeyboardInterrupt:
+            return None
+        try:
+            value = kind(raw.strip())
+        except ValueError:
+            console.print(f"[red]Please enter a number from {low:g} to {high:g}.[/red]")
+            continue
+        if low <= value <= high:
+            return value
+        console.print(f"[red]Please enter a number from {low:g} to {high:g}.[/red]")
+
+
 def _compress_interactive() -> int:
-    """Compress a PDF, image, DOCX, video, or ZIP archive."""
+    """Compress a PDF, image, DOCX, video, or ZIP archive, with the desktop app's modes."""
+    from .services.compression.engine import kind_of
+
     console.print(Panel("[bold]Compress File[/bold]"))
 
     file_path = _filepath_input("Enter PDF, image, DOCX, video, or ZIP path:")
@@ -370,54 +402,46 @@ def _compress_interactive() -> int:
     console.print(f"  [bold cyan]Original size: [bold]{_fmt_size(file_size)}[/bold][/bold cyan]")
 
     _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
-
-    target_size_mb = None
-    quality = 85
+    kind = kind_of(Path(file_path))
 
     while True:
+        mode, quality, target_size_mb = None, 85, None
         try:
-            mode = select(
-                message="Compression mode:",
-                choices=["Quality-based", "Target file size"],
+            label = select(
+                message="How should it be compressed?",
+                choices=[label for label, _ in _COMPRESS_MODES],
                 keybindings=_ESC,
             ).execute()
         except KeyboardInterrupt:
             raise _GoBack
+        chosen = dict(_COMPRESS_MODES)[label]
 
-        if mode == "Target file size":
-            back = False
-            while True:
-                try:
-                    raw = text(
-                        message="Target size in MB (e.g. 20):",
-                        keybindings=_ESC,
-                    ).execute()
-                except KeyboardInterrupt:
-                    back = True
-                    break
-                try:
-                    val = float(raw.strip())
-                    if val <= 0:
-                        console.print("[red]Size must be greater than 0.[/red]")
-                        continue
-                    target_size_mb = val
-                    break
-                except ValueError:
-                    console.print("[red]Please enter a number, e.g. 20 or 4.5[/red]")
-            if back:
-                continue  # Esc at MB prompt → re-show mode selection
+        if chosen == "custom":
+            quality = _ask_number("Quality, 10 (smallest) to 100 (best):", int, 10, 100, _ESC)
+            if quality is None:
+                continue  # Esc → re-show the modes
+        elif chosen == "target":
+            target_size_mb = _ask_number("Fit under how many MB (e.g. 20 or 4.5)?", float, 0.001, 1_000_000, _ESC)
+            if target_size_mb is None:
+                continue
         else:
-            try:
-                quality_label = select(
-                    message="Compression quality:",
-                    choices=[label for label, _ in _QUALITY_PRESETS],
-                    keybindings=_ESC,
-                ).execute()
-            except KeyboardInterrupt:
-                continue  # Esc at quality preset → re-show mode selection
-            quality = next(q for label, q in _QUALITY_PRESETS if label == quality_label)
+            mode = chosen
 
-        break  # valid input received - proceed
+        # The one Advanced choice per kind that changes what you get; `filex compress`
+        # has the rest (see `filex compress --help`).
+        image_format = video_codec = None
+        try:
+            if kind == "image":
+                picked = select(message="Output format:", choices=[name for name, _ in _IMAGE_FORMATS],
+                                keybindings=_ESC).execute()
+                image_format = dict(_IMAGE_FORMATS)[picked]
+            elif kind == "video":
+                picked = select(message="Video codec:", choices=[name for name, _ in _VIDEO_CODECS],
+                                keybindings=_ESC).execute()
+                video_codec = dict(_VIDEO_CODECS)[picked]
+        except KeyboardInterrupt:
+            continue
+        break
 
     stem = Path(file_path).stem
     suffix = Path(file_path).suffix
@@ -429,7 +453,10 @@ def _compress_interactive() -> int:
         input=file_path,
         output=output_path or default_out,
         quality=quality,
+        mode=mode,
         target_size_mb=target_size_mb,
+        image_format=image_format,
+        video_codec=video_codec,
         verbose=False,
     )
     status = f"Compressing to {target_size_mb} MB…" if target_size_mb else "Compressing…"

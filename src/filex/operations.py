@@ -88,30 +88,96 @@ def _compress_to_target_size(
 
 
 def compression_settings(args: SimpleNamespace):
-    """The engine's settings from the CLI's flags (--quality, --mode, --target-size, --format,
-    --video-codec), so the CLI and the desktop app compress alike."""
-    from .services.compression.models import CompressionSettings, ImageFormat, Mode, VideoCodec
+    """The engine's settings from the CLI's flags: one for each choice in the desktop app's
+    Compress dialog, so the CLI and the app compress alike. Flags left out (or missing, as
+    from the interactive menu) mean the dialog's defaults."""
+    from .services.compression.models import (
+        Audio, CompressionSettings, Container, Effort, Hardware, ImageFormat, Kind, Mode, VideoCodec)
 
-    target_mb = getattr(args, "target_size_mb", None)
-    mode = getattr(args, "mode", None)
+    def given(name: str):
+        return getattr(args, name, None)
+
+    target_mb = given("target_size_mb")
     if target_mb is not None:
         settings = CompressionSettings(mode=Mode.TARGET, target_bytes=int(target_mb * 1024 * 1024))
-    elif mode:
-        settings = CompressionSettings(mode=Mode(mode))
+    elif given("mode"):
+        settings = CompressionSettings(mode=Mode(args.mode))
     else:
         settings = CompressionSettings.from_quality(getattr(args, "quality", 85))
-    if getattr(args, "image_format", None):
-        settings.image.output_format = ImageFormat(args.image_format)
-    if getattr(args, "video_codec", None):
-        settings.video.codec = VideoCodec(args.video_codec)
+    image, video, check = settings.image, settings.video, settings.check
+
+    if given("image_format"):
+        image.output_format = ImageFormat(args.image_format)
+    if given("image_kind"):
+        image.kind = Kind(args.image_kind)
+    if given("image_quality") is not None:
+        image.quality = int(args.image_quality)
+    if given("image_effort"):
+        image.effort = Effort(args.image_effort)
+    image.keep_exif = getattr(args, "keep_exif", True)
+    image.keep_icc = getattr(args, "keep_icc", True)
+    image.keep_transparency = getattr(args, "keep_transparency", True)
+    image.keep_orientation = getattr(args, "keep_orientation", True)
+    allow_resize = bool(getattr(args, "allow_resize", False))
+    image.keep_resolution = not allow_resize
+    video.allow_resize = allow_resize
+
+    if given("video_codec"):
+        video.codec = VideoCodec(args.video_codec)
+    if given("video_container"):
+        video.container = Container(args.video_container)
+    if given("video_crf") is not None:
+        video.quality = int(args.video_crf)
+    if given("video_speed"):
+        video.preset = {"auto": Effort.AUTO, "faster": Effort.FAST, "balanced": Effort.BALANCED,
+                        "slower": Effort.MAXIMUM}[args.video_speed]
+    if given("video_height") is not None:
+        video.height = int(args.video_height)
+    if given("video_fps") is not None:
+        video.fps = float(args.video_fps)
+    if given("video_audio"):
+        video.audio = Audio(args.video_audio)
+    if given("audio_kbps") is not None:
+        video.audio_kbps = int(args.audio_kbps)
+    if given("video_hardware"):
+        video.hardware = Hardware(args.video_hardware)
+
+    check.enabled = getattr(args, "quality_check", True)
+    if given("min_ssim") is not None:
+        check.min_ssim = float(args.min_ssim)
+    if given("min_vmaf") is not None:
+        check.min_vmaf = float(args.min_vmaf)
     return settings
+
+
+def _quality_line(quality: dict) -> str:
+    """'VMAF 94.1, SSIM 0.981, PSNR 41.2 dB', from what the engine measured."""
+    parts = []
+    if "vmaf" in quality:
+        parts.append(f"VMAF {quality['vmaf']:.1f}")
+    if "ssim" in quality:
+        parts.append(f"SSIM {quality['ssim']:.3f}")
+    if "psnr" in quality:
+        parts.append(f"PSNR {quality['psnr']:.1f} dB")
+    return ", ".join(parts)
 
 
 def _compress_media(source: Path, output_path: Path, args: SimpleNamespace,
                     on_progress: Callable[[int, int], None] | None) -> OperationResult:
     from .services.compression import engine
+    from .services.compression.models import Container, ImageFormat
 
     settings = compression_settings(args)
+    # On the command line, -o's extension says what to make, unless --format or --container did.
+    wanted = output_path.suffix.lower()
+    if wanted != source.suffix.lower():
+        if engine.kind_of(source) == "image" and settings.image.output_format is ImageFormat.AUTO:
+            settings.image.output_format = {".jpg": ImageFormat.JPEG, ".jpeg": ImageFormat.JPEG,
+                                            ".webp": ImageFormat.WEBP, ".avif": ImageFormat.AVIF,
+                                            ".jxl": ImageFormat.JXL, ".png": ImageFormat.PNG}.get(wanted, ImageFormat.AUTO)
+        if engine.kind_of(source) == "video" and settings.video.container is Container.ORIGINAL:
+            settings.video.container = {".mp4": Container.MP4, ".mkv": Container.MKV, ".webm": Container.WEBM,
+                                        ".mov": Container.MOV}.get(wanted, Container.ORIGINAL)
 
     def output_for(suffix: str) -> Path:
         return output_path if suffix == output_path.suffix.lower() else output_path.with_suffix(suffix)
@@ -123,10 +189,12 @@ def _compress_media(source: Path, output_path: Path, args: SimpleNamespace,
         target = getattr(args, "target_size_mb", None)
         fits = f", fits within {target} MB" if target is not None else ""
         verb = "smaller" if result.saved >= 0 else "larger"
+        measured = _quality_line(result.quality or {})
+        quality = f"\n  Quality: {measured}" if measured else ""
         return OperationResult(
             [result.output],
             f"Compressed {source.name}: {orig} → {_fmt_size(result.output_size)} ({abs(result.percent)}% {verb}{fits}; "
-            f"{result.output_format}, {result.codec}){notes}")
+            f"{result.output_format}, {result.codec}){quality}{notes}")
     if result.status == "kept":
         shutil.copy2(source, output_path)
         return OperationResult([output_path], f"Compressed {source.name}: {orig} (already optimal - original copied "
