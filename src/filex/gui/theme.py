@@ -45,6 +45,9 @@ def apply(app) -> None:
         app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     except AttributeError:
         pass
+    from . import scroll_wheel
+
+    scroll_wheel.install(app)  # the wheel scrolls pages; it never changes a drop-down or number
     app.setStyle("Fusion")
     palette = QPalette()
     roles = QPalette.ColorRole

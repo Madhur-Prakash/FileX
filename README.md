@@ -743,9 +743,21 @@ Video
   Encoders                libx264, libx265, libaom-av1, libvpx-vp9
   NVIDIA GPU              NVIDIA GeForce RTX 4060 Laptop GPU: av1_nvenc, h264_nvenc, hevc_nvenc
   Quality check           VMAF, SSIM and PSNR
+
+Automatic values (High / Balanced / Maximum compression)
+  H.264 (x264)            CRF 20 / 24 / 28
+  H.265 / HEVC (x265)     CRF 22 / 27 / 31
+  AV1 (libaom)            CRF 35 / 43 / 53
+  VP9 (libvpx)            CRF 36 / 42 / 49
+  H.264 NVENC             CQ 32 / 36 / 39
+  H.265 / HEVC NVENC      CQ 31 / 36 / 40
+  AV1 NVENC               CQ 42 / 47 / 53
+  Image quality           90 / 70 / 45
+  Audio bitrate           AAC 192 / 128 / 96 kbps, Opus 144 / 96 / 72 kbps
+  Quality check limits    SSIM 0.980 / 0.950 / 0.900, VMAF 94 / 90 / 82
 ```
 
-A tool that's missing says `not found`, with where to read about installing it.
+A tool that's missing says `not found`, with where to read about installing it. The *Automatic values* are what each mode uses when you leave a setting on Automatic (in the app) or leave out its flag (in the CLI), for the encoders this computer has.
 
 #### Bundling them in the Windows installer
 
@@ -905,6 +917,8 @@ See [PDF, DOCX and ZIP](#pdf-docx-and-zip) for what each quality does to them.
 - **Videos:** codec (Automatic, Keep original, H.264, H.265/HEVC, AV1, VP9), container (MP4, MKV, WebM, MOV), quality (CRF), speed, resolution (up to 4K, 1440p, 1080p, 720p, or your own), frame rate, audio (keep, AAC, Opus, or remove it, with a bitrate), and hardware (Automatic, CPU only, or your NVIDIA GPU).
   - Choices this computer can't do are greyed out with the reason.
 - **Quality check:** after compressing, FileX measures how alike the copy is to the original (SSIM for images; VMAF, SSIM and PSNR for videos) and keeps it only if it passes. You can set the limits yourself.
+- **Numbers say what Automatic gives.** The image quality, video quality (CRF), audio bitrate and quality-check limits each show what the chosen mode will use, for example *Automatic: CRF 27* for HEVC with Balanced. Under the CRF, a line gives each codec's value and the scale: lower is better quality and a bigger file, 0-51 for H.264 and HEVC, 0-63 for AV1 and VP9. Choose **Custom** to set your own; it starts from the automatic value. A number the mode doesn't use, such as the CRF with Fit under or Lossless, is greyed out with the reason.
+- **The mouse wheel only scrolls.** Over a drop-down, number box or slider it scrolls the settings, and never changes the choice. This holds in every FileX window: change a value by clicking, dragging or typing.
 
 While it runs, the card shows which file and which step it is on, with **Cancel** (and **Skip file** for several files). When it finishes, the card's **Details** button opens the results: for each file, the size before and after (as written to disk), the space saved, format and codec, time taken, whether metadata was kept, the quality scores, and a before and after preview.
 
@@ -1156,7 +1170,7 @@ Compressed IMG_0001.mov: 48.2 MB → 14.9 MB (69% smaller; MOV, H.265 / HEVC (x2
 File saved to IMG_0001_small.mov
 ```
 
-**Every choice in the desktop app's [Compress dialog](#compressing-images-and-videos) has a flag**, so the CLI and the app compress alike. `filex compress --help` lists them all. Flags you leave out mean the same defaults as the dialog.
+**Every choice in the desktop app's [Compress dialog](#compressing-images-and-videos) has a flag**, so the CLI and the app compress alike. `filex compress --help` lists them all, with what each one gives in each mode when you leave it out, the numbers the dialog shows as *Automatic*. Flags you leave out mean the same defaults as the dialog.
 
 **The output's extension counts.** For an image or video, an `-o` with a different extension chooses the format or container, unless `--format` or `--container` says otherwise. `-o photo.webp` makes a WebP, and `-o clip.mkv` makes an MKV.
 
@@ -1175,7 +1189,7 @@ File saved to IMG_0001_small.mov
 |------|------------|--------------|
 | `--format auto\|original\|jpeg\|webp\|avif\|jxl\|png` | Output format | `auto` keeps the format, except BMP, which has no compression of its own. `jxl` needs [cjxl](#optional-image-encoders). |
 | `--image-compression auto\|lossy\|lossless` | Compression | Lossy or lossless; `auto` follows the mode. |
-| `--image-quality 10-100` | Quality | The encoder's quality, instead of the mode's. |
+| `--image-quality 10-100` | Quality | The encoder's quality, instead of the mode's (High 90, Balanced 70, Maximum 45, or your `--quality`). One scale for every format. |
 | `--effort auto\|fast\|balanced\|maximum` | Effort | How hard to work: `maximum` is slowest and smallest. |
 | `--no-keep-exif` | Keep EXIF details | Removes camera, date and location details. |
 | `--no-keep-color-profile` | Keep the colour profile | Removes the colour profile. |
@@ -1188,12 +1202,12 @@ File saved to IMG_0001_small.mov
 |------|------------|--------------|
 | `--video-codec auto\|copy\|h264\|hevc\|av1\|vp9` | Codec | `auto` keeps the source's codec family; `copy` doesn't re-encode. |
 | `--container original\|mp4\|mkv\|webm\|mov` | Container | The file type to write. |
-| `--crf 0-63` | Quality (CRF) | The encoder's own CRF (CQ on NVIDIA), instead of the calibrated one; lower is better. |
+| `--crf 0-63` | Quality (CRF) | The encoder's own CRF (CQ on NVIDIA), instead of the [calibrated one](#how-videos-are-compressed). Lower is better quality and a bigger file: 0-51 for H.264 and HEVC, 0-63 for AV1 and VP9. |
 | `--speed auto\|faster\|balanced\|slower` | Speed | `slower` makes smaller files. |
 | `--resolution 4k\|1440\|1080\|720\|N` | Resolution | The short side, from 144 to 4320 (`1080p` works too). Never scaled up. |
 | `--fps 1-240` | Frame rate | Never raised. |
 | `--audio keep\|aac\|opus\|remove` | Audio | Keep the original stream, re-encode it, or remove it. |
-| `--audio-bitrate 32-320` | Audio bitrate | In kbps, when re-encoding audio. |
+| `--audio-bitrate 32-320` | Audio bitrate | In kbps, when re-encoding audio, instead of the mode's (AAC 192, 128 or 96 for High, Balanced or Maximum; Opus three quarters of that). |
 | `--hardware auto\|cpu\|nvidia` | Hardware | `auto` uses an NVIDIA GPU for long or large videos. |
 
 **Quality check** (images and videos):
@@ -1201,8 +1215,8 @@ File saved to IMG_0001_small.mov
 | Flag | In the app | What it does |
 |------|------------|--------------|
 | `--no-quality-check` | Check the result's quality | Keeps the result without measuring it. |
-| `--min-ssim 0.5-1.0` | Minimum similarity (SSIM) | The lowest similarity a result may have. |
-| `--min-vmaf 40-99` | Minimum VMAF | Videos: the lowest VMAF a result may have, when ffmpeg has libvmaf. |
+| `--min-ssim 0.5-1.0` | Minimum similarity (SSIM) | The lowest similarity a result may have, instead of the mode's (High 0.980, Balanced 0.950, Maximum 0.900, Fit under 0.850). |
+| `--min-vmaf 40-99` | Minimum VMAF | Videos: the lowest VMAF a result may have, when ffmpeg has libvmaf, instead of the mode's (High 94, Balanced 90, Maximum 82, Fit under 70). |
 
 More examples:
 

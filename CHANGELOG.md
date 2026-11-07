@@ -24,6 +24,7 @@ A new compression engine for images and videos, with the same choices in the des
     - Videos: codec (H.264, H.265/HEVC, AV1, VP9, or keep the stream without re-encoding), container (MP4, MKV, WebM, MOV), CRF quality, speed, resolution up to 4K or your own, frame rate, audio (keep, AAC, Opus, remove) and bitrate, and hardware (CPU or NVIDIA GPU).
     - The quality limits.
     - Your choices are remembered.
+    - **Each number says what Automatic gives.** Image quality, video quality (CRF), audio bitrate and the quality limits read, for example, *Automatic: CRF 27*, worked out from the mode, codec and hardware. Below the CRF, a line gives each codec's value and the scale (lower is better; 0-51 for H.264 and HEVC, 0-63 for AV1 and VP9). **Custom** opens a number box that starts from the automatic value. A number the mode doesn't use (the CRF with Fit under or Lossless, for example) is greyed out with the reason.
   - **Image encoders:**
     - OxiPNG (new dependency: `pyoxipng`, MIT) for lossless PNG. It has ready-made builds for Python 3.10 to 3.13. On Python 3.14 or newer, pip compiles it from source, which needs Rust and a C++ compiler (on Windows, the Microsoft C++ Build Tools). See *Which Python to use* in the README.
     - libwebp, libavif and libheif.
@@ -45,7 +46,8 @@ A new compression engine for images and videos, with the same choices in the des
   - A different extension on `-o` chooses the image format or video container, unless `--format` or `--container` says otherwise.
   - `filex compress` shows a progress bar, and always prints the measured result with the quality scores (VMAF, SSIM, PSNR), as the results window does.
   - A test fails if a dialog setting has no flag, to keep the two in sync.
-- **`filex encoders`** (alias `enc`) lists the image and video encoders compression can use and where each was found: OxiPNG, AVIF, HEIC, JPEG XL, jpegtran, pngquant, ffmpeg, ffprobe, the video encoders, NVIDIA GPU encoders, and whether VMAF is available.
+  - `--help` gives each number's automatic value per mode, the same as the dialog's *Automatic* (for example `--crf`: H.264 20/24/28, HEVC 22/27/31, AV1 35/43/53, VP9 36/42/49 for High/Balanced/Maximum). The app and the CLI take these from one place in the engine.
+- **`filex encoders`** (alias `enc`) lists the image and video encoders compression can use and where each was found: OxiPNG, AVIF, HEIC, JPEG XL, jpegtran, pngquant, ffmpeg, ffprobe, the video encoders, NVIDIA GPU encoders, and whether VMAF is available. It ends with the automatic values for this computer's encoders: the CRF or CQ for each mode, image quality, audio bitrate and quality-check limits.
 - `SECURITY.md`: how to report a security problem privately, and how FileX treats your files, passwords and settings. The README links to it.
 - Screenshots of the desktop app in the README.
 - **Setup guides in the README:**
@@ -54,6 +56,7 @@ A new compression engine for images and videos, with the same choices in the des
 
 ### Changed
 
+- **The mouse wheel only scrolls.** Over a drop-down, number box or slider, it used to change the value as the page scrolled past. Now it scrolls the window and never changes a choice, in every FileX window. Values change by clicking, dragging or typing.
 - **The interactive menu's Compress offers the app's six modes**, with Custom quality and Fit under prompting for the number. It then asks for the output format (images) or video codec (videos). This replaces its old quality presets (Structure only, Maximum, High, Medium, Low).
 - **Video quality is set by CRF (CQ on NVIDIA), not by a share of the original bitrate.** The same CRF means different quality on different encoders, so each has its own values. They were measured on a real clip to give about the same VMAF on every encoder.
 - **Video:**

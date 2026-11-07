@@ -154,8 +154,15 @@ class ImageEncoderTests(_Files):
         image.save(source, compress_level=0)
         result = self.compress(source)
         with Image.open(source) as a, Image.open(result.output or source) as b:
-            self.assertEqual(b.mode, "RGBA")
-            self.assertTrue(np.array_equal(np.asarray(a), np.asarray(b)))
+            if CAPS.pngquant:
+                # pngquant makes palettes with transparency, so it may reduce these; the
+                # transparency gradient must survive, and the quality check must have passed
+                self.assertTrue(result.quality.get("ssim", 0) >= CompressionSettings().min_ssim())
+                alpha = np.asarray(b.convert("RGBA"))[..., 3].astype(int)
+                self.assertLess(np.abs(alpha - np.asarray(a)[..., 3].astype(int)).mean(), 4)
+            else:  # FileX's own palette can't hold soft transparency, so it stays lossless
+                self.assertEqual(b.mode, "RGBA")
+                self.assertTrue(np.array_equal(np.asarray(a), np.asarray(b)))
 
     def test_jpeg_with_transparency_is_explained(self):
         image = _graphic().convert("RGBA")

@@ -136,6 +136,19 @@ class CompressCommandTests(unittest.TestCase):
         text = self.run_cli("encoders")
         for name in ("Image encoders", "OxiPNG", "JPEG XL (cjxl)", "jpegtran", "pngquant", "Video", "ffmpeg"):
             self.assertIn(name, text)
+        if "libx264" in text:  # the same automatic values the Compress dialog shows
+            self.assertIn("Automatic values", text)
+            self.assertIn("CRF 20 / 24 / 28", text)
+            self.assertIn("Image quality           90 / 70 / 45", text)
+
+    def test_help_says_what_automatic_gives(self) -> None:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            build_parser().parse_args(["compress", "--help"])
+        text = " ".join(out.getvalue().split())
+        self.assertIn("H.264 20/24/28, HEVC 22/27/31, AV1 35/43/53, VP9 36/42/49", text)
+        self.assertIn("High 90, Balanced 70, Maximum 45", text)
+        self.assertIn("High 0.980, Balanced 0.950, Maximum 0.900, Fit under 0.850", text)
 
 
 if __name__ == "__main__":

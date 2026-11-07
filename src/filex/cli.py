@@ -39,6 +39,11 @@ def _resolution(text: str) -> int | None:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    from .services.compression import explain
+    from .services.compression.models import Audio, CompressionSettings, Mode
+
+    fit_under = CompressionSettings(mode=Mode.TARGET)
+
     parser = argparse.ArgumentParser(prog="filex", description="Offline document conversion CLI")
     subparsers = parser.add_subparsers(dest="command")
 
@@ -92,7 +97,8 @@ def build_parser() -> argparse.ArgumentParser:
     images.add_argument("--image-compression", dest="image_kind", choices=["auto", "lossy", "lossless"],
                         help="Lossy or lossless (default: auto, from the mode)")
     images.add_argument("--image-quality", dest="image_quality", type=_number(int, 10, 100), metavar="10-100",
-                        help="The image encoder's quality (default: from the mode)")
+                        help="The image encoder's quality, on one scale for every format (default: from the mode: "
+                             f"{explain.per_mode(lambda s: s.quality_scale())}, or your --quality)")
     images.add_argument("--effort", dest="image_effort", choices=["auto", "fast", "balanced", "maximum"],
                         help="How hard to work; maximum is slowest and smallest (default: auto)")
     images.add_argument("--keep-exif", action=argparse.BooleanOptionalAction, default=True,
@@ -110,8 +116,9 @@ def build_parser() -> argparse.ArgumentParser:
     videos.add_argument("--container", dest="video_container", choices=["original", "mp4", "mkv", "webm", "mov"],
                         help="Container (default: original)")
     videos.add_argument("--crf", dest="video_crf", type=_number(int, 0, 63), metavar="0-63",
-                        help="The encoder's own CRF (CQ on NVIDIA); lower is better quality (default: calibrated per "
-                             "codec from the mode)")
+                        help="The encoder's own CRF (CQ on NVIDIA); lower is better quality and a bigger file. 0-51 "
+                             "for H.264 and HEVC, 0-63 for AV1 and VP9 (default: measured per codec, High/Balanced/"
+                             f"Maximum: {explain.crf_table()}; NVIDIA CQ {explain.crf_table(gpu=True)})")
     videos.add_argument("--speed", dest="video_speed", choices=["auto", "faster", "balanced", "slower"],
                         help="Encoder speed; slower makes smaller files (default: auto)")
     videos.add_argument("--resolution", dest="video_height", type=_resolution, metavar="HEIGHT",
@@ -122,7 +129,9 @@ def build_parser() -> argparse.ArgumentParser:
     videos.add_argument("--audio", dest="video_audio", choices=["keep", "aac", "opus", "remove"],
                         help="Audio: keep the original stream, re-encode to AAC or Opus, or remove it (default: keep)")
     videos.add_argument("--audio-bitrate", dest="audio_kbps", type=_number(int, 32, 320), metavar="32-320",
-                        help="Audio bitrate in kbps, when re-encoding audio (default: from the mode)")
+                        help="Audio bitrate in kbps, when re-encoding audio (default: from the mode: AAC "
+                             f"{explain.per_mode(lambda s: explain.default_audio_kbps(s.quality_scale(), Audio.AAC))}; "
+                             "Opus three quarters of that)")
     videos.add_argument("--hardware", dest="video_hardware", choices=["auto", "cpu", "nvidia"],
                         help="Encode on the CPU or an NVIDIA GPU (default: auto, the GPU for long or large videos)")
 
@@ -130,9 +139,11 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--no-quality-check", dest="quality_check", action="store_false",
                        help="Keep the result without measuring how alike it is to the original")
     check.add_argument("--min-ssim", type=_number(float, 0.5, 1.0), metavar="0.5-1.0",
-                       help="Lowest similarity (SSIM) a result may have (default: from the mode)")
+                       help="Lowest similarity (SSIM) a result may have (default: from the mode: "
+                            f"{explain.per_mode(lambda s: f'{s.min_ssim():.3f}')}, Fit under {fit_under.min_ssim():.3f})")
     check.add_argument("--min-vmaf", type=_number(float, 40, 99), metavar="40-99",
-                       help="Videos: lowest VMAF a result may have, when ffmpeg has libvmaf (default: from the mode)")
+                       help="Videos: lowest VMAF a result may have, when ffmpeg has libvmaf (default: from the "
+                            f"mode: {explain.per_mode(lambda s: round(s.min_vmaf()))}, Fit under {round(fit_under.min_vmaf())})")
     compress_parser.set_defaults(command="compress", target_size_mb=None, mode=None)
 
     encoders_parser = subparsers.add_parser("encoders", aliases=["enc"],
@@ -522,6 +533,34 @@ def _print_encoders() -> None:
         gpus = ", ".join(sorted(caps.gpu_encoders))
         row("NVIDIA GPU", f"{caps.gpu or 'NVIDIA'}: {gpus}" if gpus else "none working")
         row("Quality check", "VMAF, SSIM and PSNR" if caps.vmaf else "SSIM and PSNR (this ffmpeg has no libvmaf)")
+        _print_automatic(caps)
+
+
+def _print_automatic(caps) -> None:
+    """What Automatic gives in each mode, as the Compress dialog's "Automatic: ..." shows."""
+    from .services.compression import explain
+    from .services.compression.models import Audio, CompressionSettings
+    from .services.compression.video_engine import ENCODERS, crf_for
+
+    def row(name: str, value: str) -> None:
+        print(f"  {name:<24}{value}")
+
+    scales = [CompressionSettings(mode=mode).quality_scale() for mode, _ in explain.PRESETS]
+    print()
+    print("Automatic values (High / Balanced / Maximum compression)")
+    for encoder in ENCODERS:
+        if encoder.name in caps.gpu_encoders or (not encoder.gpu and encoder.name in caps.video_encoders):
+            kind = "CQ" if encoder.gpu else "CRF"
+            row(encoder.label.replace(" (NVIDIA NVENC)", " NVENC"),
+                f"{kind} " + " / ".join(str(crf_for(encoder, scale)) for scale in scales))
+    row("Image quality", " / ".join(str(scale) for scale in scales))
+    aac = " / ".join(str(explain.default_audio_kbps(scale, Audio.AAC)) for scale in scales)
+    opus = " / ".join(str(explain.default_audio_kbps(scale, Audio.OPUS)) for scale in scales)
+    row("Audio bitrate", f"AAC {aac} kbps, Opus {opus} kbps")
+    ssim = " / ".join(f"{CompressionSettings(mode=mode).min_ssim():.3f}" for mode, _ in explain.PRESETS)
+    vmaf = " / ".join(str(round(CompressionSettings(mode=mode).min_vmaf())) for mode, _ in explain.PRESETS)
+    row("Quality check limits", f"SSIM {ssim}, VMAF {vmaf}")
+    print("  (--quality N sits on the same scale; see filex compress --help for each flag)")
 
 
 def _run_compress(args: argparse.Namespace):

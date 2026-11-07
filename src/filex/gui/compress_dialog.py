@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QDia
                                QFormLayout, QHBoxLayout, QLabel, QRadioButton, QScrollArea, QSlider, QSpinBox,
                                QToolButton, QVBoxLayout, QWidget)
 
-from ..services.compression import encoder_registry
+from ..services.compression import encoder_registry, explain
 from ..services.compression.engine import kind_of
 from ..services.compression.models import (Audio, CompressionSettings, Container, Effort, Hardware, ImageFormat, Kind,
                                            Mode, VideoCodec)
@@ -40,23 +40,77 @@ def _combo(items: list[tuple[str, object]], current: object, disabled: dict[obje
             index = box.count() - 1
             box.model().item(index).setEnabled(False)
             box.setItemData(index, disabled[value], Qt.ItemDataRole.ToolTipRole)
-    index = box.findData(current)
-    box.setCurrentIndex(max(0, index))
+    # Qt hands back a str-based enum (VideoCodec.HEVC) as a plain 'hevc', which no `is` check
+    # matches: keep the real values, and read them with _data().
+    box.values = [value for _, value in items]
+    index = box.values.index(current) if current in box.values else 0
+    box.setCurrentIndex(index)
     return box
 
 
-def _auto_spin(low: int, high: int, value: int | None, suffix: str = "") -> QSpinBox:
-    """A number, or "Auto" (just below the range) for "what the mode implies"."""
-    spin = QSpinBox()
-    spin.setRange(low - 1, high)
-    spin.setSpecialValueText("Auto")
-    spin.setSuffix(suffix)
-    spin.setValue(value if value is not None else low - 1)
-    return spin
+def _data(box: QComboBox):
+    """The selected item's value as it was given, enums included (see _combo)."""
+    return box.values[box.currentIndex()]
 
 
-def _value(spin: QSpinBox) -> int | None:
-    return None if spin.value() == spin.minimum() else spin.value()
+class AutoValue(QWidget):
+    """A number the mode normally picks: a drop-down saying what Automatic gives right now
+    ("Automatic: CRF 27"), or Custom with a number box that starts from that value."""
+
+    def __init__(self, low: float, high: float, value: float | None, suffix: str = "", decimals: int = 0,
+                 step: float = 1) -> None:
+        super().__init__()
+        self.combo = QComboBox()
+        # Long "Automatic: …" texts mustn't widen the dialog; a hint under the field has the detail.
+        self.combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.combo.setMinimumContentsLength(18)
+        self.combo.addItem("Automatic")
+        self.combo.addItem("Custom")
+        if decimals:
+            self.spin = QDoubleSpinBox()
+            self.spin.setDecimals(decimals)
+            self.spin.setSingleStep(step)
+        else:
+            self.spin = QSpinBox()
+        self.spin.setRange(low, high)
+        self.spin.setSuffix(suffix)
+        self.spin.setMinimumWidth(90)
+        self.automatic: float | None = None  # what Automatic gives now; where Custom starts
+        self._custom_seen = value is not None
+        if value is not None:
+            self.spin.setValue(value)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.combo, 1)
+        layout.addWidget(self.spin)
+        self.combo.setCurrentIndex(1 if value is not None else 0)
+        self.spin.setVisible(value is not None)
+        self.combo.currentIndexChanged.connect(self._switched)
+
+    def _switched(self, index: int) -> None:
+        custom = index == 1
+        if custom and not self._custom_seen and self.automatic is not None:
+            self.spin.setValue(self.automatic)  # start from what Automatic would have used
+        self._custom_seen = self._custom_seen or custom
+        self.spin.setVisible(custom)
+
+    def set_automatic(self, text: str, value: float | None, usable: bool = True) -> None:
+        """Show what Automatic means now; ``usable`` False when the mode doesn't use it."""
+        self.combo.setItemText(0, f"Automatic: {text}")
+        self.automatic = value
+        self.setEnabled(usable)
+        self.setToolTip("" if usable else f"Not used: {text}.")
+
+    def set_range(self, low: float, high: float) -> None:
+        self.spin.setRange(low, high)
+
+    def value(self) -> float | None:
+        # Kept even when the mode doesn't use it, so it's still there when you switch back.
+        return self.spin.value() if self.combo.currentIndex() == 1 else None
+
+
+def _int(value: float | None) -> int | None:
+    return None if value is None else int(value)
 
 
 def _section(text: str) -> QLabel:
@@ -173,6 +227,7 @@ class CompressDialog(QDialog):
         scroll.setVisible(open_)
         self.toggle.setChecked(open_)
         self._check()
+        self._wire_automatic()
         QTimer.singleShot(0, self._fit_height)
 
     def _fit_height(self) -> None:
@@ -217,13 +272,14 @@ class CompressDialog(QDialog):
                                      "which becomes PNG or JPEG.")
             self.i_kind = _combo([("Automatic", Kind.AUTO), ("Lossy", Kind.LOSSY), ("Lossless", Kind.LOSSLESS)],
                                  s.image.kind)
-            self.i_quality = _auto_spin(10, 100, s.image.quality)
-            self.i_quality.setToolTip("Auto: from the mode. Otherwise 10 (smallest) to 100 (best).")
+            self.i_quality = AutoValue(10, 100, s.image.quality)
+            self.i_quality.combo.setToolTip(explain.QUALITY_HINT)
             self.i_effort = _combo([("Automatic", Effort.AUTO), ("Fast", Effort.FAST), ("Balanced", Effort.BALANCED),
                                     ("Maximum (slowest, smallest)", Effort.MAXIMUM)], s.image.effort)
             form.addRow("Output format", self.i_format)
             form.addRow("Compression", self.i_kind)
             form.addRow("Quality", self.i_quality)
+            form.addRow("", _hint(explain.QUALITY_HINT))
             form.addRow("Effort", self.i_effort)
             layout.addLayout(form)
             self.i_exif = QCheckBox("Keep EXIF details (camera, date, location)")
@@ -257,9 +313,9 @@ class CompressDialog(QDialog):
             self.v_container = _combo([("Same as the original", Container.ORIGINAL), ("MP4", Container.MP4),
                                        ("MKV", Container.MKV), ("WebM", Container.WEBM), ("MOV", Container.MOV)],
                                       s.video.container)
-            self.v_quality = _auto_spin(0, 63, s.video.quality)
-            self.v_quality.setToolTip("Auto: measured per codec from the mode. Otherwise the encoder's own CRF "
-                                      "(NVIDIA: CQ); lower is better quality.")
+            self.v_quality = AutoValue(0, 63, s.video.quality)
+            self.v_quality.combo.setToolTip(explain.CRF_SCALE)
+            self.v_crf_hint = _hint(explain.CRF_SCALE)
             self.v_preset = _combo([("Automatic", Effort.AUTO), ("Faster", Effort.FAST), ("Balanced", Effort.BALANCED),
                                     ("Slower (smaller files)", Effort.MAXIMUM)], s.video.preset)
             self.v_res = _combo([("Original", None), ("4K (2160p)", 2160), ("1440p", 1440), ("1080p", 1080),
@@ -269,8 +325,8 @@ class CompressDialog(QDialog):
             self.v_height.setRange(144, 4320)
             self.v_height.setSuffix(" p")
             self.v_height.setValue(s.video.height or 1080)
-            self.v_res.currentIndexChanged.connect(lambda _: self.v_height.setVisible(self.v_res.currentData() == -1))
-            self.v_height.setVisible(self.v_res.currentData() == -1)
+            self.v_res.currentIndexChanged.connect(lambda _: self.v_height.setVisible(_data(self.v_res) == -1))
+            self.v_height.setVisible(_data(self.v_res) == -1)
             res = QHBoxLayout()
             res.addWidget(self.v_res, 1)
             res.addWidget(self.v_height)
@@ -281,14 +337,14 @@ class CompressDialog(QDialog):
             self.v_fps_value.setSuffix(" fps")
             self.v_fps_value.setValue(s.video.fps or 30)
             self.v_fps.currentIndexChanged.connect(
-                lambda _: self.v_fps_value.setVisible(self.v_fps.currentData() == -1.0))
-            self.v_fps_value.setVisible(self.v_fps.currentData() == -1.0)
+                lambda _: self.v_fps_value.setVisible(_data(self.v_fps) == -1.0))
+            self.v_fps_value.setVisible(_data(self.v_fps) == -1.0)
             fps = QHBoxLayout()
             fps.addWidget(self.v_fps, 1)
             fps.addWidget(self.v_fps_value)
             self.v_audio = _combo([("Keep original", Audio.KEEP), ("AAC", Audio.AAC), ("Opus", Audio.OPUS),
                                    ("Remove audio", Audio.REMOVE)], s.video.audio)
-            self.v_kbps = _auto_spin(32, 320, s.video.audio_kbps, " kbps")
+            self.v_kbps = AutoValue(32, 320, s.video.audio_kbps, " kbps")
             gpu = caps.gpu or "NVIDIA GPU"
             self.v_hw = _combo([("Automatic", Hardware.AUTO), ("CPU only", Hardware.CPU), (f"NVIDIA: {gpu}",
                                 Hardware.NVIDIA)], s.video.hardware,
@@ -296,6 +352,7 @@ class CompressDialog(QDialog):
             form.addRow("Codec", self.v_codec)
             form.addRow("Container", self.v_container)
             form.addRow("Quality (CRF)", self.v_quality)
+            form.addRow("", self.v_crf_hint)
             form.addRow("Speed", self.v_preset)
             form.addRow("Resolution", res)
             form.addRow("Frame rate", fps)
@@ -318,25 +375,55 @@ class CompressDialog(QDialog):
         self.q_on.setChecked(s.check.enabled)
         layout.addWidget(self.q_on)
         form = QFormLayout()
-        self.q_ssim = QDoubleSpinBox()
-        self.q_ssim.setRange(0.795, 0.999)
-        self.q_ssim.setDecimals(3)
-        self.q_ssim.setSingleStep(0.005)
-        self.q_ssim.setSpecialValueText("Auto")
-        self.q_ssim.setValue(s.check.min_ssim if s.check.min_ssim is not None else 0.795)
+        self.q_ssim = AutoValue(0.5, 1.0, s.check.min_ssim, decimals=3, step=0.005)
         form.addRow("Minimum similarity (SSIM)", self.q_ssim)
         if self.has_videos:
-            self.q_vmaf = _auto_spin(40, 99, round(s.check.min_vmaf) if s.check.min_vmaf is not None else None)
-            self.q_vmaf.setEnabled(caps.vmaf)
+            self.q_vmaf = AutoValue(40, 99, round(s.check.min_vmaf) if s.check.min_vmaf is not None else None)
             form.addRow("Minimum VMAF (videos)", self.q_vmaf)
         layout.addLayout(form)
-        layout.addWidget(_hint("Auto uses each mode's own limit. SSIM 1.0 and VMAF 100 mean identical."
+        layout.addWidget(_hint("Automatic uses each mode's own limit. SSIM 1.000 and VMAF 100 mean identical."
                                + ("" if caps.vmaf or not self.has_videos else
                                   " This ffmpeg has no VMAF, so videos are checked by SSIM.")))
         layout.addStretch()
         return panel
 
     # --- behaviour -----------------------------------------------------------------------
+
+    def _wire_automatic(self) -> None:
+        """Keep each "Automatic: …" saying what the current choices give."""
+        for button in self.buttons.values():
+            button.toggled.connect(self._refresh_automatic)
+        self.custom.valueChanged.connect(self._refresh_automatic)
+        self.q_on.toggled.connect(self._refresh_automatic)
+        if self.has_videos:
+            for box in (self.v_codec, self.v_hw, self.v_audio):
+                box.currentIndexChanged.connect(self._refresh_automatic)
+        self._refresh_automatic()
+
+    def _current(self) -> CompressionSettings:
+        mode = next((mode for mode, button in self.buttons.items() if button.isChecked()), Mode.BALANCED)
+        return CompressionSettings(mode=mode, custom_quality=self.custom.value())
+
+    def _refresh_automatic(self) -> None:
+        s, checking = self._current(), self.q_on.isChecked()
+        if self.has_images:
+            text, value = explain.automatic_image_quality(s)
+            self.i_quality.set_automatic(text, value, value is not None)
+        if self.has_videos:
+            codec, hardware = _data(self.v_codec), _data(self.v_hw)
+            short, detail, value = explain.automatic_crf(s, codec, hardware, bool(self.caps.gpu_encoders))
+            used = s.mode not in (Mode.TARGET, Mode.LOSSLESS) and codec is not VideoCodec.COPY
+            self.v_quality.set_automatic(short, value, used)
+            self.v_quality.set_range(*explain.crf_range(codec))
+            self.v_crf_hint.setText(detail)
+            audio = _data(self.v_audio)
+            text, value = explain.automatic_audio_kbps(s, audio)
+            self.v_kbps.set_automatic(text, value, audio is not Audio.REMOVE)
+            text, value = explain.automatic_min_vmaf(s)
+            self.q_vmaf.set_automatic(text, value, checking and self.caps.vmaf)
+        text, value = explain.automatic_min_ssim(s)
+        self.q_ssim.set_automatic(text, value, checking)
+
 
     def _show_advanced(self, on: bool) -> None:
         self.toggle.setArrowType(Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow)
@@ -363,7 +450,7 @@ class CompressDialog(QDialog):
         """Explain choices that won't work for some of the files, before they are tried."""
         problems = []
         if self.has_images:
-            fmt = self.i_format.currentData()
+            fmt = _data(self.i_format)
             for path, alpha, animated in self._image_traits():
                 if fmt is ImageFormat.JPEG and alpha and self.i_alpha.isChecked():
                     problems.append(f"{path.name} has transparency, which JPEG can't keep. Turn off Keep transparency "
@@ -372,10 +459,10 @@ class CompressDialog(QDialog):
                     problems.append(f"{path.name} is animated, which JPEG can't hold.")
                 if len(problems) >= 3:
                     break
-            if self.i_kind.currentData() is Kind.LOSSLESS and fmt is ImageFormat.AVIF:
+            if _data(self.i_kind) is Kind.LOSSLESS and fmt is ImageFormat.AVIF:
                 problems.append("AVIF can't be saved losslessly here; choose PNG, WebP or JPEG XL.")
         if self.has_videos:
-            codec, box = self.v_codec.currentData(), self.v_container.currentData()
+            codec, box = _data(self.v_codec), _data(self.v_container)
             if box is Container.WEBM and codec in (VideoCodec.H264, VideoCodec.HEVC):
                 problems.append("WebM can't hold H.264 or H.265; choose VP9 or AV1, or another container.")
         self.warning.setText("\n".join(problems))
@@ -387,31 +474,33 @@ class CompressDialog(QDialog):
         s.custom_quality = self.custom.value()
         s.target_bytes = int(self.target.value() * self.unit) if s.mode is Mode.TARGET else None
         if self.has_images:
-            s.image.output_format = self.i_format.currentData()
-            s.image.kind = self.i_kind.currentData()
-            s.image.quality = _value(self.i_quality)
-            s.image.effort = self.i_effort.currentData()
+            s.image.output_format = _data(self.i_format)
+            s.image.kind = _data(self.i_kind)
+            s.image.quality = _int(self.i_quality.value())
+            s.image.effort = _data(self.i_effort)
             s.image.keep_exif = self.i_exif.isChecked()
             s.image.keep_icc = self.i_icc.isChecked()
             s.image.keep_transparency = self.i_alpha.isChecked()
             s.image.keep_orientation = self.i_orient.isChecked()
             s.image.keep_resolution = self.i_res.isChecked()
         if self.has_videos:
-            s.video.codec = self.v_codec.currentData()
-            s.video.container = self.v_container.currentData()
-            s.video.quality = _value(self.v_quality)
-            s.video.preset = self.v_preset.currentData()
-            height = self.v_res.currentData()
+            s.video.codec = _data(self.v_codec)
+            s.video.container = _data(self.v_container)
+            s.video.quality = _int(self.v_quality.value())
+            s.video.preset = _data(self.v_preset)
+            height = _data(self.v_res)
             s.video.height = self.v_height.value() if height == -1 else height
-            fps = self.v_fps.currentData()
+            fps = _data(self.v_fps)
             s.video.fps = self.v_fps_value.value() if fps == -1.0 else fps
-            s.video.audio = self.v_audio.currentData()
-            s.video.audio_kbps = _value(self.v_kbps)
-            s.video.hardware = self.v_hw.currentData()
+            s.video.audio = _data(self.v_audio)
+            s.video.audio_kbps = _int(self.v_kbps.value())
+            s.video.hardware = _data(self.v_hw)
             s.video.allow_resize = self.v_resize.isChecked()
-            s.check.min_vmaf = float(_value(self.q_vmaf)) if self.q_vmaf.isEnabled() and _value(self.q_vmaf) else None
+            vmaf = self.q_vmaf.value()
+            s.check.min_vmaf = float(vmaf) if vmaf is not None else None
         s.check.enabled = self.q_on.isChecked()
-        s.check.min_ssim = None if self.q_ssim.value() <= self.q_ssim.minimum() else round(self.q_ssim.value(), 3)
+        ssim = self.q_ssim.value()
+        s.check.min_ssim = round(ssim, 3) if ssim is not None else None
         return s
 
     def _accept(self) -> None:

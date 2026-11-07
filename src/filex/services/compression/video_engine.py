@@ -279,11 +279,16 @@ def _audio(info: VideoInfo, suffix: str, settings: CompressionSettings, notes: l
     if suffix == ".webm" and choice is Audio.AAC:
         choice = Audio.OPUS
         notes.append("WebM can't hold AAC, so the audio is Opus.")
-    scale = settings.quality_scale()
-    default = 192 if scale >= 85 else 128 if scale >= 60 else 96
-    kbps = settings.video.audio_kbps or (default if choice is Audio.AAC else round(default * 0.75))
+    kbps = settings.video.audio_kbps or default_audio_kbps(settings.quality_scale(), choice)
     codec = "aac" if choice is Audio.AAC else "libopus"
     return ["-c:a", codec, "-b:a", f"{kbps}k"], kbps * 1000 * len(info.audio)
+
+
+def default_audio_kbps(scale: int, choice: Audio) -> int:
+    """The audio bitrate a mode gives when audio is re-encoded: AAC 192 / 128 / 96 kbps for
+    High / Balanced / Maximum compression; Opus, being more efficient, three quarters of that."""
+    aac = 192 if scale >= 85 else 128 if scale >= 60 else 96
+    return aac if choice is Audio.AAC else round(aac * 0.75)
 
 
 def plan(info: VideoInfo, source: Path, settings: CompressionSettings, caps: Capabilities) -> Plan:
