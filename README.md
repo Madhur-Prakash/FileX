@@ -483,7 +483,7 @@ filex-gui
 | File | Convert | Tools |
 |------|---------|-------|
 | PDF | DOCX (formatting kept), JPG, PNG (every page), TXT | Compress, Pages, Split, Watermark, Redact, Metadata, Lock / Unlock |
-| Image (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, ICO) | PNG, JPG, WEBP, HEIC, AVIF, TIFF, BMP, PDF, DOCX, ICO, TXT (OCR) | Compress (not GIF or ICO), Crop, Edit, Annotate, Add BG, Remove BG, New BG, Redact, Metadata |
+| Image (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, ICO) | PNG, JPG, WEBP, HEIC, AVIF, TIFF, BMP, PDF, DOCX, ICO, TXT (OCR) | Compress, Crop, Edit, Annotate, Add BG, Remove BG, New BG, Redact, Metadata |
 | SVG | PNG, JPG, WEBP, PDF, ICO | - |
 | Word (DOCX, DOC, RTF, ODT) | PDF, TXT | Compress (DOCX) |
 | Excel (XLSX, XLS, XLSM, ODS) | PDF | - |
@@ -502,7 +502,7 @@ filex-gui
 
 Some options ask one quick question before they run:
 
-- **Compress:** Balanced, Smaller, High quality, or *fit under* a size in MB.
+- **Compress:** see [Compressing images and videos](#compressing-images-and-videos) below.
 - **Lock / Unlock:** the password.
 - **Split:** how many pages go in each file.
 - **Watermark:** the text, and how strong it is.
@@ -523,6 +523,30 @@ These tools open a window instead of running straight away:
   - On images, see the EXIF details (camera, date, GPS) and save a copy without them.
   - On PDFs, edit the title, author, subject and keywords.
 - **Pages:** reorder a PDF's pages by dragging, rotate or delete them, or extract the selected ones into a new PDF.
+
+### Compressing images and videos
+
+Compress opens a dialog with six modes. Your choices are remembered for next time.
+
+| Mode | What you get |
+|------|--------------|
+| **Balanced** (recommended) | Much smaller, with no loss you'd notice. |
+| **Maximum compression** | The smallest files; slower, and some fine detail may go. |
+| **High quality** | Nearly every detail kept; saves less. |
+| **Lossless** | Nothing is lost. Most files are already compressed, so many won't get smaller; then the original is kept. |
+| **Custom quality** | Your own quality on a 10 to 100 slider, for images and videos alike. |
+| **Fit under** a size | The best quality that fits, checked on the file actually written. If it can't be done at acceptable quality, FileX says so and why. |
+
+**Advanced settings** (images, videos and the quality check):
+
+- **Images:** output format (Automatic, Same as the original, JPEG, WebP, AVIF, JPEG XL, PNG), lossy or lossless, quality, effort, and whether to keep EXIF details, the colour profile, transparency, orientation and the original resolution.
+  - Automatic keeps each image's format. The exception is BMP, which has no compression of its own and becomes PNG or JPEG.
+  - A format that can't hold a file is explained before you start, for example JPEG with transparency or an animation.
+- **Videos:** codec (Automatic, Keep original, H.264, H.265/HEVC, AV1, VP9), container (MP4, MKV, WebM, MOV), quality (CRF), speed, resolution (up to 4K, 1440p, 1080p, 720p, or your own), frame rate, audio (keep, AAC, Opus, or remove it, with a bitrate), and hardware (Automatic, CPU only, or your NVIDIA GPU).
+  - Choices this computer can't do are greyed out with the reason.
+- **Quality check:** after compressing, FileX measures how alike the copy is to the original (SSIM for images; VMAF, SSIM and PSNR for videos) and keeps it only if it passes. You can set the limits yourself.
+
+While it runs, the card shows which file and which step it is on, with **Cancel** (and **Skip file** for several files). When it finishes, **Details** opens the results: for each file, the size before and after (as written to disk), the space saved, format and codec, time taken, whether metadata was kept, the quality scores, and a before and after preview.
 
 ### Where results go
 
@@ -738,62 +762,101 @@ filex sp report.pdf -o report_split/ --pages-per-file 3
 
 ### Compress a file
 
-Supports PDF, images (JPEG, PNG, WebP, BMP, TIFF), DOCX, video (MP4, MOV, AVI, MKV…), and ZIP archives.
-
-Two modes are available: **quality-based** (choose a quality level) and **target size** (specify a maximum output size in MB).
-
-A real-time progress bar is shown during compression:
-
-```
-Compressing…  67%|████████████████████░░░░░░░░░░| [00:04]
-```
-
-- **PDF** - progress tracks each embedded image object processed
-- **DOCX** - progress tracks each entry in the ZIP container
-- **Video** - progress is driven by ffmpeg's own frame-by-frame output
-- **Image** - single-step operation, bar completes instantly
-- **ZIP** - progress tracks bytes processed, so the bar keeps moving through a single multi-gigabyte entry
-
-If `-o` is omitted, the compressed file is saved in your **current working directory** with the same filename as the input.
+Supports PDF, images (JPEG, PNG, WebP, AVIF, HEIC, GIF, TIFF, BMP, ICO), DOCX, video (MP4, MOV, MKV, WebM, AVI…), and ZIP archives. Images and videos go through FileX's compression engine, the same one the desktop app uses.
 
 ```bash
 filex compress report.pdf -o report_compressed.pdf
 
-# Image
+# Images
 filex compress photo.jpg -o photo_compressed.jpg
-filex compress screenshot.png -o screenshot_compressed.png
-
-# Word document
-filex compress document.docx -o document_compressed.docx
+filex compress screenshot.png --mode lossless -o screenshot_small.png
+filex compress photo.heic --format avif -o photo.avif
 
 # Video (requires ffmpeg)
 filex compress clip.mp4 -o clip_compressed.mp4
-filex compress recording.mov -o recording_compressed.mov
+filex compress IMG_0001.mov --mode maximum -o IMG_0001_small.mov
+filex compress recording.mkv --video-codec av1 -o recording_av1.mkv
 
-# ZIP archive
+# Word document and ZIP archive
+filex compress document.docx -o document_compressed.docx
 filex compress project.zip -o project_compressed.zip
 ```
 
-Alias:
-
-```bash
-filex cmp report.pdf -o report_compressed.pdf
-```
-
-The output shows the before/after size and percentage saved:
+Alias: `filex cmp`. A real-time progress bar is shown, and the result gives the measured sizes:
 
 ```
-Compressed report.pdf: 12.3 MB → 4.1 MB (67% smaller)
+Compressed IMG_0001.mov: 48.2 MB → 14.9 MB (69% smaller; MOV, H.265 / HEVC (x265))
 ```
 
-#### `--quality` flag
+Choose **one** of these, or none for `--quality 85`:
 
-Controls compression aggressiveness (1–100, default **85**):
+| Flag | What it does |
+|------|--------------|
+| `--quality N` | A quality from 1 to 100: an image's own quality, and for video the codec's calibrated CRF for that quality (below). `100` means lossless. |
+| `--mode balanced\|maximum\|high\|lossless` | One of the desktop app's presets. |
+| `--target-size MB` | The best quality that fits within that size. |
 
-```bash
-filex compress report.pdf --quality 65 -o report_compressed.pdf
-filex compress photo.jpg --quality 40 -o photo_small.jpg
-```
+And optionally:
+
+| Flag | What it does |
+|------|--------------|
+| `--format auto\|original\|jpeg\|webp\|avif\|jxl\|png` | Images: the output format. `auto` keeps the format, except BMP. |
+| `--video-codec auto\|copy\|h264\|hevc\|av1\|vp9` | Videos: the codec. `auto` keeps the source's codec family; `copy` doesn't re-encode. |
+
+#### How images are compressed
+
+Each format has its own encoder. EXIF details (including the rotation flag phone photos rely on), the colour profile and XMP are kept, as is every frame of an animation.
+
+| Format | Encoder |
+|--------|---------|
+| JPEG | libjpeg-turbo (Pillow); lossless optimisation by jpegtran when installed |
+| PNG | OxiPNG for lossless. Below quality 80, at most 256 colours, dithered, kept only if it still looks the same; by pngquant when you've installed it |
+| WebP / AVIF / HEIC | libwebp / libavif / libheif |
+| JPEG XL | libjxl's `cjxl` when installed, including lossless JPEG recompression: the original JPEG can be rebuilt exactly from the .jxl |
+| GIF | FFmpeg palettes for lossy, Pillow for lossless |
+| TIFF | Deflate (lossless), or JPEG inside TIFF |
+| ICO | every size stored as an optimised PNG |
+| BMP | no compression of its own: saved as PNG or JPEG |
+
+- **Fit under:** a binary search for the highest quality that fits, about seven encodes at most, each measured. It may scale the picture down only if you allow it.
+- **Never bigger:** if the result isn't smaller than the original, the original is kept, unless you asked for another format.
+
+#### How videos are compressed
+
+Quality is set the way encoders are meant to be driven: by CRF (or CQ on NVIDIA), not by a share of the original bitrate. The same CRF means different quality on different encoders, so each has its own table. On a real clip, these give about the same VMAF on every encoder (High ≈ 96, Balanced ≈ 94, Maximum ≈ 90):
+
+| Encoder | High | Balanced | Maximum |
+|---------|------|----------|---------|
+| x264 (H.264) | 20 | 24 | 28 |
+| x265 (HEVC) | 22 | 27 | 31 |
+| libaom / SVT-AV1 (AV1) | 35 | 43 | 53 |
+| libvpx (VP9) | 36 | 42 | 49 |
+| NVENC H.264 / HEVC / AV1 | 32 / 31 / 42 | 36 / 36 / 47 | 39 / 40 / 53 |
+
+- **The codec follows the source.** H.264 stays H.264. HEVC (iPhones and most phones) stays 10-bit HEVC, tagged so Apple devices play it. An AV1 video isn't re-encoded at all, since nothing would be gained.
+- **Rotation and frame rate:** rotation is applied so the copy plays upright. Resolution and frame rate are only changed if you ask, and resolutions name the short side, so 1080p portrait video is 1080×1920.
+- **Audio, subtitles and metadata:** audio is copied when the container can hold it. Subtitles are kept in MKV. Metadata and chapters are kept.
+- **HDR:** HDR stays HDR with HEVC and AV1. With H.264, HDR video is tone-mapped to standard range.
+- **Hardware:** Automatic uses your NVIDIA GPU for long or large videos, and the CPU otherwise, since the CPU packs tighter. If the GPU encoder fails, the CPU takes over. GPU encoders are only offered after they've been tried on this machine.
+- **Fit under:**
+  1. FileX works out the bitrate the size allows, after audio and the container's overhead.
+  2. It encodes in two passes where the encoder supports it.
+  3. It measures the file, and encodes again aiming lower if it came out too big.
+  4. If the size is too small for the length at acceptable quality, FileX says how big it needs to be. Allow a lower resolution, and it scales down to fit instead.
+- **Safe writing:** every copy is written to a temporary file and renamed into place only when complete. A cancelled or failed job leaves nothing behind, and the original is never touched.
+
+**Optional encoders:** FileX finds these on your PATH and offers what they add.
+
+- `cjxl` / `djxl` from libjxl, for JPEG XL.
+- `jpegtran` from libjpeg-turbo, for lossless JPEG.
+- `pngquant`, for better PNG palettes.
+- An ffmpeg *full* build, which adds SVT-AV1, a much faster AV1 encoder.
+
+The installer bundles ffmpeg and ffprobe, and the libjxl and jpegtran tools when the machine that builds it has them. pngquant is GPL, so it is never bundled.
+
+#### PDF, DOCX and ZIP
+
+`--quality` (default **85**) sets how hard they're compressed:
 
 | Quality | Effect |
 |---------|--------|
@@ -807,56 +870,9 @@ For **PDF**, embedded images are re-encoded as JPEG at the given quality, then a
 
 For **DOCX**, embedded media in `word/media/` is re-encoded and the ZIP container is repacked at maximum compression.
 
-For **images**, the file is re-encoded in its own format by Pillow, keeping its EXIF details (including the rotation flag phone photos rely on), colour profile and XMP, and every frame of an animated WebP or PNG:
+For **ZIP**, the archive is repacked entry by entry. Each entry is deflated only when that is worth doing: formats already held compressed (images, video, audio, nested archives) are stored as-is, entries the source archive already measured keep its verdict, and any remaining entry over 4 MB is probed by deflating a 256 KB sample first - so gigabytes of incompressible data (model weights, encrypted blobs, media) are copied at I/O speed instead of being recompressed for nothing. Below quality 100 the media *inside* the archive is also re-encoded: images and videos through the compression engine, PDFs through the PDF compressor, and nested `.zip` / `.docx` / `.xlsx` / `.pptx` files by recursing into them (up to 3 levels deep). Every replacement is kept only when it is actually smaller than the entry it replaces, so no entry can grow. Nothing is renamed, reordered, or dropped - unpacking the output gives the same files. Entries whose nested compressor is unavailable (for example a video when ffmpeg is not installed) are copied across untouched.
 
-- **JPEG, WebP, HEIC and AVIF** are re-encoded at the given quality.
-- **PNG** is lossless at quality 80 and above. Below that it gets what pngquant and TinyPNG do: at most 256 colours (128 below 50, 64 below 30), dithered so gradients stay smooth, with the image's own main colours kept exact. The reduced version is kept only if it still looks the same and is smaller than the lossless one. Images with soft transparency always stay lossless.
-- **BMP and TIFF** are kept as they are, since re-saving them doesn't make them smaller.
-- **GIF and ICO** can't be compressed.
-
-If the result isn't smaller than the original, the original is kept.
-
-For **ZIP**, the archive is repacked entry by entry. Each entry is deflated only when that is worth doing: formats already held compressed (images, video, audio, nested archives) are stored as-is, entries the source archive already measured keep its verdict, and any remaining entry over 4 MB is probed by deflating a 256 KB sample first - so gigabytes of incompressible data (model weights, encrypted blobs, media) are copied at I/O speed instead of being recompressed for nothing. Below quality 100 the media *inside* the archive is also re-encoded: images with Pillow, PDFs through the PDF compressor, videos through ffmpeg, and nested `.zip` / `.docx` / `.xlsx` / `.pptx` files by recursing into them (up to 3 levels deep). Every replacement is kept only when it is actually smaller than the entry it replaces, so no entry can grow. Nothing is renamed, reordered, or dropped - unpacking the output gives the same files. Entries whose nested compressor is unavailable (for example a video when ffmpeg is not installed) are copied across untouched.
-
-For **video**, ffmpeg encodes at a target bitrate derived from `quality%` of the original bitrate, guaranteeing a smaller output. At quality below 50 the resolution is also scaled down to a maximum of 720p. Requires `ffmpeg` to be installed and on your PATH.
-
-- **The codec follows the original.** H.264 stays H.264. HEVC, which iPhones and most recent phones record, stays HEVC (x265, tagged so Apple devices play it), and so do AV1 and VP9 videos, as long as the output is MP4, MOV or MKV. `.webm` files use VP9.
-- **Without x265 in your ffmpeg,** HEVC becomes H.264 with half as much bitrate again, since H.264 needs that to look the same.
-- **H.264 output is always 8-bit 4:2:0,** so 10-bit HDR phone videos play everywhere.
-
-#### `--target-size` flag
-
-Automatically selects compression settings to fit within a given file size. Mutually exclusive with `--quality`.
-
-```bash
-# Video - compress to under 20 MB
-filex compress clip.mp4 --target-size 20 -o clip_small.mp4
-
-# PDF - compress to under 5 MB
-filex compress report.pdf --target-size 5 -o report_small.pdf
-
-# Image - compress to under 2 MB
-filex compress photo.jpg --target-size 2 -o photo_small.jpg
-
-# DOCX - compress to under 10 MB
-filex compress document.docx --target-size 10 -o document_small.docx
-
-# ZIP - compress to under 1000 MB
-filex compress submission.zip --target-size 1000 -o submission_small.zip
-```
-
-- **Video** - calculates the exact bitrate needed for the target size from the video duration: `target_bps = (target_bytes × 8) / duration_s`. Single encode pass.
-- **PDF / DOCX / Image** - steps through quality levels `85 → 70 → 55 → 40 → 25 → 10`, stopping as soon as the output fits within the target.
-- **ZIP** - a full repack is expensive, so the starting quality is derived from the reduction actually needed (`target ÷ original`) and at most **three** passes are run. Asking 1338 MB to fit in 1000 MB starts at quality 70 rather than walking down from 85.
-- If the file already fits within the target, it is copied as-is.
-
-The result message tells you whether the target was reached:
-
-```
-Compressed clip.mp4: 45.2 MB → 18.7 MB (59% smaller, fits within 20 MB)
-```
-
-> `--target-size` and `--quality` cannot be used together.
+With `--target-size`, PDF and DOCX step through quality levels `85 → 70 → 55 → 40 → 25 → 10`, stopping as soon as the output fits. ZIP starts from the reduction actually needed (`target ÷ original`) and runs at most **three** passes. A file that already fits is copied as-is.
 
 ### Excel to PDF
 

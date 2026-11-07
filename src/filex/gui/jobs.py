@@ -11,7 +11,7 @@ import subprocess
 import threading
 import zipfile
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Callable
@@ -31,6 +31,16 @@ _PDF_TO_DOCX = threading.Lock()
 class JobResult:
     outputs: list[Path]
     message: str
+    details: list | None = None  # per-file CompressionResult, for the results window
+
+
+@dataclass
+class JobControls:
+    """How the UI steers a running job without the job knowing about the UI: Cancel and
+    Skip (the compression engine's CancelToken), and a line of status text going back."""
+    cancel: object  # services.compression.models.CancelToken
+    status: Callable[[str], None] = field(default=lambda text: None)
+    batch: bool = False  # several files: Skip file is offered too
 
 
 class JobError(ConvertXError):
@@ -283,42 +293,108 @@ def ffmpeg(source: Path, target: Path, args: list[str], progress: Progress) -> N
 _MIN_SAVING = 0.01
 
 
+def compress_settings(options: dict):
+    """The compression settings in a job's options: ``settings`` (from the Compress dialog),
+    or the older ``quality`` (1-100) / ``target_mb``."""
+    from ..services.compression.models import CompressionSettings, Mode
+
+    if "settings" in options:
+        return CompressionSettings.from_dict(options["settings"])
+    if options.get("target_mb"):
+        return CompressionSettings(mode=Mode.TARGET, target_bytes=int(float(options["target_mb"]) * 1024 * 1024))
+    if "quality" in options:
+        return CompressionSettings.from_quality(int(options["quality"]))
+    return CompressionSettings()
+
+
 def _compress(sources: list[Path], options: dict, progress: Progress) -> JobResult:
-    """``quality`` (1-100), or ``target_mb`` to aim for a size, as the CLI's --target-size."""
+    """Images and videos through the compression engine; PDFs, DOCX and ZIP files through
+    their own compressors. Every file gets a measured result for the results window."""
+    from ..services.compression import engine
+    from ..services.compression.models import Cancelled, CancelToken
+
+    settings = compress_settings(options)
+    controls: JobControls | None = options.get("controls")
+    cancel = controls.cancel if controls else CancelToken()
+    status = controls.status if controls else (lambda text: None)
+    results = []
+    total = len(sources)
+    for number, source in enumerate(sources):
+        cancel.next_file()
+        prefix = f"{number + 1} of {total} · {source.name}" if total > 1 else source.name
+
+        def step(done: int, of: int, number: int = number) -> None:
+            progress(number * 1000 + (done * 1000 // of if of else 0), total * 1000)
+
+        def say(text: str, prefix: str = prefix) -> None:
+            status(f"{prefix} · {text}")
+
+        try:
+            if engine.kind_of(source):
+                result = engine.compress_file(source, settings, lambda suffix, s=source: out.output_path(
+                    s, suffix, "Compressed"), step, say, cancel)
+            else:
+                cancel.check()
+                say("compressing")
+                result = _compress_document(source, settings, step)
+        except Cancelled:
+            from ..services.compression.models import CompressionResult
+
+            results += [CompressionResult(s, s.stat().st_size, "cancelled", message="Cancelled.")
+                        for s in sources[number:]]
+            break
+        results.append(result)
+        progress((number + 1) * 1000, total * 1000)
+    outputs = [r.output for r in results if r.output]
+    if len(results) == 1:
+        message = results[0].message
+    else:
+        message = engine.summary(results)
+    return JobResult(outputs, message, results)
+
+
+def _compress_document(source: Path, settings, step: Progress):
+    """A PDF, DOCX or ZIP, by the compressors that existed before the engine, measured the
+    same way."""
+    import time
+
     from ..operations import run_operation
+    from ..services.compression.models import CompressionResult, Mode
 
-    quality = int(options.get("quality", 70))
-    target_mb = options.get("target_mb")
-    target_bytes = float(target_mb) * 1024 * 1024 if target_mb else None
-    messages: list[str] = []
-    unchanged: list[str] = []
-
-    def work(source: Path, step: Progress) -> list[Path]:
-        size = source.stat().st_size
-        if target_bytes and size <= target_bytes:
-            unchanged.append(f"{source.name} is already under {human_size(target_bytes)} ({human_size(size)}), "
-                             "so nothing was changed.")
-            return []
-        target = out.output_path(source, source.suffix, "Compressed")
-        args = SimpleNamespace(command="compress", input=str(source), output=str(target),
-                               quality=quality, target_size_mb=float(target_mb) if target_mb else None)
-        result = run_operation(args, on_progress=step)
-        if target.exists() and target.stat().st_size > size * (1 - _MIN_SAVING):
-            # Already compressed, or nothing in it compresses: a copy would only be clutter.
-            target.unlink()
-            unchanged.append(f"{source.name} is already as small as it gets ({human_size(size)}), "
-                             "so no copy was made.")
-            return []
-        messages.append(result.message)
-        return [target]
-
-    outputs = _each(sources, progress, work)
-    if len(sources) == 1:
-        return JobResult(outputs, (messages or unchanged)[0])
-    summary = f"Compressed {len(outputs)} files"
-    if unchanged:
-        summary += f"; {len(unchanged)} already as small as they get"
-    return JobResult(outputs, summary)
+    started = time.monotonic()
+    size = source.stat().st_size
+    result = CompressionResult(source, size, output_format=source.suffix.lstrip(".").upper(),
+                               codec={".pdf": "FileX PDF", ".docx": "FileX DOCX"}.get(source.suffix.lower(),
+                                                                                       "FileX ZIP"))
+    target_bytes = settings.target_bytes if settings.mode is Mode.TARGET else None
+    if target_bytes and size <= target_bytes:
+        result.status = "kept"
+        result.message = (f"{source.name} is already under {human_size(target_bytes)} ({human_size(size)}), "
+                          "so nothing was changed.")
+        return result
+    quality = {Mode.BALANCED: 70, Mode.MAXIMUM: 45, Mode.HIGH: 85, Mode.LOSSLESS: 100,
+               Mode.CUSTOM: settings.custom_quality}.get(settings.mode, 70)
+    target = out.output_path(source, source.suffix, "Compressed")
+    args = SimpleNamespace(command="compress", input=str(source), output=str(target), quality=quality,
+                           target_size_mb=target_bytes / 1024 / 1024 if target_bytes else None)
+    try:
+        run_operation(args, on_progress=step)
+    except Exception as exc:  # reported in the results, like any other file
+        target.unlink(missing_ok=True)
+        result.status, result.message = "failed", str(exc)[:400] or exc.__class__.__name__
+        return result
+    result.seconds = round(time.monotonic() - started, 2)
+    written = target.stat().st_size if target.exists() else size
+    if written > size * (1 - _MIN_SAVING):
+        # Already compressed, or nothing in it compresses: a copy would only be clutter.
+        target.unlink(missing_ok=True)
+        result.status = "kept"
+        result.message = f"{source.name} is already as small as it gets ({human_size(size)}), so no copy was made."
+        return result
+    result.output, result.output_size = target, written
+    result.target_met = written <= target_bytes if target_bytes else None
+    result.message = f"{source.name}: {human_size(size)} → {human_size(written)} ({result.percent}% smaller)"
+    return result
 
 
 def _combine(suffix: str):

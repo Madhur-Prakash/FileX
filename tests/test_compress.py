@@ -84,8 +84,8 @@ class ImageCompressionTests(unittest.TestCase):
         target = self.tmp / "shot small.png"
         compress_image(source, target, quality=85)
         with Image.open(source) as a, Image.open(target) as b:
-            self.assertEqual(b.mode, "RGB")
-            self.assertTrue(np.array_equal(np.asarray(a), np.asarray(b)))
+            # 2.0: OxiPNG may store it as a palette when it has under 256 colours, losslessly
+            self.assertTrue(np.array_equal(np.asarray(a), np.asarray(b.convert("RGB"))))
 
     def test_png_balanced_reduces_colours_and_still_looks_the_same(self) -> None:
         image = _photo()
@@ -179,11 +179,13 @@ class CompressOnTheWheelTests(unittest.TestCase):
             self.assertIn("compress", self.ids([name]), name)
         self.assertIn("compress", self.ids(["a.jpg", "b.png"]))
 
-    def test_not_offered_for_gif_and_ico(self) -> None:
-        for name in ("a.gif", "a.ico"):
-            self.assertNotIn("compress", self.ids([name]), name)
-        self.assertNotIn("compress", self.ids(["a.jpg", "b.gif"]))
-        self.assertNotIn("compress", self.ids(["a.jpg", "b.ico", "c.pdf"]))
+    def test_offered_for_gif_ico_and_bmp_too(self) -> None:
+        # 2.0: the compression engine re-encodes GIFs (FFmpeg palettes), stores icons as
+        # optimised PNG entries, and saves BMPs as PNG or JPEG
+        for name in ("a.gif", "a.ico", "a.bmp"):
+            self.assertIn("compress", self.ids([name]), name)
+        self.assertIn("compress", self.ids(["a.jpg", "b.gif"]))
+        self.assertIn("compress", self.ids(["a.jpg", "b.ico", "c.pdf"]))
 
 
 def _ffmpeg_with(*encoders: str) -> bool:

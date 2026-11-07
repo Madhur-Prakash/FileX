@@ -5,19 +5,53 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased](https://github.com/Madhur-Prakash/FileX/compare/v1.0.0...HEAD)
+## [2.0.0](https://github.com/Madhur-Prakash/FileX/compare/v1.0.0...v2.0.0) - 2026-11-07
+
+A new compression engine for images and videos, and a new light look for the desktop app.
 
 ### Added
 
+- **A compression engine for images and videos**, shared by the desktop app, the CLI and ZIP and DOCX compression (`src/filex/services/compression/`).
+  - **Six modes** in the Compress dialog:
+    - Balanced (recommended)
+    - Maximum compression
+    - High quality
+    - Lossless
+    - **Custom quality**: your own 10-100 slider, for images and videos alike
+    - **Fit under** a size: the best quality that fits, checked on the file actually written. When the size can't be reached at acceptable quality, FileX says so, and how big the file needs to be.
+  - **Advanced settings:**
+    - Images: output format (Automatic, Original, JPEG, WebP, AVIF, JPEG XL, PNG), lossy or lossless, quality, effort, and keeping EXIF details, colour profile, transparency, orientation and resolution.
+    - Videos: codec (H.264, H.265/HEVC, AV1, VP9, or keep the stream without re-encoding), container (MP4, MKV, WebM, MOV), CRF quality, speed, resolution up to 4K or your own, frame rate, audio (keep, AAC, Opus, remove) and bitrate, and hardware (CPU or NVIDIA GPU).
+    - The quality limits.
+    - Your choices are remembered.
+  - **Image encoders:**
+    - OxiPNG (new dependency: `pyoxipng`, MIT) for lossless PNG.
+    - libwebp, libavif and libheif.
+    - FFmpeg palettes for GIF.
+    - Optimised PNG entries for icons.
+    - Deflate or JPEG inside TIFF.
+    - Optional when installed: pngquant for PNG palettes, jpegtran for lossless JPEG, and `cjxl` for JPEG XL, including lossless JPEG recompression.
+    - BMP is saved as PNG or JPEG.
+  - **Video encoders:** x264, x265, SVT-AV1, libaom AV1, VP9, and NVIDIA NVENC for H.264, HEVC and AV1. Each is found and, for GPUs, tried on the machine before it's offered.
+  - **A quality check:** after compressing, FileX measures how alike the copy is to the original and keeps it only if it passes. It uses SSIM and PSNR for images, and VMAF, SSIM and PSNR for videos. Quality is raised automatically when needed.
+  - **A results window** (Details on the card): for each file, the measured size before and after, the space saved, format and codec, time, metadata, quality scores, and a before and after preview.
+  - **While compressing:** a status line (which file, which pass), **Cancel**, and **Skip file** for several files.
+- CLI: `filex compress --mode balanced|maximum|high|lossless`, `--format` (image output format) and `--video-codec`.
 - `SECURITY.md`: how to report a security problem privately, and how FileX treats your files, passwords and settings. The README links to it.
 - Screenshots of the desktop app in the README.
 
-### Security
-
-- **Lock now encrypts with AES-256.** It used to use RC4-128, which is obsolete and weak. Applies to the CLI's `filex lock` and the desktop app's Lock. PDFs locked by older versions keep their RC4 encryption: unlock them and lock them again to upgrade.
-
 ### Changed
 
+- **Video quality is set by CRF (CQ on NVIDIA), not by a share of the original bitrate.** The same CRF means different quality on different encoders, so each has its own values. They were measured on a real clip to give about the same VMAF on every encoder.
+- **Video:**
+  - The codec follows the source. HEVC (iPhones and most phones) stays 10-bit HEVC, tagged so Apple devices play it. AV1 videos aren't re-encoded for nothing.
+  - Rotation is applied so copies play upright. Resolutions name the short side, so 1080p portrait video is 1080×1920.
+  - Audio is copied when the container can hold it. HDR is kept with HEVC and AV1, and tone-mapped for H.264, whose output is 8-bit 4:2:0 so it plays everywhere.
+- **Fit under a size, for video:** two-pass encoding where the encoder supports it, then the file is measured and encoded again if it came out too big. It may lower the resolution only when you allow it.
+- **Fit under a size, for images:** a binary search for the highest quality that fits. It may scale down only when you allow it.
+- **Compress now works on every image FileX reads:** HEIC, AVIF, GIF, ICO and BMP too. It used to fail on HEIC and AVIF.
+- **Compression writes through a temporary file** and renames it into place only when complete. A cancelled or failed job leaves nothing behind.
+- The installer also bundles `ffprobe.exe`, and the libjxl and jpegtran tools when the build machine has them.
 - **A new look for the desktop app, "Daylight":** a light theme in place of the dark blue-grey and cyan one. Surfaces are warm paper white and text is near-black, like a native Windows 11 app, with raspberry as the accent. The windows' title bars are light too, even when Windows is in dark mode.
   - The wheel is a white disc. Tool icons are raspberry, and option names are dark. The option under the file fills with a raspberry-to-coral gradient, and the hub has a raspberry rim.
   - Main buttons are a raspberry-to-coral gradient; checkboxes, radio buttons, sliders, selections and section labels are raspberry. The tick on a "saved" card is green.
@@ -25,18 +59,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - The editors show pictures on a light canvas and checkerboard.
   - In the settings window, the how-to card shows the Ctrl key lit in raspberry.
 
+### Security
+
+- **Lock now encrypts with AES-256.** It used to use RC4-128, which is obsolete and weak. Applies to the CLI's `filex lock` and the desktop app's Lock. PDFs locked by older versions keep their RC4 encryption: unlock them and lock them again to upgrade.
+
 ### Fixed
 
-- **Compressing a photo keeps its EXIF details, colour profile and XMP.** They used to be dropped, including the rotation flag, so a portrait phone photo could come out sideways and colours could shift. Applies to JPEG, WebP, PNG, HEIC and AVIF, and to images re-encoded inside DOCX and ZIP files.
-- **Compress works on HEIC and AVIF images.** It was offered on the wheel but always failed. GIF and ICO no longer offer Compress, since re-encoding them in their own format gains nothing.
-- **The PNG quality levels now make a difference.** The level used to be ignored, and every PNG was compressed losslessly the same way.
-  - High quality stays lossless.
-  - Balanced and Smaller reduce the colours to 256 or 128, the way pngquant and TinyPNG do. The result is dithered so gradients stay smooth, and the image's main colours are kept exact.
-  - The reduced version is kept only when it still looks the same and is smaller than the lossless one. Images with soft transparency stay lossless.
-- **Phone videos keep their quality when compressed.**
-  - HEVC (what iPhones record), AV1 and VP9 now stay HEVC in MP4, MOV and MKV. They used to become H.264 at a share of their bitrate, which looks much worse than the share suggests. The HEVC copy is tagged so Apple devices play it.
-  - If ffmpeg has no x265, H.264 gets half as much bitrate again.
-  - H.264 output is now 8-bit 4:2:0, so 10-bit HDR phone videos play everywhere.
+- **Compressing a photo keeps its EXIF details, colour profile and XMP.** They used to be dropped, including the rotation flag, so a portrait phone photo could come out sideways and colours could shift.
+- **The PNG quality levels now make a difference.** They used to be ignored: every PNG was compressed losslessly the same way.
 - **Compressing an animated WebP or PNG keeps every frame.** It used to keep only the first.
 - **Unlock works on AES-encrypted PDFs**, which most PDF tools make today. It used to fail with an error about a missing `cryptography` package, which FileX doesn't install.
 - **Lock keeps the whole document**, including bookmarks and document properties such as the title and author. It used to copy only the pages.

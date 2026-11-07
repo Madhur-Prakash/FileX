@@ -5,8 +5,9 @@
 ;   1. installs FileX's Python requirements and PyInstaller into the Python below,
 ;   2. downloads the background-removal model once, so Remove BG works offline,
 ;   3. builds FileX.exe with PyInstaller (FileX.spec) into build\dist\FileX,
-;   4. packs it, with ffmpeg and Tesseract OCR when they are found on this machine,
-;      into FileX-Setup-<version>.exe in this folder.
+;   4. packs it, with ffmpeg (and ffprobe), Tesseract OCR and the JPEG XL and jpegtran
+;      tools when they are found on this machine, into FileX-Setup-<version>.exe here.
+;      pngquant is never bundled: it is GPL. FileX uses it only if the user installs it.
 ; The first compile takes several minutes. Each step writes its output to a log in
 ; build\ (pip.log, model.log, pyinstaller.log), named in the error if a step fails.
 ;
@@ -15,6 +16,8 @@
 ;   BuildApp     0 = package the existing build\dist   default: 1
 ;   FfmpegExe    ffmpeg.exe to bundle ("" = none)      default: found automatically
 ;   TesseractDir Tesseract-OCR folder to bundle        default: found automatically
+;   JxlDir       folder with cjxl.exe and djxl.exe     default: found on PATH (libjxl, BSD)
+;   JpegtranExe  jpegtran.exe to bundle                 default: found on PATH (libjpeg-turbo)
 
 ; Python as registered by its installer (PEP 514): never a virtual environment that
 ; happens to be first on PATH. Per-user installs are checked before all-users ones.
@@ -118,6 +121,15 @@
     #define TesseractDir ""
   #endif
 #endif
+#ifndef JxlDir
+  #define JxlDir ""
+  #if FileSearch("cjxl.exe", GetEnv("PATH")) != ""
+    #define JxlDir ExtractFileDir(FileSearch("cjxl.exe", GetEnv("PATH")))
+  #endif
+#endif
+#ifndef JpegtranExe
+  #define JpegtranExe FileSearch("jpegtran.exe", GetEnv("PATH"))
+#endif
 #if FfmpegExe == ""
   #pragma warning "ffmpeg not found: the installed FileX will need ffmpeg installed separately for video and audio."
 #endif
@@ -165,6 +177,17 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#BuildDir}\dist\FileX\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 #if FfmpegExe != ""
 Source: "{#FfmpegExe}"; DestDir: "{app}\tools\ffmpeg"; Flags: ignoreversion
+; ffprobe reads a video's codec, size, rotation and HDR before compressing it
+Source: "{#ExtractFilePath(FfmpegExe)}ffprobe.exe"; DestDir: "{app}\tools\ffmpeg"; Flags: ignoreversion skipifsourcedoesntexist
+#endif
+#if JxlDir != ""
+Source: "{#JxlDir}\cjxl.exe"; DestDir: "{app}\tools\jxl"; Flags: ignoreversion
+Source: "{#JxlDir}\djxl.exe"; DestDir: "{app}\tools\jxl"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#JxlDir}\*.dll"; DestDir: "{app}\tools\jxl"; Flags: ignoreversion skipifsourcedoesntexist
+#endif
+#if JpegtranExe != ""
+Source: "{#JpegtranExe}"; DestDir: "{app}\tools\jpegtran"; Flags: ignoreversion
+Source: "{#ExtractFilePath(JpegtranExe)}*.dll"; DestDir: "{app}\tools\jpegtran"; Flags: ignoreversion skipifsourcedoesntexist
 #endif
 #if TesseractDir != ""
 Source: "{#TesseractDir}\tesseract.exe"; DestDir: "{app}\tools\tesseract"; Flags: ignoreversion

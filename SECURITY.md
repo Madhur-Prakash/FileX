@@ -17,8 +17,8 @@ Security fixes go into the latest release.
 
 | Version | Supported |
 |---------|-----------|
-| 1.0.x (CLI and Windows desktop app) | Yes |
-| 0.x | No. Please update. |
+| 2.0.x (CLI and Windows desktop app) | Yes |
+| 1.0.x and 0.x | No. Please update. |
 
 ## Reporting a vulnerability
 
@@ -79,20 +79,22 @@ Some options call other programs:
 
 | Program | Used for |
 |---------|----------|
-| ffmpeg | video and audio |
+| ffmpeg and ffprobe | video and audio, GIF re-encoding |
 | Tesseract | OCR |
 | Microsoft Word / Excel, or LibreOffice | Word and Excel to PDF |
 | ImageMagick | the CLI's favicon command |
+| cjxl / djxl, jpegtran, pngquant (optional) | JPEG XL, lossless JPEG, PNG palettes |
 
-- FileX starts ffmpeg, Tesseract, LibreOffice and ImageMagick directly, with file paths as separate arguments. Nothing goes through a command shell, so file names can't inject commands. Word and Excel are driven through their automation interface.
+- FileX starts these programs directly, with file paths as separate arguments. Nothing goes through a command shell, so file names can't inject commands. Word and Excel are driven through their automation interface.
 - FileX uses whichever copy it finds, in this order:
   1. the path you set (`filex config set`, or **Locate…** in the desktop app);
   2. an environment variable;
   3. `PATH`;
   4. a standard install location.
 
-  Only point FileX at programs you trust: it runs them with your permissions.
-- The installer bundles the ffmpeg and Tesseract found on the machine that built it.
+  The optional image tools are looked for in the installed app's `tools` folder, then in `CJXL_PATH`, `DJXL_PATH`, `JPEGTRAN_PATH` or `PNGQUANT_PATH`, then on `PATH`. Only point FileX at programs you trust: it runs them with your permissions.
+- The installer bundles the ffmpeg, ffprobe and Tesseract found on the machine that built it, and the cjxl, djxl and jpegtran tools when it has them. pngquant is GPL, so FileX never bundles it: it uses a copy only if you installed one.
+- Compression writes to a hidden temporary file beside the result and renames it into place only when it's complete; the original is only ever read.
 
 ## Opening files from strangers
 

@@ -160,8 +160,8 @@ def _pdf_actions(path: Path | None) -> list[Action]:
 
 
 def _image_compress(suffixes: set[str]) -> Action | None:
-    """Compress for images with these suffixes, or None if any of them cannot be compressed
-    in its own format (GIF, ICO)."""
+    """Compress for images with these suffixes, or None if the compressor doesn't take one of
+    them; greyed out when HEIC or AVIF support is missing."""
     if not suffixes or not suffixes <= COMPRESSIBLE_EXTS:
         return None
     if suffixes & {".heic", ".heif"} and not heif_supported():

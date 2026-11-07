@@ -10,7 +10,7 @@ from typing import Callable
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 
 from ..exceptions import ConvertXError
-from .jobs import JobResult, Progress
+from .jobs import JobControls, JobResult, Progress
 from .toast import ToastStack
 
 _log = logging.getLogger(__name__)
@@ -18,6 +18,7 @@ _log = logging.getLogger(__name__)
 
 class _Signals(QObject):
     progress = Signal(int, int)
+    status = Signal(str)
     finished = Signal(object)
     failed = Signal(str)
 
@@ -59,15 +60,26 @@ class Runner(QObject):
         self._pool.setMaxThreadCount(2)
         self._live: set[_Signals] = set()
 
-    def submit(self, title: str, work: Callable[[Progress], JobResult]) -> None:
+    def submit(self, title: str, work: Callable[[Progress], JobResult], controls: JobControls | None = None) -> None:
         toast = self._toasts.start(title)
         signals = _Signals()
         self._live.add(signals)
         signals.progress.connect(toast.set_progress)
+        if controls is not None:  # a job that reports what it's doing and can be stopped
+            controls.status = signals.status.emit  # safe from the worker thread: queued to the UI
+            signals.status.connect(toast.set_status)
+            toast.allow_cancel(controls.cancel.cancel, controls.cancel.skip if controls.batch else None)
 
         def finished(result: JobResult) -> None:
+            if result.details:
+                from . import compress_results
+
+                details = result.details
+                toast.set_details(lambda: compress_results.show(details))
             if result.outputs:
                 toast.succeed(result.message, result.outputs)
+            elif result.details and all(r.status == "failed" for r in result.details):
+                toast.fail(result.message)
             else:  # nothing to show, e.g. a file that was already as small as it gets
                 toast.note(result.message)
             self.completed.emit(result)

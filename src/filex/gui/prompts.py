@@ -1,5 +1,5 @@
 """Small questions some options need before they run: a password, watermark text, a page
-count, how much to compress, a background colour."""
+count, how to compress (its own dialog, in compress_dialog), a background colour."""
 
 from __future__ import annotations
 
@@ -7,11 +7,9 @@ from pathlib import Path
 
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QDialog, QDialogButtonBox, QDoubleSpinBox,
-                               QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QSpinBox,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QDialog, QDialogButtonBox, QFormLayout,
+                               QHBoxLayout, QLabel, QLineEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
-from ..utils import human_size
 from . import shell, theme
 from .editors.base import LabeledSlider
 
@@ -104,37 +102,11 @@ def ask_split(paths: list[Path], parent: QWidget | None = None) -> dict | None:
     return {"chunk": chunk.value()} if dialog.exec() == QDialog.DialogCode.Accepted else None
 
 
-COMPRESS_LEVELS = [("Balanced (recommended)", 70), ("Smaller files, lower quality", 45), ("High quality", 85)]
-
-
 def ask_compress(paths: list[Path], parent: QWidget | None = None) -> dict | None:
-    size = sum(path.stat().st_size for path in paths if path.is_file())
-    names = paths[0].name if len(paths) == 1 else f"{len(paths)} files"
-    dialog = _Prompt("Compress", f"How small should {names} get? ({human_size(size)} now)", parent)
-    group = QButtonGroup(dialog)
-    choices: list[tuple[QRadioButton, int]] = []
-    for index, (label, quality) in enumerate(COMPRESS_LEVELS):
-        button = QRadioButton(label)
-        button.setChecked(index == 0)
-        group.addButton(button)
-        dialog.form.addRow(button)
-        choices.append((button, quality))
-    target_button = QRadioButton("Fit under")
-    group.addButton(target_button)
-    # Small files get their target in KB: "0.07 MB" means nothing to most people.
-    unit = 1024 if size < 1024 * 1024 else 1024 * 1024
-    target = QDoubleSpinBox()
-    target.setDecimals(0 if unit == 1024 else 2)
-    target.setRange(5 if unit == 1024 else 0.05, 100_000_000 if unit == 1024 else 100_000)
-    target.setSuffix(" KB" if unit == 1024 else " MB")
-    target.setValue(max(target.minimum(), round(size / unit / 2, target.decimals())) if size else 1.0)
-    target.valueChanged.connect(lambda _: target_button.setChecked(True))
-    dialog.form.addRow(target_button, target)
-    if dialog.exec() != QDialog.DialogCode.Accepted:
-        return None
-    if target_button.isChecked():
-        return {"target_mb": target.value() * unit / (1024 * 1024)}
-    return {"quality": next(quality for button, quality in choices if button.isChecked())}
+    """The Compress dialog (modes and Advanced settings): see compress_dialog."""
+    from .compress_dialog import ask_compress as dialog
+
+    return dialog(paths, parent)
 
 
 BACKGROUND_COLORS = ["#ffffff", "#000000", "#f2f2f2", "#ef476f", "#ffd166", "#06d6a0", "#118ab2", "#8338ec"]

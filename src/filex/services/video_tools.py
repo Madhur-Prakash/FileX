@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-import tempfile
 from pathlib import Path
 from typing import Callable
 
@@ -114,29 +113,6 @@ def _has_encoder(ffmpeg: str, name: str) -> bool:
     return name in _ENCODERS[ffmpeg]
 
 
-# HEVC, AV1 and VP9 need far less bitrate than H.264 for the same picture. Phones (iPhones
-# above all) record HEVC, so re-encoding one as H.264 at a share of its bitrate looks much
-# worse than the share suggests.
-_EFFICIENT_CODECS = {"hevc", "av1", "vp9"}
-_HEVC_CONTAINERS = {".mp4", ".m4v", ".mov", ".mkv"}
-_H264_EXTRA = 1.5  # H.264 needs about half as much bitrate again to match them
-
-
-def _video_encoder(ffmpeg: str, source_codec: str, suffix: str) -> tuple[list[str], float]:
-    """Encoder arguments for the smaller copy, and how much of the source's bitrate it needs
-    for the same share of quality."""
-    if suffix == ".webm":
-        return ["-c:v", "libvpx-vp9"], 1.0
-    efficient = source_codec in _EFFICIENT_CODECS
-    if efficient and suffix in _HEVC_CONTAINERS and _has_encoder(ffmpeg, "libx265"):
-        args = ["-c:v", "libx265", "-preset", "medium", "-x265-params", "log-level=error"]
-        if suffix != ".mkv":
-            args += ["-tag:v", "hvc1"]  # how Apple's players recognise HEVC
-        return args, 1.0
-    # 8-bit: 10-bit H.264 (what a 10-bit HDR phone video would otherwise become) plays almost nowhere
-    return ["-c:v", "libx264", "-preset", "slow", "-pix_fmt", "yuv420p"], _H264_EXTRA if efficient else 1.0
-
-
 def compress_video(
     input_path: Path,
     output_path: Path,
@@ -144,71 +120,31 @@ def compress_video(
     on_progress: Callable[[int, int], None] | None = None,
     video_bps: int | None = None,
 ) -> None:
-    """Re-encode at quality% of the original bitrate, or at exactly ``video_bps`` (to fit a
-    size). HEVC stays HEVC where the container allows; see ``_video_encoder``."""
-    ffmpeg = _find_ffmpeg()
-    suffix = output_path.suffix.lower()
-    is_webm = suffix == ".webm"
-    acodec = "libopus" if is_webm else "aac"
+    """Re-encode a video at ``quality`` on the shared 10-100 scale, or to an average of
+    ``video_bps`` (see ``services.compression``). Always leaves a file at ``output_path``: the
+    original's bytes when no smaller copy could be made in the same container."""
+    import shutil
 
-    duration_ms, orig_video_bps, orig_audio_bps = _probe_video_info(input_path, ffmpeg)
-    encoder, bitrate_factor = _video_encoder(ffmpeg, _probe_video_codec(input_path, ffmpeg), suffix)
+    from .compression import engine
+    from .compression.models import CompressionSettings, Mode
 
-    cmd = [
-        ffmpeg,
-        "-i", str(input_path),
-        "-map", "0:v:0",
-        "-map", "0:a:0?",
-        *encoder,
-    ]
+    settings = CompressionSettings.from_quality(quality)
+    settings.check.enabled = False
+    if video_bps:
+        duration_ms, _, audio_bps = _probe_video_info(input_path, _find_ffmpeg())
+        seconds = max(duration_ms / 1000, 0.1)
+        settings.mode = Mode.TARGET
+        settings.target_bytes = int((video_bps + (audio_bps or 128_000)) * seconds / 8 / 0.97)
+    final = output_path
 
-    if video_bps or orig_video_bps > 0:
-        # Bitrate-based: target quality% of original → output is always smaller
-        target_video_bps = video_bps or max(50_000, int(orig_video_bps * quality / 100 * bitrate_factor))
-        target_audio_bps = max(32_000, min(128_000, int((orig_audio_bps or 128_000) * quality / 100)))
-        cmd += ["-b:v", str(target_video_bps)]
-    else:
-        # Probe failed - fall back to CRF (no size guarantee)
-        crf = round(40 - (quality - 1) * 22 / 99)
-        target_audio_bps = 96_000 if quality < 70 else 128_000
-        if is_webm:
-            cmd += ["-b:v", "0", "-crf", str(crf)]
-        elif "libx265" in encoder:
-            cmd += ["-crf", str(min(51, crf + 5))]  # x265's scale sits about 5 above x264's for the same look
-        else:
-            cmd += ["-crf", str(crf)]
+    def output_for(suffix: str) -> Path:
+        return final if suffix == final.suffix.lower() else final.with_suffix(suffix)
 
-    cmd += ["-c:a", acodec, "-b:a", str(target_audio_bps)]
-
-    if quality < 50:
-        cmd += ["-vf", "scale=-2:'min(720,ih)'"]
-
-    if suffix in (".mp4", ".m4v"):
-        cmd += ["-movflags", "+faststart"]
-
-    cmd += ["-y", str(output_path)]
-
-    if on_progress:
-        total_ms = duration_ms or 1
-        progress_cmd = [ffmpeg, "-progress", "pipe:1", "-nostats"] + cmd[1:]
-        with tempfile.TemporaryFile(mode="w+", suffix=".log") as stderr_tmp:
-            proc = subprocess.Popen(progress_cmd, stdout=subprocess.PIPE, stderr=stderr_tmp, text=True,
-                                    creationflags=NO_WINDOW)
-            for line in proc.stdout:  # type: ignore[union-attr]
-                if line.startswith("out_time_ms="):
-                    try:
-                        # ffmpeg names this field "ms" but the value is in microseconds
-                        current_ms = max(0, int(line.split("=")[1].strip())) // 1000
-                        on_progress(current_ms, total_ms)
-                    except ValueError:
-                        pass
-            proc.stdout.close()  # type: ignore[union-attr]
-            proc.wait()
-            if proc.returncode != 0:
-                stderr_tmp.seek(0)
-                raise RuntimeError(f"ffmpeg error:\n{stderr_tmp.read()[-800:]}")
-        on_progress(total_ms, total_ms)
-    else:
-        result = subprocess.run(cmd, capture_output=True, text=True, creationflags=NO_WINDOW)
-        if result.returncode != 0:
-            raise RuntimeError(f"ffmpeg error:\n{result.stderr[-800:]}")
+    progress = (lambda done, total: on_progress(done, total)) if on_progress else None
+    result = engine.compress_file(input_path, settings, output_for, progress)
+    if result.status == "failed":
+        raise RuntimeError(result.message)
+    if result.output is None or result.output != final:
+        if result.output is not None:  # another container: not what the caller asked for
+            result.output.unlink(missing_ok=True)
+        shutil.copyfile(input_path, final)

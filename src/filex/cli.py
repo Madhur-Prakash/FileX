@@ -44,14 +44,20 @@ def build_parser() -> argparse.ArgumentParser:
     split_parser.set_defaults(command="split")
 
     compress_parser = subparsers.add_parser("compress", aliases=["cmp"], help="Reduce file size of a PDF, image, DOCX, video, or ZIP")
-    compress_parser.add_argument("input", help="PDF, image (JPEG/PNG/WebP/BMP/TIFF), DOCX, video (MP4/MOV/AVI/MKV…), or ZIP file to compress")
+    compress_parser.add_argument("input", help="PDF, image (JPEG/PNG/WebP/AVIF/HEIC/GIF/TIFF/BMP/ICO), DOCX, video (MP4/MOV/MKV/WebM…), or ZIP file to compress")
     compress_parser.add_argument("-o", "--output", help="Output file path")
     compress_mode = compress_parser.add_mutually_exclusive_group()
     compress_mode.add_argument("--quality", type=int, default=85, metavar="1-100",
                                help="Image quality for lossy compression (default: 85; 100 = structure-only, no image re-encoding)")
+    compress_mode.add_argument("--mode", choices=["balanced", "maximum", "high", "lossless"],
+                               help="A preset instead of a number: balanced, maximum (compression), high (quality) or lossless")
     compress_mode.add_argument("--target-size", dest="target_size_mb", type=float, metavar="MB",
                                help="Compress to fit within this size in MB (e.g. 20). Auto-selects settings; mutually exclusive with --quality")
-    compress_parser.set_defaults(command="compress", target_size_mb=None)
+    compress_parser.add_argument("--format", dest="image_format", choices=["auto", "original", "jpeg", "webp", "avif", "jxl", "png"],
+                                 help="Images: output format (default: auto, which keeps the format unless it has no compression of its own)")
+    compress_parser.add_argument("--video-codec", dest="video_codec", choices=["auto", "copy", "h264", "hevc", "av1", "vp9"],
+                                 help="Videos: codec (default: auto, which keeps the source's codec family)")
+    compress_parser.set_defaults(command="compress", target_size_mb=None, mode=None, image_format=None, video_codec=None)
 
     excel_parser = subparsers.add_parser("excel-to-pdf", aliases=["etp"], help="Convert Excel workbooks to PDF")
     excel_parser.add_argument("input", help="Excel workbook to convert")

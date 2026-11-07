@@ -69,14 +69,28 @@ class Toast(QWidget):
         self._open.clicked.connect(lambda: self._outputs and shell.open_path(self._outputs[0]))
         self._reveal = QPushButton("Show in folder")
         self._reveal.clicked.connect(lambda: self._outputs and shell.reveal(self._outputs[0]))
+        self._details = QPushButton("Details")
+        self._details.hide()
         buttons = QHBoxLayout()
         buttons.addStretch()
+        buttons.addWidget(self._details)
         buttons.addWidget(self._reveal)
         buttons.addWidget(self._open)
         self._buttons = QWidget()
         self._buttons.setLayout(buttons)
         buttons.setContentsMargins(0, 4, 0, 0)
         self._buttons.hide()
+        # while working: stop the job, or skip the file it is on
+        self._skip = QPushButton("Skip file")
+        self._stop = QPushButton("Cancel")
+        controls = QHBoxLayout()
+        controls.addStretch()
+        controls.addWidget(self._skip)
+        controls.addWidget(self._stop)
+        controls.setContentsMargins(0, 2, 0, 0)
+        self._controls = QWidget()
+        self._controls.setLayout(controls)
+        self._controls.hide()
 
         header = QHBoxLayout()
         header.addWidget(self._badge, 0, Qt.AlignmentFlag.AlignTop)
@@ -88,6 +102,7 @@ class Toast(QWidget):
         layout.addLayout(header)
         layout.addWidget(self._message)
         layout.addWidget(self._progress)
+        layout.addWidget(self._controls)
         layout.addWidget(self._buttons)
 
         self._linger = QTimer(self, singleShot=True, interval=_LINGER_MS, timeout=self.dismiss)
@@ -102,8 +117,34 @@ class Toast(QWidget):
             self._progress.setRange(0, 1000)
             self._progress.setValue(min(1000, done * 1000 // total))
 
+    def set_status(self, text: str) -> None:
+        """What the job is doing right now (which file, which pass)."""
+        if self._state != "working":
+            return
+        shown = self._message.isVisible()
+        self._message.setText(_breakable(text))
+        if not shown:
+            self._message.show()
+            self._relayout()
+
+    def allow_cancel(self, cancel, skip=None) -> None:
+        """Offer Cancel (and Skip file, for a batch) while the job runs."""
+        self._stop.clicked.connect(lambda: (cancel(), self._stop.setEnabled(False), self._stop.setText("Cancelling…")))
+        if skip is None:
+            self._skip.hide()
+        else:
+            self._skip.clicked.connect(skip)
+        self._controls.show()
+        self._relayout()
+
+    def set_details(self, show) -> None:
+        """A Details button that opens the full results."""
+        self._details.clicked.connect(show)
+        self._details.show()
+
     def succeed(self, message: str, outputs: list[Path]) -> None:
         self._state = "done"
+        self._controls.hide()
         self._outputs = [p for p in outputs if p.exists()]
         self._badge.setText("\ue73e")  # check
         self._badge.setStyleSheet(f"color: {theme.SUCCESS.name()};")
@@ -118,26 +159,42 @@ class Toast(QWidget):
                 self._open.clicked.disconnect()
                 self._open.clicked.connect(lambda: shell.open_path(self._outputs[0].parent))
             self._buttons.show()
+        elif not self._details.isHidden():
+            self._open.hide()
+            self._reveal.hide()
+            self._buttons.show()
         self._relayout()
         self._linger.start()
 
     def fail(self, message: str) -> None:
         self._state = "failed"
+        self._controls.hide()
         self._badge.setText("\ue783")  # error
         self._badge.setStyleSheet(f"color: {theme.DANGER.name()};")
         self._title.setText("That didn't work")
         self._message.setText(_breakable(message))
         self._message.show()
+        if not self._details.isHidden():
+            self._open.hide()
+            self._reveal.hide()
+            self._buttons.show()
         self._progress.hide()
         self._relayout()
 
     def note(self, title: str, message: str = "") -> None:
         self._state = "done"
+        self._controls.hide()
         self._badge.setText("\ue946")
         self._title.setText(_breakable(title))
         if message:
             self._message.setText(_breakable(message))
             self._message.show()
+        else:
+            self._message.hide()  # it held the job's status line
+        if not self._details.isHidden():  # nothing to open, but the details are worth a look
+            self._open.hide()
+            self._reveal.hide()
+            self._buttons.show()
         self._progress.hide()
         self._relayout()
         self._linger.start()

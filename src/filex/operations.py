@@ -16,9 +16,8 @@ from .converter import convert
 from .services.archive_tools import ARCHIVE_EXTS, compress_zip
 from .services.background_tools import change_background, remove_background
 from .services.favicon_tools import generate_favicon
-from .services.image_tools import (COMPRESSIBLE_EXTS, compress_docx, compress_image, convert_image, images_to_docx,
-                                   images_to_pdf)
-from .services.video_tools import VIDEO_EXTS, compress_video
+from .services.image_tools import COMPRESSIBLE_EXTS, compress_docx, convert_image, images_to_docx, images_to_pdf
+from .services.video_tools import VIDEO_EXTS
 from .services.ocr import extract_text_from_image
 from .services.pdf_tools import compress_pdf, extract_pdf_text, lock_pdf, merge_pdfs, split_pdf, unlock_pdf
 
@@ -72,41 +71,67 @@ def _compress_to_target_size(
     target_bytes: int,
     on_progress: Callable[[int, int], None] | None,
 ) -> int:
-    """Compress source towards target_bytes. Returns achieved output size in bytes."""
-    if suffix in VIDEO_EXTS:
-        from .services.video_tools import _find_ffmpeg, _probe_video_info
+    """Compress a PDF, DOCX or ZIP towards target_bytes (images and videos go through the
+    compression engine). Returns achieved output size in bytes."""
+    for quality in _quality_steps(suffix, source.stat().st_size, target_bytes):
+        if suffix == ".pdf":
+            compress_pdf(source, output_path, quality=quality, on_progress=on_progress)
+        elif suffix == ".docx":
+            compress_docx(source, output_path, quality=quality, on_progress=on_progress)
+        elif suffix in ARCHIVE_EXTS:
+            compress_zip(source, output_path, quality=quality, on_progress=on_progress)
 
-        ffmpeg = _find_ffmpeg()
-        duration_ms, orig_video_bps, orig_audio_bps = _probe_video_info(source, ffmpeg)
-        duration_s = duration_ms / 1000
-
-        target_video_bps = None
-        if duration_s > 0 and orig_video_bps > 0:
-            # Reserve a fixed audio budget, give the rest to video
-            target_audio_bps = max(32_000, min(128_000, orig_audio_bps or 128_000))
-            target_total_bps = int((target_bytes * 8) / duration_s)
-            target_video_bps = max(50_000, target_total_bps - target_audio_bps)
-            quality = max(1, min(99, int(target_video_bps * 100 / orig_video_bps)))
-        else:
-            quality = 50
-
-        compress_video(source, output_path, quality=quality, on_progress=on_progress, video_bps=target_video_bps)
-
-    else:
-        for quality in _quality_steps(suffix, source.stat().st_size, target_bytes):
-            if suffix == ".pdf":
-                compress_pdf(source, output_path, quality=quality, on_progress=on_progress)
-            elif suffix in COMPRESSIBLE_EXTS:
-                compress_image(source, output_path, quality=quality, on_progress=on_progress)
-            elif suffix == ".docx":
-                compress_docx(source, output_path, quality=quality, on_progress=on_progress)
-            elif suffix in ARCHIVE_EXTS:
-                compress_zip(source, output_path, quality=quality, on_progress=on_progress)
-
-            if output_path.stat().st_size <= target_bytes:
-                break
+        if output_path.stat().st_size <= target_bytes:
+            break
 
     return output_path.stat().st_size
+
+
+def compression_settings(args: SimpleNamespace):
+    """The engine's settings from the CLI's flags (--quality, --mode, --target-size, --format,
+    --video-codec), so the CLI and the desktop app compress alike."""
+    from .services.compression.models import CompressionSettings, ImageFormat, Mode, VideoCodec
+
+    target_mb = getattr(args, "target_size_mb", None)
+    mode = getattr(args, "mode", None)
+    if target_mb is not None:
+        settings = CompressionSettings(mode=Mode.TARGET, target_bytes=int(target_mb * 1024 * 1024))
+    elif mode:
+        settings = CompressionSettings(mode=Mode(mode))
+    else:
+        settings = CompressionSettings.from_quality(getattr(args, "quality", 85))
+    if getattr(args, "image_format", None):
+        settings.image.output_format = ImageFormat(args.image_format)
+    if getattr(args, "video_codec", None):
+        settings.video.codec = VideoCodec(args.video_codec)
+    return settings
+
+
+def _compress_media(source: Path, output_path: Path, args: SimpleNamespace,
+                    on_progress: Callable[[int, int], None] | None) -> OperationResult:
+    from .services.compression import engine
+
+    settings = compression_settings(args)
+
+    def output_for(suffix: str) -> Path:
+        return output_path if suffix == output_path.suffix.lower() else output_path.with_suffix(suffix)
+
+    result = engine.compress_file(source, settings, output_for, on_progress)
+    orig = _fmt_size(result.original_size)
+    notes = "".join(f"\n  - {note}" for note in result.notes)
+    if result.status == "compressed":
+        target = getattr(args, "target_size_mb", None)
+        fits = f", fits within {target} MB" if target is not None else ""
+        verb = "smaller" if result.saved >= 0 else "larger"
+        return OperationResult(
+            [result.output],
+            f"Compressed {source.name}: {orig} → {_fmt_size(result.output_size)} ({abs(result.percent)}% {verb}{fits}; "
+            f"{result.output_format}, {result.codec}){notes}")
+    if result.status == "kept":
+        shutil.copy2(source, output_path)
+        return OperationResult([output_path], f"Compressed {source.name}: {orig} (already optimal - original copied "
+                                              f"as-is). {result.message}{notes}".rstrip())
+    raise ConvertXError(result.message or f"Couldn't compress {source.name}.")
 
 
 def run_operation(
@@ -185,11 +210,22 @@ def run_operation(
         else:
             raise UnsupportedFormatError(
                 f"Compress does not support {suffix!r} files - use PDF, DOCX, an image (JPG, PNG, WEBP, HEIC, AVIF, "
-                f"BMP, TIFF), video, or ZIP"
+                f"GIF, TIFF, BMP, ICO), video, or ZIP"
             )
 
         prepare_output_path(output_path)
         orig_size = source.stat().st_size
+
+        from .services.compression.engine import kind_of
+
+        if kind_of(source) is not None:  # images and videos: the compression engine
+            if target_size_mb is not None and orig_size <= int(target_size_mb * 1024 * 1024):
+                shutil.copy2(source, output_path)
+                return OperationResult(
+                    [output_path],
+                    f"{source.name} is already within {target_size_mb} MB ({_fmt_size(orig_size)}) - copied as-is",
+                )
+            return _compress_media(source, output_path, args, on_progress)
 
         if target_size_mb is not None:
             target_bytes = int(target_size_mb * 1024 * 1024)
@@ -214,15 +250,14 @@ def run_operation(
             )
 
         quality = max(1, min(100, getattr(args, "quality", 85)))
+        mode_quality = {"balanced": 70, "maximum": 45, "high": 85, "lossless": 100}
+        if getattr(args, "mode", None):
+            quality = mode_quality[args.mode]
 
         if suffix == ".pdf":
             compress_pdf(source, output_path, quality=quality, on_progress=on_progress)
-        elif suffix in COMPRESSIBLE_EXTS:
-            compress_image(source, output_path, quality=quality, on_progress=on_progress)
         elif suffix == ".docx":
             compress_docx(source, output_path, quality=quality, on_progress=on_progress)
-        elif suffix in VIDEO_EXTS:
-            compress_video(source, output_path, quality=quality, on_progress=on_progress)
         elif suffix in ARCHIVE_EXTS:
             compress_zip(source, output_path, quality=quality, on_progress=on_progress)
 

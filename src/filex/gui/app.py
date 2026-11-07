@@ -41,6 +41,22 @@ def _verb(action: Action, files: list[Path]) -> str:
     return f"{action.label.capitalize()} · {what}…"
 
 
+def _warm_up_encoders() -> None:
+    """Find the encoders (and try the GPU's) in the background at start, so the Compress
+    dialog opens at once."""
+    import threading
+
+    def find() -> None:
+        try:
+            from ..services.compression import encoder_registry
+
+            encoder_registry.capabilities()
+        except Exception:  # found again, with the error shown, when the dialog needs it
+            pass
+
+    threading.Thread(target=find, name="filex-encoders", daemon=True).start()
+
+
 class FileXApp(QObject):
     def __init__(self, app: QApplication, args: list[str]) -> None:
         super().__init__()
@@ -65,6 +81,7 @@ class FileXApp(QObject):
 
         self._build_tray()
         self.apply_settings()
+        _warm_up_encoders()
         self._server = QLocalServer(self)
         QLocalServer.removeServer(_SERVER)
         self._server.listen(_SERVER)
@@ -151,7 +168,14 @@ class FileXApp(QObject):
         except Exception as exc:  # a file that cannot be opened, for example
             self.toasts.start(action.label).fail(friendly_error(exc))
             return
-        self.runner.submit(_verb(action, files), lambda progress: jobs.run(action.id, files, options, progress))
+        controls = None
+        if action.id == "compress":  # long jobs: a status line, Cancel, and Skip file for a batch
+            from ..services.compression.models import CancelToken
+
+            controls = jobs.JobControls(CancelToken(), batch=len(files) > 1)
+            options["controls"] = controls
+        self.runner.submit(_verb(action, files), lambda progress: jobs.run(action.id, files, options, progress),
+                           controls)
 
     def _open_editor(self, action: Action, source: Path) -> None:
         from .editors import EDITORS
