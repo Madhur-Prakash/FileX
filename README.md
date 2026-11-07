@@ -24,6 +24,109 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 
 Two options are supported: **uv** (recommended) and **pip**.
 
+### Which Python to use
+
+**Use Python 3.10 to 3.13. Python 3.13 is the best choice.** Every FileX dependency has ready-made builds (wheels) for those versions, so installing needs nothing else.
+
+Check which Python you have with `python --version`. In a virtual environment, use `.venv\Scripts\python --version` on Windows, or `.venv/bin/python --version` on macOS and Linux.
+
+**Python 3.14 or newer needs three extra steps.** FileX uses OxiPNG through the `pyoxipng` package. On every system, `pyoxipng` has ready-made builds only up to Python 3.13. On 3.14 or newer, pip has to compile it from source, which needs **Rust** and a **C++ compiler**. Without them, installing FileX fails with one of these errors:
+
+- `Cargo, the Rust package manager, is not installed or is not on PATH`: Rust is missing (Step 1).
+- `` linker `link.exe` not found ``: the C++ Build Tools are missing (Step 2).
+
+Do these steps once, before [installing FileX](#option-a---uv-recommended).
+
+<details>
+<summary><strong>Step 1 - Install Rust</strong></summary>
+
+**Windows**, either way:
+
+- With winget:
+
+  ```powershell
+  winget install --id Rustlang.Rustup -e
+  ```
+
+- Or download **`rustup-init.exe`** (x64) from [rustup.rs](https://rustup.rs/), run it, and press Enter to accept the defaults.
+
+**macOS / Linux:**
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+Then open a **new** terminal and run:
+
+```bash
+rustup default stable
+cargo --version
+```
+
+`cargo --version` should print a version, for example `cargo 1.99.1`. On Windows, `rustup show active-toolchain` should end in `-pc-windows-msvc`.
+
+</details>
+
+<details>
+<summary><strong>Step 2 - Install a C++ compiler</strong></summary>
+
+**Windows: Microsoft C++ Build Tools** (about 5-7 GB). Rust uses its linker, `link.exe`, and the Windows SDK. Install it either way:
+
+- With winget (installs the **Desktop development with C++** workload with its recommended parts):
+
+  ```powershell
+  winget install --id Microsoft.VisualStudio.BuildTools -e --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+  ```
+
+- Or download **Build Tools for Visual Studio** from [visualstudio.microsoft.com/visual-cpp-build-tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/), run it, tick **Desktop development with C++**, keep the default components (*MSVC build tools* and the *Windows SDK*), and click **Install**.
+- Already have Visual Studio (Community, Professional or Enterprise)? Open **Visual Studio Installer**, click **Modify**, tick **Desktop development with C++**, and click **Modify** again.
+
+Check it. This prints the product name when the C++ tools are installed, and nothing when they aren't:
+
+```powershell
+& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property displayName
+```
+
+**macOS:** the Xcode command line tools:
+
+```bash
+xcode-select --install
+```
+
+**Linux:** a C compiler:
+
+| Distribution | Command |
+|--------------|---------|
+| Ubuntu / Debian | `sudo apt install build-essential` |
+| Fedora | `sudo dnf install gcc` |
+| Arch Linux | `sudo pacman -S base-devel` |
+
+</details>
+
+<details>
+<summary><strong>Step 3 - Install pyoxipng on its own</strong></summary>
+
+Compiling `pyoxipng` first, on its own, keeps the slow part separate: it takes a few minutes, and if it fails, the error is about `pyoxipng` alone. Installing FileX afterwards finds it already there.
+
+1. Open a **new** terminal, so that Rust is on PATH. In VS Code, close and reopen VS Code itself, since its terminals keep the PATH it started with.
+2. Install it into the Python that will run FileX:
+
+   | Where FileX goes | Command |
+   |------------------|---------|
+   | A virtual environment with uv (activate it first) | `uv pip install pyoxipng` |
+   | A virtual environment or Python with pip | `python -m pip install pyoxipng` |
+   | The Python that builds the Windows installer | `& "C:\Program Files\Python314\python.exe" -m pip install pyoxipng` (use your Python's path) |
+
+3. Check that it works:
+
+   ```bash
+   python -c "import oxipng; print('OxiPNG is ready')"
+   ```
+
+4. Install FileX as below.
+
+</details>
+
 ---
 
 ### Option A - uv (recommended)
@@ -444,28 +547,123 @@ sudo pacman -S imagemagick
 
 ### Optional image encoders
 
-Image compression works without any of these. When FileX finds them, it offers what they add; otherwise those choices are greyed out with the reason.
+FileX compresses images without any of these. Three free command-line tools let it do more. Install all three, some, or none: each one works on its own.
 
-| Tool | From | Adds |
-|------|------|------|
-| `cjxl` / `djxl` | [libjxl](https://github.com/libjxl/libjxl/releases) | JPEG XL output, including lossless JPEG recompression |
-| `jpegtran` | [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo/releases) | Lossless optimisation of JPEGs (Lossless mode) |
-| `pngquant` | [pngquant.org](https://pngquant.org/) | Better PNG palettes, including for PNGs with soft transparency |
+| Tool | Project | Licence | Adds | Without it |
+|------|---------|---------|------|------------|
+| `cjxl` / `djxl` | [libjxl](https://github.com/libjxl/libjxl) | BSD-3-Clause | **JPEG XL** as an output format. This includes lossless JPEG recompression: the `.jxl` is smaller, and the exact original JPEG can be rebuilt from it. | JPEG XL can't be chosen. It's greyed out in the Compress dialog, with the reason. |
+| `jpegtran` | [libjpeg-turbo](https://libjpeg-turbo.org/) | IJG / BSD-3-Clause / zlib | **Lossless mode for JPEGs.** It rewrites the file's compression without changing a single pixel, usually a few percent smaller. | In Lossless mode, JPEGs are left as they are. |
+| `pngquant` | [pngquant](https://pngquant.org/) | GPL-3.0 | **Better PNG palettes** in Balanced, Maximum and Custom below 80. It can also reduce PNGs with soft (partly transparent) edges. | FileX uses its own palette, and PNGs with soft transparency stay lossless. |
 
-FileX looks for each one in the app's own `tools` folder (installer builds), then in an environment variable (`CJXL_PATH`, `DJXL_PATH`, `JPEGTRAN_PATH`, `PNGQUANT_PATH`), then on PATH.
+FileX looks for each tool in this order:
+
+1. The `tools` folder of an installed FileX. The installer puts `cjxl`, `djxl` and `jpegtran` there when the machine that built it had them.
+2. An environment variable: `CJXL_PATH`, `DJXL_PATH`, `JPEGTRAN_PATH` or `PNGQUANT_PATH`, set to the program file itself.
+3. Your `PATH`.
+
+FileX looks once, when it starts. After installing a tool, restart FileX.
 
 <details>
 <summary><strong>Windows</strong></summary>
 
-Download each tool from the links above, extract it to a folder, and add that folder to your PATH, or set the environment variable to the `.exe`.
+The steps use these folders. You can choose others, as long as you use the same ones in Step 4.
+
+| Tool | Folder |
+|------|--------|
+| `cjxl.exe`, `djxl.exe` | `C:\Tools\libjxl\x64-windows-static\bin` |
+| `jpegtran.exe` | `C:\libjpeg-turbo64\bin` |
+| `pngquant.exe` | `C:\Tools\pngquant` |
+
+**Step 1 - JPEG XL (`cjxl`, `djxl`)**
+
+1. Open the [latest libjxl release](https://github.com/libjxl/libjxl/releases/latest) and scroll down to **Assets**.
+2. Download **`jxl-x64-windows-static.zip`**.
+   - On an ARM PC, choose the `arm64` Windows zip if there is one. The x64 one also runs there, more slowly.
+   - Ignore the `jxl-debs-…`, `linux`, `.7z` and *Source code* files.
+3. Right-click the zip, choose **Extract All…**, enter `C:\Tools\libjxl` as the folder, and click **Extract**.
+4. Check that `C:\Tools\libjxl\x64-windows-static\bin\cjxl.exe` exists. That folder also holds `djxl.exe` and other libjxl programs; FileX only uses those two. They're "static" builds, so they need no extra DLLs.
+
+**Step 2 - jpegtran**
+
+1. Open the [latest libjpeg-turbo release](https://github.com/libjpeg-turbo/libjpeg-turbo/releases/latest) and scroll down to **Assets**.
+2. Download **`libjpeg-turbo-<version>-vc-x64.exe`**, for example `libjpeg-turbo-3.2.1-vc-x64.exe`.
+   - On an ARM PC, download `…-vc-arm64.exe` instead.
+   - Ignore the `gcc`, `x86`, `.dmg`, `.rpm`, `.tar.gz` and *Source code* files.
+3. Run it. Windows may ask for permission. Keep the default folder, `C:\libjpeg-turbo64`, and click through to **Finish**.
+4. Check that `C:\libjpeg-turbo64\bin\jpegtran.exe` exists. Leave the DLLs beside it in that folder: `jpegtran.exe` needs them.
+
+**Step 3 - pngquant**
+
+1. Open [pngquant.org](https://pngquant.org/). Under **Download → Command-line**, click **Binary for Windows**. It downloads `pngquant-windows.zip`.
+   - The GUI apps listed there (Pngyu, PNGoo and others) aren't what FileX uses.
+2. Right-click the zip, choose **Extract All…**, enter `C:\Tools` as the folder, and click **Extract**.
+3. Check that `C:\Tools\pngquant\pngquant.exe` exists.
+
+**Step 4 - Add the folders to your PATH**
+
+1. Open the Start menu, type **environment variables**, and choose **Edit environment variables for your account**.
+2. Under **User variables**, select **Path** and click **Edit…**.
+3. Click **New** and paste one folder. Repeat for each tool you installed:
+
+   ```
+   C:\Tools\libjxl\x64-windows-static\bin
+   C:\libjpeg-turbo64\bin
+   C:\Tools\pngquant
+   ```
+
+4. Click **OK** in both windows.
+
+*Instead of PATH*, you can point FileX at each program directly:
+
+1. In the same window, under **User variables**, click **New…**.
+2. Enter the variable name and the full path of the `.exe`, not its folder:
+
+| Variable name | Variable value |
+|---------------|----------------|
+| `CJXL_PATH` | `C:\Tools\libjxl\x64-windows-static\bin\cjxl.exe` |
+| `DJXL_PATH` | `C:\Tools\libjxl\x64-windows-static\bin\djxl.exe` |
+| `JPEGTRAN_PATH` | `C:\libjpeg-turbo64\bin\jpegtran.exe` |
+| `PNGQUANT_PATH` | `C:\Tools\pngquant\pngquant.exe` |
+
+**Step 5 - Check them**
+
+Open a **new** terminal: one that was already open still has the old PATH. If you use VS Code's terminal, close and reopen VS Code itself. Then run:
+
+```powershell
+cjxl --version
+jpegtran -version
+pngquant --version
+```
+
+Each one should print a version number, for example `cjxl v0.12.0`, `libjpeg-turbo version 3.2.1` and `3.0.3`.
+
+**Step 6 - Restart FileX**
+
+Right-click the FileX icon in the tray, choose **Quit FileX**, and start FileX again from the Start menu. Then see [Checking that FileX found them](#checking-that-filex-found-them).
 
 </details>
 
 <details>
 <summary><strong>macOS</strong></summary>
 
+With [Homebrew](https://brew.sh/):
+
 ```bash
-brew install jpeg-xl pngquant
+brew install jpeg-xl jpeg-turbo pngquant
+```
+
+Check them in a new terminal:
+
+```bash
+cjxl --version
+jpegtran -version
+pngquant --version
+```
+
+If `jpegtran` isn't found, Homebrew may have installed jpeg-turbo without linking it into your PATH. `brew info jpeg-turbo` says "keg-only" when that's the case. Point FileX at it directly by adding this line to `~/.zshrc`:
+
+```bash
+export JPEGTRAN_PATH="$(brew --prefix jpeg-turbo)/bin/jpegtran"
 ```
 
 </details>
@@ -473,12 +671,97 @@ brew install jpeg-xl pngquant
 <details>
 <summary><strong>Linux</strong></summary>
 
-Ubuntu / Debian:
+**Ubuntu 24.04 or newer, and Debian 12 or newer:**
+
 ```bash
 sudo apt install libjxl-tools libjpeg-turbo-progs pngquant
 ```
 
+**Ubuntu 22.04 and 20.04** don't have `libjxl-tools`.
+
+1. Install the other two from apt:
+
+   ```bash
+   sudo apt install libjpeg-turbo-progs pngquant
+   ```
+
+2. From the [latest libjxl release](https://github.com/libjxl/libjxl/releases/latest), download `jxl-debs-amd64-ubuntu-22.04.tar` (or `-ubuntu-20.04.tar`).
+3. Install the tools (`jxl_…deb`) and the library they need (`libjxl_…deb`):
+
+   ```bash
+   tar -xf jxl-debs-amd64-ubuntu-22.04.tar
+   sudo apt install ./jxl_*.deb ./libjxl_*.deb
+   ```
+
+**Fedora:**
+
+```bash
+sudo dnf install libjxl-utils libjpeg-turbo-utils pngquant
+```
+
+**Arch Linux:**
+
+```bash
+sudo pacman -S libjxl libjpeg-turbo pngquant
+```
+
+Check them with `cjxl --version`, `jpegtran -version` and `pngquant --version`.
+
 </details>
+
+#### Checking that FileX found them
+
+**In the desktop app:**
+
+1. Ctrl-drag an image onto the wheel and choose **Compress**.
+2. Open **Advanced settings**.
+3. Under **Images**, the line **Image encoders found:** lists what FileX found, for example *OxiPNG, AVIF, HEIC, JPEG XL, jpegtran, pngquant*.
+
+Close the dialog without compressing if you were only checking.
+
+**From the repository**, with FileX's Python environment active:
+
+```bash
+python -c "from filex.services.compression.encoder_registry import capabilities; c = capabilities(); print('cjxl:', c.cjxl); print('djxl:', c.djxl); print('jpegtran:', c.jpegtran); print('pngquant:', c.pngquant)"
+```
+
+Each line shows where the program was found, or `None` if it wasn't.
+
+#### Bundling them in the Windows installer
+
+This part is only for building `FileX-Setup-<version>.exe` yourself (see [Building the installer](#building-the-installer)).
+
+- When `cjxl.exe` and `jpegtran.exe` are on the PATH of the machine that compiles `FileX.iss`, the installer includes them, together with `djxl.exe` and the DLLs beside `jpegtran.exe`. Users of that installer then get JPEG XL and lossless JPEG with nothing to install.
+- The compile output confirms it with lines like:
+
+  ```
+  FileX: bundling the JPEG XL tools from C:\Tools\libjxl\x64-windows-static\bin
+  FileX: bundling C:\libjpeg-turbo64\bin\jpegtran.exe
+  ```
+
+  No such line means the tool wasn't found.
+- **Restart Inno Setup after changing PATH.** It keeps the PATH it started with.
+- To leave a tool out, or take it from somewhere else, use the compiler options:
+
+  ```powershell
+  ISCC /DJxlDir="" /DJpegtranExe="" FileX.iss                       # bundle neither
+  ISCC /DJxlDir="D:\libjxl\bin" FileX.iss                           # the folder holding cjxl.exe and djxl.exe
+  ISCC /DJpegtranExe="D:\libjpeg-turbo\bin\jpegtran.exe" FileX.iss
+  ```
+
+- **pngquant is never bundled**, because it's GPL-licensed. People who want it install it themselves, as above; an installed FileX finds it on their PATH.
+
+#### Troubleshooting the encoders
+
+| Problem | Fix |
+|---------|-----|
+| `cjxl : The term 'cjxl' is not recognized…` | The terminal was opened before PATH changed. Open a new one; for VS Code, restart VS Code. Then check that the folder in PATH really contains the `.exe` (watch for the extra `x64-windows-static\bin` level with libjxl). |
+| The tools work in a terminal, but FileX doesn't list them | FileX looks once, when it starts. Quit it from the tray and start it again. |
+| An environment variable is set, but FileX ignores it | It must be the full path of the `.exe`, not the folder, and the file must exist. Restart FileX after setting it. |
+| `jpegtran` says a DLL is missing | `jpegtran.exe` was copied without its DLLs. Use it from `C:\libjpeg-turbo64\bin`, where the installer put it. |
+| JPEG XL works, but its results have no quality score | FileX needs `djxl` to read a `.jxl` back and measure it. Install it from the same zip as `cjxl`. |
+| Installing FileX itself fails with a Rust or `link.exe` error | That's not about these tools: it's OxiPNG on Python 3.14 or newer. See [Which Python to use](#which-python-to-use). |
+
 
 ---
 
@@ -636,7 +919,7 @@ Everything for the installer is in `src\filex\gui\installer\`:
 
 Open `FileX.iss` in Inno Setup 7 and choose **Build → Compile**, or run `ISCC FileX.iss`. Compiling does four things:
 
-1. Installs FileX's requirements and PyInstaller into the newest Python 3.11+ installed on the machine. It finds Python through the registry, so an active virtual environment is never used by mistake.
+1. Installs FileX's requirements and PyInstaller into the newest Python 3.11+ installed on the machine. It finds Python through the registry, so an active virtual environment is never used by mistake. If that Python is 3.14 or newer, the machine also needs Rust and the C++ Build Tools (see [Which Python to use](#which-python-to-use)). Restart Inno Setup after installing them so it sees the new PATH. Or build with an installed 3.13: `ISCC /DPython="C:\path\to\Python313\python.exe" FileX.iss`.
 2. Downloads the background-removal model, about 176 MB, once. The installer bundles it, so Remove BG and New BG work offline from the first run.
 3. Builds `FileX.exe` with PyInstaller into `build\dist\FileX`.
 4. Packs everything into **`FileX-Setup-<version>.exe` in the same folder**. If ffmpeg (with ffprobe) and Tesseract OCR are installed on the machine, they're bundled too, so video, audio and OCR work without installing anything else. So are the JPEG XL tools (`cjxl`, `djxl`) and `jpegtran` when they're on the PATH. pngquant is GPL, so it is never bundled.

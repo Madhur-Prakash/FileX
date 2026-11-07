@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [2.0.0](https://github.com/Madhur-Prakash/FileX/compare/v1.0.0...v2.0.0) - 2026-11-07
+## [2.0.0](https://github.com/Madhur-Prakash/FileX/compare/v1.0.0...v2.0.0) - 2026-11-08
 
 A new compression engine for images and videos, and a new light look for the desktop app.
 
@@ -25,7 +25,7 @@ A new compression engine for images and videos, and a new light look for the des
     - The quality limits.
     - Your choices are remembered.
   - **Image encoders:**
-    - OxiPNG (new dependency: `pyoxipng`, MIT) for lossless PNG.
+    - OxiPNG (new dependency: `pyoxipng`, MIT) for lossless PNG. It has ready-made builds for Python 3.10 to 3.13. On Python 3.14 or newer, pip compiles it from source, which needs Rust and a C++ compiler (on Windows, the Microsoft C++ Build Tools). See *Which Python to use* in the README.
     - libwebp, libavif and libheif.
     - FFmpeg palettes for GIF.
     - Optimised PNG entries for icons.
@@ -39,6 +39,9 @@ A new compression engine for images and videos, and a new light look for the des
 - CLI: `filex compress --mode balanced|maximum|high|lossless`, `--format` (image output format) and `--video-codec`.
 - `SECURITY.md`: how to report a security problem privately, and how FileX treats your files, passwords and settings. The README links to it.
 - Screenshots of the desktop app in the README.
+- **Setup guides in the README:**
+  - *Which Python to use*: Python 3.13 is recommended. For Python 3.14 or newer, three steps with install commands and checks: install Rust (winget or rustup), install a C++ compiler (the Microsoft C++ Build Tools with *Desktop development with C++* on Windows, the Xcode command line tools on macOS, or `build-essential` on Linux), then compile `pyoxipng` on its own before installing FileX.
+  - *Optional image encoders*: step-by-step installation of `cjxl` / `djxl` (libjxl), `jpegtran` (libjpeg-turbo) and `pngquant` on Windows, macOS and Linux. It covers which download to pick, adding them to PATH or using `CJXL_PATH`, `DJXL_PATH`, `JPEGTRAN_PATH` and `PNGQUANT_PATH`, checking that FileX found them, bundling them in the installer, and troubleshooting.
 
 ### Changed
 
@@ -51,7 +54,10 @@ A new compression engine for images and videos, and a new light look for the des
 - **Fit under a size, for images:** a binary search for the highest quality that fits. It may scale down only when you allow it.
 - **Compress now works on every image FileX reads:** HEIC, AVIF, GIF, ICO and BMP too. It used to fail on HEIC and AVIF.
 - **Compression writes through a temporary file** and renames it into place only when complete. A cancelled or failed job leaves nothing behind.
-- The installer also bundles `ffprobe.exe`, and the libjxl and jpegtran tools when the build machine has them.
+- **The installer also bundles `ffprobe.exe`**, and the JPEG XL tools (`cjxl.exe`, `djxl.exe`) and `jpegtran.exe` when they're on the build machine's PATH.
+  - The compile prints a `FileX: bundling …` line for each one it finds.
+  - `ISCC /DJxlDir=…` and `/DJpegtranExe=…` take them from another folder, or leave them out when set to `""`.
+  - pngquant is GPL, so it's never bundled.
 - **A new look for the desktop app, "Daylight":** a light theme in place of the dark blue-grey and cyan one. Surfaces are warm paper white and text is near-black, like a native Windows 11 app, with raspberry as the accent. The windows' title bars are light too, even when Windows is in dark mode.
   - The wheel is a white disc. Tool icons are raspberry, and option names are dark. The option under the file fills with a raspberry-to-coral gradient, and the hub has a raspberry rim.
   - Main buttons are a raspberry-to-coral gradient; checkboxes, radio buttons, sliders, selections and section labels are raspberry. The tick on a "saved" card is green.

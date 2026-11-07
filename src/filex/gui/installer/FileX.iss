@@ -121,14 +121,34 @@
     #define TesseractDir ""
   #endif
 #endif
-#ifndef JxlDir
-  #define JxlDir ""
-  #if FileSearch("cjxl.exe", GetEnv("PATH")) != ""
-    #define JxlDir ExtractFileDir(FileSearch("cjxl.exe", GetEnv("PATH")))
+; The preprocessor can't search PATH (FileSearch exists only in [Code]), so walk it one
+; folder at a time: set PathName, then "#for {...} PathStep" leaves the match in PathHit.
+#define PathName ""
+#define PathRest ""
+#define PathDir ""
+#define PathHit ""
+#sub PathStep
+  #expr PathDir = Trim(StringChange(Copy(PathRest, 1, Pos(";", PathRest) - 1), '"', ""))
+  #expr PathRest = Copy(PathRest, Pos(";", PathRest) + 1, Len(PathRest))
+  #if PathDir != "" && FileExists(AddBackslash(PathDir) + PathName)
+    #expr PathHit = AddBackslash(PathDir) + PathName
   #endif
+#endsub
+#ifndef JxlDir
+  #expr PathName = "cjxl.exe", PathRest = GetEnv("PATH") + ";", PathHit = ""
+  #for {0; PathHit == "" && Len(PathRest) > 0; 0} PathStep
+  #define JxlDir PathHit == "" ? "" : ExtractFileDir(PathHit)
 #endif
 #ifndef JpegtranExe
-  #define JpegtranExe FileSearch("jpegtran.exe", GetEnv("PATH"))
+  #expr PathName = "jpegtran.exe", PathRest = GetEnv("PATH") + ";", PathHit = ""
+  #for {0; PathHit == "" && Len(PathRest) > 0; 0} PathStep
+  #define JpegtranExe PathHit
+#endif
+#if JxlDir != ""
+  #pragma message "FileX: bundling the JPEG XL tools from " + JxlDir
+#endif
+#if JpegtranExe != ""
+  #pragma message "FileX: bundling " + JpegtranExe
 #endif
 #if FfmpegExe == ""
   #pragma warning "ffmpeg not found: the installed FileX will need ffmpeg installed separately for video and audio."
