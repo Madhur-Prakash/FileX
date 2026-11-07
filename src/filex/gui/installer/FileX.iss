@@ -193,6 +193,15 @@ VersionInfoDescription={#AppName} Setup
 Name: "startup"; Description: "Start FileX when I sign in (it waits in the tray for Ctrl-drags)"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[InstallDelete]
+; An upgrade replaces the app rather than copying over it. Files the new build no longer
+; has must not linger: an old filex-<version>.dist-info made 2.0 report itself as 1.0.0,
+; and a library that was updated or dropped could be loaded instead of the new one.
+; Nothing of the user's is lost: settings live in the registry and ~\.filex, and the
+; background-removal model under _internal\models comes back with the new files.
+Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\tools"
+
 [Files]
 Source: "{#BuildDir}\dist\FileX\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 #if FfmpegExe != ""

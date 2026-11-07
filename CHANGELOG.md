@@ -88,6 +88,7 @@ A new compression engine for images and videos, with the same choices in the des
 - **Lock keeps the whole document**, including bookmarks and document properties such as the title and author. It used to copy only the pages.
 - **`filex --version` reported 1.0.0.** The number was written in the code separately from `pyproject.toml`. It now reads the installed version, so `pyproject.toml` is the only place to change it.
 - **The CLI no longer crashes on a "→" in its output** when the output is piped or redirected on Windows (cp1252). Characters the output can't show are replaced instead. Before, this only happened with `--verbose`.
+- **Installer: upgrades left the old version's files behind.** Setup copied the new files over the old ones and never removed files the new build no longer had. After upgrading from 1.0, the settings window showed "FileX 1.0.0", because a leftover `filex-1.0.0.dist-info` was found first. Setup now clears the app's `_internal` and `tools` folders before installing; settings are kept.
 - Installer: `ISCC /DBuildApp=0` built `FileX.exe` anyway, because Inno Setup reads a command-line value as text, and `#if "0"` is true. It now only packages the existing build, as documented. Setting `BuildApp` inside `FileX.iss` already worked.
 
 ---

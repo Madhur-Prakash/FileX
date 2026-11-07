@@ -964,6 +964,7 @@ The installer:
 - adds Start-menu and optional desktop shortcuts, which open FileX's settings;
 - can start FileX when you sign in;
 - asks to close a running FileX before an upgrade;
+- on an upgrade, replaces the old version's program files instead of copying over them, so nothing from the old version is left behind; your settings are kept;
 - removes FileX and its settings when uninstalled.
 
 `FileX-Setup-*.exe` and `build\` are git-ignored: the installer is far larger than GitHub's 100 MB file limit.
