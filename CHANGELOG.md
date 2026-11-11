@@ -5,6 +5,34 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## Unreleased
+
+### Added
+
+- **Guides in `docs/`.** The documentation is split into five guides that link to each other:
+  - [Installation](docs/INSTALLATION.md): which Python to use, installing with `uv` or `pip`, development installs, and the fix for Ubuntu / Debian.
+  - [Dependencies](docs/DEPENDENCIES.md): installing `Tesseract`, `ffmpeg`, `LibreOffice`, `ImageMagick` and the optional image encoders (`cjxl` / `djxl`, `jpegtran`, `pngquant`) on Windows, macOS and Linux.
+  - [Desktop app](docs/DESKTOP_APP.md): the wheel, the editors, the Compress dialog, settings, and building the installer.
+  - [CLI reference](docs/CLI.md): every `filex` command with its alias and examples, the tool-path settings, and the interactive menu.
+  - [Compression](docs/COMPRESSION.md): every `filex compress` flag, and how images, videos, PDFs, Word documents and ZIP archives are compressed.
+- **More in the installation steps**, in the README and the Installation guide:
+  - creating and activating a virtual environment, for `uv` and for `pip`;
+  - the three kinds of install: regular, development (`-e`), and development with the desktop app (`-e ".[gui]"`);
+  - checking the installation (`filex -v`, `filex config check`, `filex encoders`);
+  - updating and uninstalling;
+  - which Python packages are installed and what each is for;
+  - a troubleshooting table for the common install errors.
+- **A table of contents** in the README and in every guide. Each guide also has a navigation bar, at the top and the bottom, linking to the README and the other guides.
+- **In the README:** a features table, a table of every command with its alias, and a list of the optional external tools with what each one is needed for and a link to its install steps.
+
+### Changed
+
+- **The README is now an overview.** It keeps the installation steps, the dependency list, and summaries of the desktop app and the CLI. The step-by-step detail moved to the guides in `docs/`; nothing was removed.
+- **Easier to read:** long paragraphs in the README and the guides are now short points, and commands, flags, tool names and versions are in `backticks`.
+- **`filex encoders`** now names the guide to read when a tool is missing, for example `see docs/DEPENDENCIES.md: Optional image encoders`, instead of pointing at the README.
+
+---
+
 ## [2.0.0](https://github.com/Madhur-Prakash/FileX/compare/v1.0.0...v2.0.0) - 2026-11-08
 
 A new compression engine for images and videos, with the same choices in the desktop app, the CLI and the interactive menu, and a new light look for the desktop app.
@@ -26,7 +54,7 @@ A new compression engine for images and videos, with the same choices in the des
     - Your choices are remembered.
     - **Each number says what Automatic gives.** Image quality, video quality (CRF), audio bitrate and the quality limits read, for example, *Automatic: CRF 27*, worked out from the mode, codec and hardware. Below the CRF, a line gives each codec's value and the scale (lower is better; 0-51 for H.264 and HEVC, 0-63 for AV1 and VP9). **Custom** opens a number box that starts from the automatic value. A number the mode doesn't use (the CRF with Fit under or Lossless, for example) is greyed out with the reason.
   - **Image encoders:**
-    - OxiPNG (new dependency: `pyoxipng`, MIT) for lossless PNG. It has ready-made builds for Python 3.10 to 3.13. On Python 3.14 or newer, pip compiles it from source, which needs Rust and a C++ compiler (on Windows, the Microsoft C++ Build Tools). See *Which Python to use* in the README.
+    - OxiPNG (new dependency: `pyoxipng`, MIT) for lossless PNG. It has ready-made builds for Python 3.10 to 3.13. On Python 3.14 or newer, pip compiles it from source, which needs Rust and a C++ compiler (on Windows, the Microsoft C++ Build Tools). See [Which Python to use](docs/INSTALLATION.md#which-python-to-use).
     - libwebp, libavif and libheif.
     - FFmpeg palettes for GIF.
     - Optimised PNG entries for icons.

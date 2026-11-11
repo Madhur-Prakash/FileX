@@ -509,14 +509,14 @@ def _print_encoders() -> None:
     from .services.compression.encoder_registry import capabilities
 
     caps = capabilities()
-    guide = "see README: Optional image encoders"
+    guide = "see docs/DEPENDENCIES.md: Optional image encoders"
 
     def row(name: str, value: str) -> None:
         print(f"  {name:<24}{value}")
 
     print("Image encoders")
     row("OxiPNG (lossless PNG)", "found" if caps.oxipng else "not installed: PNGs are optimised by Pillow alone "
-                                                             "(see README: Which Python to use)")
+                                                             "(see docs/INSTALLATION.md: Which Python to use)")
     row("AVIF", "found" if caps.avif else "not available in this Pillow")
     row("HEIC", "found" if caps.heif else "not installed (pip install pillow-heif, or the gui extra)")
     row("JPEG XL (cjxl)", caps.cjxl or f"not found ({guide})")
@@ -525,7 +525,7 @@ def _print_encoders() -> None:
     row("pngquant", caps.pngquant or f"not found ({guide})")
     print()
     print("Video")
-    row("ffmpeg", caps.ffmpeg or "not found (see README: Installing ffmpeg)")
+    row("ffmpeg", caps.ffmpeg or "not found (see docs/DEPENDENCIES.md: Installing ffmpeg)")
     row("ffprobe", caps.ffprobe or "not found")
     if caps.ffmpeg:
         names = ("libx264", "libx265", "libsvtav1", "libaom-av1", "libvpx-vp9")

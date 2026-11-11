@@ -1,0 +1,709 @@
+# FileX CLI reference
+
+[← Back to README](../README.md) · [Installation](INSTALLATION.md) · [Dependencies](DEPENDENCIES.md) · [Desktop app](DESKTOP_APP.md) · **CLI reference** · [Compression](COMPRESSION.md)
+
+Every `filex` command with its alias and examples, the tool-path settings, and the interactive menu.
+
+> `filex compress` has many flags, so it has its own page: [Compression guide](COMPRESSION.md).
+
+## Contents
+
+- [Usage](#usage)
+- [Supported formats](#supported-formats)
+- [Command Reference](#command-reference)
+  - [Convert files](#convert-files)
+  - [Merge PDFs](#merge-pdfs)
+  - [Split a PDF](#split-a-pdf)
+  - [Compress a file](#compress-a-file)
+  - [Excel to PDF](#excel-to-pdf)
+  - [Word to PDF](#word-to-pdf)
+  - [Image to PDF](#image-to-pdf)
+  - [Image format conversion](#image-format-conversion)
+  - [Remove background](#remove-background)
+  - [Change background color](#change-background-color)
+  - [Generate a favicon](#generate-a-favicon)
+  - [PDF to Image](#pdf-to-image)
+  - [Lock a PDF](#lock-a-pdf)
+  - [Unlock a PDF](#unlock-a-pdf)
+  - [OCR text extraction](#ocr-text-extraction)
+  - [Tesseract path configuration](#tesseract-path-configuration)
+  - [ffmpeg path configuration](#ffmpeg-path-configuration)
+  - [LibreOffice path configuration](#libreoffice-path-configuration)
+  - [ImageMagick path configuration](#imagemagick-path-configuration)
+- [Interactive Menu](#interactive-menu)
+  - [Available operations](#available-operations)
+  - [Compress File flow](#compress-file-flow)
+  - [Navigation](#navigation)
+  - [Behaviour](#behaviour)
+
+---
+
+## Usage
+
+Run FileX with no arguments to open the interactive menu:
+
+```bash
+filex
+```
+
+Show the version:
+
+```bash
+filex -v
+```
+
+Show verbose output for a command:
+
+```bash
+filex --verbose convert report.pdf
+```
+
+## Supported formats
+
+| Format | Extensions |
+|--------|------------|
+| PDF | `.pdf` |
+| Word | `.docx` |
+| Excel | `.xlsx` `.xls` `.xlsm` |
+| Image | `.jpg` `.jpeg` `.png` `.bmp` `.tiff` `.tif` `.webp` |
+| SVG | `.svg` (rasterizes to an image format only) |
+| Video | `.mp4` `.mov` `.avi` `.mkv` `.webm` `.m4v` `.flv` `.wmv` |
+| Archive | `.zip` (compression only) |
+
+`filex compress` also takes `.gif`, `.ico`, `.avif`, and `.heic` / `.heif` images. HEIC needs `pillow-heif`, which the `gui` extra installs.
+
+## Command Reference
+
+### Convert files
+
+```bash
+filex convert input.pdf -o output.docx
+filex convert image.png -o image.pdf
+```
+
+If `-o` is omitted, the output file is saved in your **current working directory** with the same stem as the input (e.g. `input.docx`).
+
+Alias:
+
+```bash
+filex c input.pdf -o output.docx
+```
+
+Supported conversions:
+
+| Input | Output |
+|-------|--------|
+| PDF | DOCX, Image (PNG per page) |
+| Image (JPG, PNG, BMP, TIFF, WebP) | PDF, DOCX, another image format |
+| SVG (`.svg`) | Image (JPG, PNG, WebP, BMP, TIFF) - rasterized |
+| DOCX (`.docx`) | PDF |
+| Excel (`.xlsx` `.xls` `.xlsm`) | PDF |
+
+**PDF → DOCX keeps the PDF's formatting.** Each page is rebuilt as editable Word content:
+
+- **Text:** fonts, sizes, colours, bold / italic / underline, alignment and spacing.
+- **Structure:** tables (as real Word tables), images, and bullet and numbered lists.
+- **Pages:** each page's size, orientation and margins.
+- **Columns:** two-column layouts stay in two columns.
+- **Headers and footers:** running headers, footers and page numbers become real Word headers and footers.
+- **Flow:** text flows from column to column and page to page like any Word document.
+
+What to expect:
+
+- **Line breaks can differ slightly.** Word breaks lines a little differently from whatever produced the PDF. The text reflows instead of being pinned in place, so a page can end a line or two earlier or later than in the PDF.
+- **Scanned PDFs** have no text layer, so their pages come across as images. Use `filex ocr` if you need their text.
+- **Lines drawn on a form** (blanks to write on) are not carried over; the labels are.
+
+In the interactive menu the format is detected automatically and you choose the target from a list. On the CLI the output format is inferred from the `-o` extension:
+
+```bash
+# PDF → DOCX
+filex convert report.pdf -o report.docx
+
+# PDF → TXT  (use the ocr command, not convert)
+filex ocr report.pdf --mode pdf -o report.txt
+
+# Image → PDF
+filex convert scan.png -o scan.pdf
+
+# Image → DOCX
+filex convert scan.jpg -o scan.docx
+
+# Image → Image
+filex convert photo.jpg -o photo.png
+
+# SVG → PNG (rasterized at 2x by default)
+filex convert icon.svg -o icon.png
+
+# DOCX → PDF  (requires LibreOffice or MS Word)
+filex word-to-pdf document.docx -o document.pdf
+# or: filex wtp document.docx -o document.pdf
+
+# XLSX → PDF  (requires LibreOffice or MS Excel)
+filex excel-to-pdf workbook.xlsx -o workbook.pdf
+# or: filex etp workbook.xlsx -o workbook.pdf
+```
+
+### Merge PDFs
+
+```bash
+filex merge one.pdf two.pdf -o merged.pdf
+```
+
+If `-o` is omitted, the output is saved in your **current working directory** named after the first input file (e.g. `one.pdf`).
+
+Alias:
+
+```bash
+filex m one.pdf two.pdf -o merged.pdf
+```
+
+### Split a PDF
+
+Leave pages per file blank in the interactive flow to split one page per file.
+
+```bash
+filex split report.pdf -o report_split/
+filex split report.pdf -o report_split/ --pages-per-file 3
+```
+
+- **No `-o`?** A folder named `<stem>_split/` is created in your **current working directory**.
+- **Per-page splits** are named `<stem>_page_001.pdf`, `<stem>_page_002.pdf`, …
+- **Chunks** are named `<stem>_part_001_p1-3.pdf`, `<stem>_part_002_p4-6.pdf`, …
+
+The CLI prints the summary and the output directory:
+
+```
+Split into 2 files (page per file)
+C:\Users\you\Downloads\report_split
+```
+
+Alias:
+
+```bash
+filex sp report.pdf -o report_split/
+filex sp report.pdf -o report_split/ --pages-per-file 3
+```
+
+### Compress a file
+
+```bash
+filex compress report.pdf -o report_compressed.pdf
+filex compress photo.jpg --mode balanced -o photo_small.jpg
+filex compress clip.mp4 --target-size 25 -o clip_small.mp4
+```
+
+- **Alias:** `filex cmp`.
+- **Works on:** PDF, images, DOCX, video and ZIP archives.
+- **Every flag, with examples:** see the [Compression guide](COMPRESSION.md).
+- **What this computer can use:** `filex encoders` (alias `filex enc`) lists the image and video encoders FileX found. See [Checking that FileX found them](DEPENDENCIES.md#checking-that-filex-found-them).
+
+### Excel to PDF
+
+```bash
+filex excel-to-pdf workbook.xlsx -o workbook.pdf
+```
+
+If `-o` is omitted, the PDF is saved as `<stem>.pdf` in your **current working directory** (e.g. `workbook.pdf`).
+
+Alias:
+
+```bash
+filex etp workbook.xlsx -o workbook.pdf
+```
+
+### Word to PDF
+
+```bash
+filex word-to-pdf document.docx -o document.pdf
+```
+
+If `-o` is omitted, the PDF is saved as `<stem>.pdf` in your **current working directory** (e.g. `document.pdf`).
+
+Alias:
+
+```bash
+filex wtp document.docx -o document.pdf
+```
+
+### Image to PDF
+
+```bash
+filex image-to-pdf page1.png page2.jpg -o images.pdf
+```
+
+If `-o` is omitted, the PDF is saved as `<first_image_stem>.pdf` in your **current working directory** (e.g. `page1.pdf` for the example above).
+
+Alias:
+
+```bash
+filex itp page1.png page2.jpg -o images.pdf
+```
+
+### Image format conversion
+
+Convert between image formats (JPG, PNG, WebP, BMP, TIFF) and rasterize SVG files to any of those formats.
+
+```bash
+filex img-convert photo.jpg -o photo.png
+filex img-convert icon.svg -o icon.png
+```
+
+`-o`/`--output` is **required** - the target format is inferred from its extension.
+
+For SVG sources, `--scale` controls the output resolution (default **2.0**, i.e. the SVG's declared size × 2):
+
+```bash
+filex img-convert icon.svg -o icon@3x.png --scale 3
+```
+
+Alias:
+
+```bash
+filex imgc photo.jpg -o photo.png
+```
+
+> This is also available through the generic `convert` command (`filex convert photo.jpg -o photo.png`) and as its own **Convert Image Format** entry in the interactive menu. The interactive flow accepts either a raster image (JPG, PNG, WebP, BMP, TIFF) or an SVG file - it only asks for a render scale when the input is SVG.
+
+### Remove background
+
+Remove the background from a photo (JPG, PNG, WebP, BMP, or TIFF), producing a cutout with a transparent background.
+
+```bash
+filex remove-bg photo.jpg -o photo_nobg.png
+```
+
+If `-o` is omitted, the output is saved as `<stem>.png` in your **current working directory**. The output format **must** support transparency - `.png`, `.webp`, or `.tiff` - since `.jpg` and `.bmp` cannot represent a transparent background.
+
+Alias:
+
+```bash
+filex rbg photo.jpg -o photo_nobg.png
+```
+
+> The first run downloads a background-removal model (~176 MB, via [rembg](https://github.com/danielgatis/rembg)) and caches it locally - an internet connection is required only once. See [Notes](../README.md#notes).
+
+### Change background color
+
+Replace a photo's background with a solid color - either a named color (e.g. `red`) or a hex code (e.g. `#ff5733`).
+
+```bash
+filex change-bg photo.jpg -o photo_bg.png --color red
+filex change-bg photo.jpg -o photo_bg.png --color "#ff5733"
+```
+
+If `-o` is omitted, the output is saved as `<stem>.png` in your **current working directory**. Unlike `remove-bg`, the output can be any supported image format (JPG, PNG, WebP, BMP, TIFF) since the background is now a solid, opaque color.
+
+Alias:
+
+```bash
+filex cbg photo.jpg -o photo_bg.png --color red
+```
+
+> Uses the same background-removal model as `remove-bg` under the hood, then composites the cutout onto the chosen solid color.
+
+### Generate a favicon
+
+Generate a multi-resolution Windows `.ico` favicon from any image (JPG, PNG, WebP, BMP, TIFF, or SVG) via [ImageMagick](DEPENDENCIES.md#installing-imagemagick). Non-PNG sources (including SVG, which is rasterized) are automatically converted to PNG first - you don't need to do this yourself.
+
+```bash
+filex favicon logo.png -o favicon.ico
+```
+
+If `-o` is omitted, the output is saved as `<stem>.ico` in your **current working directory**.
+
+Default icon sizes are **16, 32, 48, 64, 256** (pixels), matching the classic Windows favicon set. Override with `--sizes`, a comma-separated list:
+
+```bash
+filex favicon logo.png -o favicon.ico --sizes 16,32,48
+```
+
+In the interactive menu, sizes are chosen with a checkbox list (the defaults pre-checked) plus an optional custom-size text field - the equivalent of `--sizes` for people who don't want to type a comma-separated list.
+
+Alias:
+
+```bash
+filex fav logo.png -o favicon.ico
+```
+
+Progress is reported in two steps: normalizing the source to PNG, then generating the `.ico` - visible as the progress bar fills in the interactive menu, or via `--verbose` on the CLI.
+
+> Requires ImageMagick - see [Installing ImageMagick](DEPENDENCIES.md#installing-imagemagick). Manage its path the same way as ffmpeg/LibreOffice: `filex imagemagick set-path/check/unset-path`.
+
+### PDF to Image
+
+```bash
+filex pdf-to-image report.pdf -o report_images/
+```
+
+If `-o` is omitted, a folder named `<stem>_images/` is created in your **current working directory**. Files inside are named `<stem>_page_001.png`, `<stem>_page_002.png`, …. The CLI prints the summary and the output directory:
+
+```
+Rendered 3 image(s)
+C:\Users\you\Downloads\report_images
+```
+
+Alias:
+
+```bash
+filex pti report.pdf -o report_images/
+```
+
+### Lock a PDF
+
+```bash
+filex lock report.pdf --password secret -o report_locked.pdf
+```
+
+The copy is encrypted with AES-256, and needs the password to open. If `-o` is omitted, the locked PDF is saved as `<stem>.pdf` in your **current working directory**.
+
+> `--password` is part of the command line, so your shell history can keep it. See [SECURITY.md](../SECURITY.md#passwords).
+
+Alias:
+
+```bash
+filex lk report.pdf --password secret -o report_locked.pdf
+```
+
+### Unlock a PDF
+
+```bash
+filex unlock report_locked.pdf --password secret -o report_unlocked.pdf
+```
+
+If `-o` is omitted, the unlocked PDF is saved as `<stem>.pdf` in your **current working directory**.
+
+Alias:
+
+```bash
+filex ul report_locked.pdf --password secret -o report_unlocked.pdf
+```
+
+### OCR text extraction
+
+Extract text from an image or PDF and save it to a `.txt` file.
+
+If `-o` is omitted, the `.txt` file is saved as `<stem>.txt` in your **current working directory**.
+
+**Basic usage** - auto-detects whether the input is an image or PDF:
+
+```bash
+filex ocr <input> -o <output>
+
+# eg: filex ocr scan.png -o scan.txt
+# eg: filex ocr invoice.pdf -o invoice.txt
+```
+
+Alias:
+
+```bash
+filex txt <input> -o <output>
+
+# eg: filex txt scan.png -o scan.txt
+```
+
+**Force image mode** - treat the input as an image even if the extension is ambiguous:
+
+```bash
+filex ocr <input> --mode image -o <output>
+
+# eg: filex ocr page.tiff --mode image -o page.txt
+```
+
+**Force PDF mode** - extract embedded text from a PDF without Tesseract:
+
+```bash
+filex ocr <input> --mode pdf -o <output>
+
+# eg: filex ocr report.pdf --mode pdf -o report.txt
+# eg: filex txt report.pdf --mode pdf -o report.txt
+```
+
+OCR source modes (CLI only - the interactive menu always uses `auto`):
+
+- `auto` *(default)* - detects source type from the file extension
+- `image` - always run Tesseract OCR on the file
+- `pdf` - extract embedded text directly from the PDF (no Tesseract needed)
+
+**Override the Tesseract binary for a single run** - useful when testing a different installation without changing saved config:
+
+```bash
+filex ocr <input> --tesseract-path <path> -o <output>
+
+# eg: filex ocr scan.png --tesseract-path "C:\Program Files\Tesseract-OCR\tesseract.exe" -o scan.txt
+# eg: filex ocr scan.png --tesseract-path "D:\tools\tesseract\tesseract.exe" -o scan.txt
+```
+
+### Tesseract path configuration
+
+FileX resolves the Tesseract binary in this order:
+
+1. `--tesseract-path` flag on the `ocr` command (per-run override)
+2. Saved config (`~/.filex/config.json`)
+3. `TESSERACT_CMD` / `TESSERACT_PATH` environment variables
+4. Default install locations - `C:\Program Files\Tesseract-OCR\tesseract.exe` (Windows), `/opt/homebrew/bin/tesseract` (macOS Homebrew)
+
+#### `filex tesseract` commands
+
+**Save your Tesseract path** (persists across all future runs):
+
+```bash
+filex tesseract set-path <path>
+
+# eg: filex tesseract set-path "C:\Program Files\Tesseract-OCR\tesseract.exe"
+```
+
+**Check which binary will be used** and where it was found:
+
+```bash
+filex tesseract check
+
+# eg: filex tesseract check
+# Tesseract found (config): C:\Program Files\Tesseract-OCR\tesseract.exe
+```
+
+**Remove the saved path**:
+
+```bash
+filex tesseract unset-path
+
+# eg: filex tesseract unset-path
+# Removed tesseract path
+```
+
+### ffmpeg path configuration
+
+ffmpeg is required for video compression. FileX resolves it in this order:
+
+1. Saved config (`~/.filex/config.json`)
+2. `FFMPEG_PATH` / `FFMPEG_CMD` environment variables
+3. System PATH (`ffmpeg` on PATH)
+4. Default install locations - `C:\ffmpeg\bin\ffmpeg.exe` / `C:\Program Files\ffmpeg\bin\ffmpeg.exe` (Windows), `/opt/homebrew/bin/ffmpeg` (macOS Homebrew)
+
+#### `filex ffmpeg` commands
+
+**Save your ffmpeg path** (persists across all future runs):
+
+```bash
+filex ffmpeg set-path <path>
+
+# eg: filex ffmpeg set-path "C:\ffmpeg\bin\ffmpeg.exe"
+```
+
+**Check which binary will be used** and where it was found:
+
+```bash
+filex ffmpeg check
+
+# eg: filex ffmpeg check
+# ffmpeg found (PATH): C:\ffmpeg\bin\ffmpeg.exe
+```
+
+**Remove the saved path**:
+
+```bash
+filex ffmpeg unset-path
+
+# eg: filex ffmpeg unset-path
+# Removed ffmpeg path
+```
+
+### LibreOffice path configuration
+
+LibreOffice is only needed if Microsoft Office is **not** installed. FileX resolves it in this order:
+
+1. Saved config (`~/.filex/config.json`)
+2. `LIBREOFFICE_PATH` / `SOFFICE_PATH` environment variables
+3. System PATH (`soffice` on PATH)
+4. Default install locations - `C:\Program Files\LibreOffice\program\soffice.exe` (Windows), `/Applications/LibreOffice.app/Contents/MacOS/soffice` (macOS)
+
+#### `filex libreoffice` commands
+
+**Save your LibreOffice path**:
+
+```bash
+filex libreoffice set-path <path>
+
+# eg: filex libreoffice set-path "C:\Program Files\LibreOffice\program\soffice.exe"
+```
+
+**Check which binary will be used**:
+
+```bash
+filex libreoffice check
+
+# eg: filex libreoffice check
+# LibreOffice found (default): C:\Program Files\LibreOffice\program\soffice.exe
+```
+
+**Remove the saved path**:
+
+```bash
+filex libreoffice unset-path
+
+# eg: filex libreoffice unset-path
+# Removed libreoffice path
+```
+
+### ImageMagick path configuration
+
+ImageMagick is required for the `favicon` command. FileX resolves it in this order:
+
+1. Saved config (`~/.filex/config.json`)
+2. `IMAGEMAGICK_PATH` / `MAGICK_PATH` environment variables
+3. System PATH (`magick` on PATH)
+4. Default install locations - `C:\Program Files\ImageMagick-*\magick.exe` (Windows, any installed version), `/opt/homebrew/bin/magick` (macOS Homebrew)
+
+#### `filex imagemagick` commands
+
+**Save your ImageMagick path**:
+
+```bash
+filex imagemagick set-path <path>
+
+# eg: filex imagemagick set-path "C:\Program Files\ImageMagick-7.1.2-Q16-HDRI\magick.exe"
+```
+
+**Check which binary will be used**:
+
+```bash
+filex imagemagick check
+
+# eg: filex imagemagick check
+# ImageMagick found (PATH): C:\Program Files\ImageMagick-7.1.2-Q16-HDRI\magick.exe
+```
+
+**Remove the saved path**:
+
+```bash
+filex imagemagick unset-path
+
+# eg: filex imagemagick unset-path
+# Removed imagemagick path
+```
+
+#### `filex config` commands
+
+The `config` subcommand manages all saved settings:
+
+**Set a value**:
+
+```bash
+filex config set <key> <value>
+
+# Keys: tesseract-path, ffmpeg-path, libreoffice-path, imagemagick-path
+filex config set tesseract-path "C:\Program Files\Tesseract-OCR\tesseract.exe"
+filex config set ffmpeg-path "C:\ffmpeg\bin\ffmpeg.exe"
+filex config set libreoffice-path "C:\Program Files\LibreOffice\program\soffice.exe"
+filex config set imagemagick-path "C:\Program Files\ImageMagick-7.1.2-Q16-HDRI\magick.exe"
+```
+
+**Get a value**:
+
+```bash
+filex config get ffmpeg-path
+
+# eg: filex config get ffmpeg-path
+# C:\ffmpeg\bin\ffmpeg.exe
+```
+
+**Check resolved paths for all tools**:
+
+```bash
+filex config check
+
+# eg: filex config check
+# Tesseract found (config): C:\Program Files\Tesseract-OCR\tesseract.exe
+#
+# ffmpeg found (PATH): C:\ffmpeg\bin\ffmpeg.exe
+#
+# LibreOffice found (default): C:\Program Files\LibreOffice\program\soffice.exe
+#
+# ImageMagick found (PATH): C:\Program Files\ImageMagick-7.1.2-Q16-HDRI\magick.exe
+```
+
+**Remove a saved value**:
+
+```bash
+filex config unset ffmpeg-path
+
+# eg: filex config unset ffmpeg-path
+# Removed ffmpeg-path
+```
+
+**Show all saved configuration**:
+
+```bash
+filex config show
+
+# eg: filex config show
+# tesseract-path = C:\Program Files\Tesseract-OCR\tesseract.exe
+# ffmpeg-path = C:\ffmpeg\bin\ffmpeg.exe
+# libreoffice-path = C:\Program Files\LibreOffice\program\soffice.exe
+```
+
+## Interactive Menu
+
+Launch `filex` with no arguments to open the interactive menu:
+
+```bash
+filex
+```
+
+On startup, a large animated **FileX** ASCII banner plays, then stays visible at the top of the terminal while the menu is active.
+
+### Available operations
+
+- Convert Format
+- Merge PDFs
+- Split PDF
+- Compress File (PDF, image, DOCX, video, or ZIP)
+- Image to PDF
+- PDF to Image
+- Convert Image Format
+- Remove Background
+- Change Background Color
+- Generate Favicon
+- Excel to PDF
+- Word to PDF
+- Lock PDF
+- Unlock PDF
+- OCR / Extract Text
+- Exit
+
+### Compress File flow
+
+The interactive compress flow walks you through these steps in order:
+
+1. **File path** - enter or browse to the file. The original file size is shown immediately after selection.
+2. **How to compress** - the same six modes as the desktop app's Compress dialog:
+   - *Balanced (recommended)*, *Maximum compression*, *High quality* or *Lossless*
+   - *Custom quality* - then enter a quality from 10 to 100
+   - *Fit under a size* - then enter the size in MB (e.g. `20` or `4.5`)
+3. **Output format** (images) or **Video codec** (videos) - *Automatic* keeps the format or codec; or choose one, as in the dialog's Advanced settings. PDFs, Word documents and ZIP files skip this step.
+4. **Output path** - defaults to `<original_name>_compressed.<ext>` in the same folder
+
+PDFs, Word documents and ZIP files get the same qualities as in the desktop app: Balanced is 70, Maximum compression 45, High quality 85 and Lossless 100. For the rest of the Advanced settings (effort, what to keep, resolution, audio and more), use [`filex compress`](COMPRESSION.md) or the desktop app.
+
+The result shows the measured sizes and, for images and videos, the quality FileX measured.
+
+`Esc` at steps 2 and 3 steps back to the previous prompt. `Esc` at step 1 returns to the main menu.
+
+### Navigation
+
+| Key | Action |
+|-----|--------|
+| `↑` / `↓` | Move between menu options |
+| `Enter` | Select an operation |
+| `Esc` | Step back one prompt, or return to menu from the first prompt |
+| `Esc` on the main menu | Exit FileX |
+
+### Behaviour
+
+- After a task completes successfully the tool exits automatically.
+- Pressing `Esc` steps back one level: from a sub-prompt back to the previous choice, or from the first prompt back to the main menu.
+- Selecting **Exit** or pressing `Esc` on the main menu prints `Goodbye!` and exits.
+
+---
+
+[← Back to README](../README.md) · [Installation](INSTALLATION.md) · [Dependencies](DEPENDENCIES.md) · [Desktop app](DESKTOP_APP.md) · **CLI reference** · [Compression](COMPRESSION.md)
