@@ -22,6 +22,52 @@ class OperationTests(unittest.TestCase):
         image = Image.new("RGB", (64, 64), color="white")
         image.save(path)
 
+    def test_a_folder_stands_for_the_files_inside_it(self) -> None:
+        from pypdf import PdfReader
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir)
+            invoices = base / "Invoices v1.2"
+            invoices.mkdir()
+            for name in ("10.pdf", "2.pdf"):
+                self._make_pdf(invoices / name)
+            (invoices / "notes.txt").write_text("not a PDF")
+            merged = run_operation(SimpleNamespace(command="merge", inputs=[str(invoices)], output=str(base / "all.pdf")))
+            self.assertEqual(len(PdfReader(str(merged.output_paths[0])).pages), 2)
+
+            album = base / "Album"
+            album.mkdir()
+            for name in ("page 10.png", "page 2.png"):
+                self._make_image(album / name)
+            result = run_operation(SimpleNamespace(command="image-to-pdf", inputs=[str(album)], output=str(base / "album.pdf")))
+            self.assertEqual(len(PdfReader(str(result.output_paths[0])).pages), 2)
+
+            empty = base / "empty"
+            empty.mkdir()
+            with self.assertRaises(ConvertXError):
+                run_operation(SimpleNamespace(command="merge", inputs=[str(empty)], output=str(base / "none.pdf")))
+
+    def test_zip_one_archive_or_one_each(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = Path(tmpdir)
+            for name in ("one", "two"):
+                (base / name / "inner").mkdir(parents=True)
+                (base / name / "inner" / "notes.txt").write_text(name)
+            together = run_operation(SimpleNamespace(command="zip", inputs=[str(base / "one"), str(base / "two")],
+                                                     output=str(base / "both.zip")))
+            with zipfile.ZipFile(together.output_paths[0]) as archive:
+                self.assertEqual(sorted(archive.namelist()), ["one/inner/notes.txt", "two/inner/notes.txt"])
+
+            out = base / "zips"
+            each = run_operation(SimpleNamespace(command="zip", inputs=[str(base / "one"), str(base / "two")],
+                                                 output=str(out), each=True))
+            self.assertEqual([path.name for path in each.output_paths], ["one.zip", "two.zip"])
+            self.assertTrue(all(path.parent == out and path.exists() for path in each.output_paths))
+
+            unpacked = run_operation(SimpleNamespace(command="unzip", input=str(out / "one.zip"),
+                                                     output_dir=str(base / "unpacked")))
+            self.assertTrue((unpacked.output_paths[0] / "one" / "inner" / "notes.txt").exists())
+
     def test_merge_and_split_and_compress(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             base = Path(tmpdir)

@@ -154,9 +154,12 @@ filex excel-to-pdf workbook.xlsx -o workbook.pdf
 
 ```bash
 filex merge one.pdf two.pdf -o merged.pdf
+filex merge Invoices/ -o invoices.pdf          # every PDF directly inside the folder
 ```
 
-If `-o` is omitted, the output is saved in your **current working directory** named after the first input file (e.g. `one.pdf`).
+- **A folder stands for the PDFs directly inside it**, in natural name order (`2.pdf` before `10.pdf`). Sub-folders are not searched.
+- **Files and folders can be mixed**, and are merged in the order you write them.
+- **No `-o`?** The output is saved in your **current working directory**, named after the first input file (e.g. `one.pdf`), or `<folder>_merged.pdf` when the first input is a folder.
 
 Alias:
 
@@ -236,9 +239,12 @@ filex wtp document.docx -o document.pdf
 
 ```bash
 filex image-to-pdf page1.png page2.jpg -o images.pdf
+filex image-to-pdf Scans/ -o scans.pdf         # every image directly inside the folder
 ```
 
-If `-o` is omitted, the PDF is saved as `<first_image_stem>.pdf` in your **current working directory** (e.g. `page1.pdf` for the example above).
+- **A folder stands for the images directly inside it**, in natural name order (`page 2` before `page 10`). Sub-folders are not searched.
+- **Files and folders can be mixed**, and become pages in the order you write them.
+- **No `-o`?** The PDF is saved in your **current working directory** as `<first_image_stem>.pdf` (e.g. `page1.pdf` for the first example), or `<folder>.pdf` when the first input is a folder.
 
 Alias:
 
@@ -494,6 +500,16 @@ filex zip notes.txt photo.jpg Reports/ -o bundle.zip
 - **No half-written archives:** the ZIP is written under a temporary name and renamed when complete.
 - **The ZIP never packs itself**, even when `-o` puts it inside the folder being packed.
 - **No `-o`?** The result is `<first name>.zip` in your **current working directory**.
+
+**One ZIP for each** with `--each`:
+
+```bash
+filex zip ProjectA/ ProjectB/ ProjectC/ --each             # ProjectA.zip, ProjectB.zip, ProjectC.zip here
+filex zip ProjectA/ ProjectB/ --each -o backups/           # the same, inside backups/
+```
+
+- Each file or folder given gets its own `.zip`, named after it.
+- With `--each`, `-o` is the **folder** the ZIP files go in (default: your current working directory).
 
 The CLI prints what was packed and the sizes:
 

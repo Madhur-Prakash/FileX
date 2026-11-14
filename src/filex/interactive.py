@@ -310,11 +310,15 @@ def _convert_interactive() -> int:
 
 def _merge_interactive() -> int:
     """Merge multiple PDF files."""
-    console.print(Panel("[bold]Merge PDFs[/bold]"))
+    console.print(Panel(
+        "[bold]Merge PDFs[/bold]\n\n"
+        "  Enter PDF files one at a time, or a folder to merge every PDF inside it.\n"
+        "  To choose a folder, select it and press Enter again."
+    ))
 
-    files = _collect_filepaths("PDF file")
-    if len(files) < 2:
-        console.print("[red]At least 2 PDF files are required to merge[/red]")
+    files = _collect_filepaths("PDF file or folder")
+    if len(files) < 2 and not (files and Path(files[0]).is_dir()):
+        console.print("[red]At least 2 PDF files, or a folder of PDFs, are required to merge[/red]")
         return 1
 
     output_path = _filepath_input("Output PDF path:", default=str(Path.cwd() / "merged.pdf"))
@@ -478,11 +482,15 @@ def _compress_interactive() -> int:
 
 def _image_to_pdf_interactive() -> int:
     """Convert images to PDF."""
-    console.print(Panel("[bold]Images to PDF[/bold]"))
+    console.print(Panel(
+        "[bold]Images to PDF[/bold]\n\n"
+        "  Enter image files one at a time, or a folder to use every image inside it.\n"
+        "  To choose a folder, select it and press Enter again."
+    ))
 
-    files = _collect_filepaths("image file")
+    files = _collect_filepaths("image file or folder")
     if not files:
-        console.print("[red]At least one image file is required[/red]")
+        console.print("[red]At least one image file or folder is required[/red]")
         return 1
 
     output_path = _filepath_input("Output PDF path:", default=str(Path.cwd() / "images.pdf"))
@@ -838,18 +846,32 @@ def _zip_interactive() -> int:
         console.print("[red]At least one file or folder is required[/red]")
         return 1
 
-    first = Path(items[0].rstrip("/\\"))
-    base = first.name if first.is_dir() else first.stem
-    default_out = str(first.parent / f"{base}.zip")
-    output_path = _filepath_input("Output ZIP path:", default=default_out)
+    items = [item.rstrip("/\\") for item in items]
+    first = Path(items[0])
+    each = False
+    if len(items) > 1:
+        _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
+        try:
+            each = select(message="How should they be packed?",
+                          choices=["One ZIP with everything", "One ZIP for each"], keybindings=_ESC).execute() == "One ZIP for each"
+        except KeyboardInterrupt:
+            raise _GoBack
 
-    args = SimpleNamespace(command="zip", inputs=[item.rstrip("/\\") for item in items],
-                           output=output_path or default_out, verbose=False)
+    if each:
+        default_dir = str(first.parent)
+        output_dir = _filepath_input("Folder for the ZIP files:", default=default_dir, only_directories=True)
+        args = SimpleNamespace(command="zip", inputs=items, output=output_dir or default_dir, each=True, verbose=False)
+    else:
+        base = first.name if first.is_dir() else first.stem
+        default_out = str(first.parent / f"{base}.zip")
+        output_path = _filepath_input("Output ZIP path:", default=default_out)
+        args = SimpleNamespace(command="zip", inputs=items, output=output_path or default_out, each=False, verbose=False)
     result = _run(args, "Packing…")
 
     console.print()
     console.print(Panel(f"[bold green]ZIP Created[/bold green]\n{result.message}"))
-    console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
+    for path in result.output_paths:
+        console.print(f"  [cyan]>[/cyan] {path}")
     return 0
 
 

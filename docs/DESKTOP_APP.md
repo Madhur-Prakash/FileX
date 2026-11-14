@@ -146,7 +146,15 @@ Good to know:
 - **With several folders,** PDF, MERGE and SHEET make one result per folder.
 - **A very large folder never holds the wheel back.** FileX measures it for a moment only; past that, the centre shows a count such as `20,000+ files`.
 
-The same from the command line: [`filex zip`](CLI.md#zip-files-and-folders) and [`filex montage`](CLI.md#combine-images).
+The same from the command line:
+
+| On the wheel | Command |
+|--------------|---------|
+| ZIP | [`filex zip Folder/`](CLI.md#zip-files-and-folders) |
+| ZIP EACH | [`filex zip A/ B/ --each`](CLI.md#zip-files-and-folders) |
+| PDF | [`filex image-to-pdf Folder/`](CLI.md#image-to-pdf) |
+| MERGE | [`filex merge Folder/`](CLI.md#merge-pdfs) |
+| SHEET | [`filex montage Folder/`](CLI.md#combine-images) |
 
 ## Magick: ImageMagick effects
 

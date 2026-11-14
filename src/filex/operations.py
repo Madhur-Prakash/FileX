@@ -49,6 +49,58 @@ def _resolve_source(value: str) -> Path:
     return path
 
 
+def _expand_folders(values: list[str], suffixes: set[str], noun: str) -> tuple[list[Path], Path]:
+    """The files named by ``values``, where a folder stands for the files with one of
+    ``suffixes`` directly inside it, in natural name order (``page 2`` before ``page 10``).
+    Also returns the first path as it was given, which names the default output."""
+    from .services.magick_tools import _natural
+
+    files: list[Path] = []
+    first: Path | None = None
+    for value in values:
+        path = _resolve_source(str(value).rstrip("/\\") or str(value))
+        first = first or path
+        if not path.is_dir():
+            files.append(path)
+            continue
+        try:
+            inside = [entry for entry in path.iterdir() if entry.suffix.lower() in suffixes and entry.is_file()]
+        except OSError as exc:
+            raise ConvertXError(f"Couldn't read the folder {path.name}: {exc.strerror or exc}") from exc
+        if not inside:
+            raise ConvertXError(f"There are no {noun} directly inside {path.name}")
+        files += sorted(inside, key=_natural)
+    return files, first
+
+
+def _zip_each(args: SimpleNamespace, sources: list[Path], on_progress: Callable[[int, int], None] | None) -> OperationResult:
+    """``filex zip --each``: one ZIP per file or folder given, in the current folder or in -o."""
+    output = getattr(args, "output", None)
+    folder = Path(output).expanduser().resolve() if output else Path.cwd()
+    if folder.suffix.lower() == ".zip":
+        raise ConvertXError("With --each, -o is the folder the ZIP files go in, not a .zip name")
+    outputs: list[Path] = []
+    files = 0
+    taken: set[str] = set()
+    for number, source in enumerate(sources):
+        base = (source.name if source.is_dir() else source.stem) or "archive"
+        name, count = base, 1
+        while name.lower() in taken:  # two folders with the same name, from different places
+            count += 1
+            name = f"{base} ({count})"
+        taken.add(name.lower())
+
+        def step(done: int, total: int, number: int = number) -> None:
+            if on_progress:
+                on_progress(number * 1000 + (done * 1000 // total if total else 0), len(sources) * 1000)
+
+        target = folder / f"{name}.zip"
+        files += create_zip([source], target, on_progress=step).files
+        outputs.append(target)
+    return OperationResult(
+        outputs, f"Packed {files} file{'s' if files != 1 else ''} into {len(outputs)} ZIP file{'s' if len(outputs) != 1 else ''}")
+
+
 _QUALITY_STEPS = [85, 70, 55, 40, 25, 10]
 
 
@@ -246,8 +298,12 @@ def run_operation(
         return OperationResult([output_path], f"Converted {discovered.path.name}")
 
     if command == "merge":
-        input_paths = [discover_input(value).path for value in args.inputs]
-        output_path = _resolve_output_path(args.output, default_output_path(input_paths[0], ".pdf"))
+        # A folder stands for the PDFs directly inside it, in name order.
+        input_paths, first = _expand_folders(list(args.inputs), {".pdf"}, "PDFs")
+        for path in input_paths:
+            discover_input(path)  # the same checks a file given by name gets
+        default = Path.cwd() / f"{first.name}_merged.pdf" if first.is_dir() else default_output_path(input_paths[0], ".pdf")
+        output_path = _resolve_output_path(args.output, default)
         prepare_output_path(output_path)
         merge_pdfs(input_paths, output_path)
         return OperationResult([output_path], f"Merged {len(input_paths)} PDFs")
@@ -354,8 +410,14 @@ def run_operation(
         return OperationResult([output_path], f"Converted {source.name} to PDF")
 
     if command == "image-to-pdf":
-        image_paths = [Path(value).expanduser().resolve() for value in args.inputs]
-        output_path = _resolve_output_path(args.output, default_output_path(image_paths[0], ".pdf"))
+        # A folder stands for the images directly inside it, in name order.
+        from .services.image_edit import READ_SUFFIXES, heif_supported
+
+        image_paths, first = _expand_folders(list(args.inputs), READ_SUFFIXES, "images")
+        if any(path.suffix.lower() in (".heic", ".heif") for path in image_paths):
+            heif_supported()  # lets Pillow open HEIC, when the plugin is installed
+        default = Path.cwd() / f"{first.name}.pdf" if first.is_dir() else default_output_path(image_paths[0], ".pdf")
+        output_path = _resolve_output_path(args.output, default)
         prepare_output_path(output_path)
         images_to_pdf(image_paths, output_path)
         return OperationResult([output_path], f"Created PDF from {len(image_paths)} image(s)")
@@ -414,6 +476,8 @@ def run_operation(
 
     if command == "zip":
         sources = [_resolve_source(value) for value in args.inputs]
+        if getattr(args, "each", False):
+            return _zip_each(args, sources, on_progress)
         first = sources[0]
         base = first.name if first.is_dir() else first.stem
         output_path = _resolve_output_path(getattr(args, "output", None), Path.cwd() / f"{base or 'archive'}.zip")

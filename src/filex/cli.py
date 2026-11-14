@@ -146,7 +146,7 @@ def build_parser() -> argparse.ArgumentParser:
     convert_parser.set_defaults(command="convert")
 
     merge_parser = subparsers.add_parser("merge", aliases=["m"], help="Merge PDF files")
-    merge_parser.add_argument("inputs", nargs="+", help="PDF files to merge")
+    merge_parser.add_argument("inputs", nargs="+", help="PDF files to merge, or a folder to merge the PDFs inside it")
     merge_parser.add_argument("-o", "--output", help="Output PDF path")
     merge_parser.set_defaults(command="merge")
 
@@ -254,7 +254,8 @@ def build_parser() -> argparse.ArgumentParser:
     word_parser.set_defaults(command="word-to-pdf")
 
     image_to_pdf_parser = subparsers.add_parser("image-to-pdf", aliases=["itp"], help="Convert images to PDF")
-    image_to_pdf_parser.add_argument("inputs", nargs="+", help="Image files to combine into a PDF")
+    image_to_pdf_parser.add_argument("inputs", nargs="+",
+                                     help="Image files to combine into a PDF, or a folder to use the images inside it")
     image_to_pdf_parser.add_argument("-o", "--output", help="Output PDF path")
     image_to_pdf_parser.set_defaults(command="image-to-pdf")
 
@@ -309,7 +310,10 @@ def build_parser() -> argparse.ArgumentParser:
                     "empty sub-folders included. Files that are already compressed (images, video, archives) are "
                     "stored as they are; the rest are deflated.")
     zip_parser.add_argument("inputs", nargs="+", help="Files and folders to pack")
-    zip_parser.add_argument("-o", "--output", help="Output .zip path (default: <first name>.zip in the current folder)")
+    zip_parser.add_argument("-o", "--output", help="Output .zip path (default: <first name>.zip in the current folder). "
+                                                   "With --each: the folder the ZIP files go in")
+    zip_parser.add_argument("--each", action="store_true",
+                            help="One .zip per file or folder given, each named after it, instead of one for all")
     zip_parser.set_defaults(command="zip")
 
     unzip_parser = subparsers.add_parser("unzip", aliases=["uz"], help="Unpack a .zip into a folder")
@@ -761,7 +765,10 @@ def app(argv: Sequence[str] | None = None) -> int:
         print(f"File saved to {result.output_paths[0]}")
     elif args.command in ("zip", "magick", "montage"):  # what was done, then where it is
         print(result.message)
-        print(f"File saved to {result.output_paths[0]}")
+        if len(result.output_paths) == 1:
+            print(f"File saved to {result.output_paths[0]}")
+        else:  # zip --each
+            print(f"Files saved to {result.output_paths[0].parent}")
     elif args.command == "unzip":
         print(result.message)
         print(f"Files saved to {result.output_paths[0]}")

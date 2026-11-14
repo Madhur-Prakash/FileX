@@ -242,11 +242,11 @@ filex <command> --help
 | Command | Alias | What it does |
 |---------|-------|--------------|
 | `filex convert` | `c` | Convert between `PDF`, `DOCX` and image formats |
-| `filex merge` | `m` | Merge several PDFs into one |
+| `filex merge` | `m` | Merge several PDFs, or the PDFs in a folder, into one |
 | `filex split` | `sp` | Split a PDF into pages or chunks |
 | `filex compress` | `cmp` | Compress a `PDF`, image, `DOCX`, video or `ZIP` |
 | `filex encoders` | `enc` | List the encoders this computer has |
-| `filex image-to-pdf` | `itp` | Combine images into one PDF |
+| `filex image-to-pdf` | `itp` | Combine images, or the images in a folder, into one PDF |
 | `filex pdf-to-image` | `pti` | Render every PDF page as a `PNG` |
 | `filex img-convert` | `imgc` | Convert between image formats, or rasterize an `SVG` |
 | `filex word-to-pdf` | `wtp` | Convert `DOCX` to `PDF` |
@@ -256,7 +256,7 @@ filex <command> --help
 | `filex favicon` | `fav` | Generate a multi-resolution `.ico` |
 | `filex magick` | `mg` | Apply ImageMagick effects to an image |
 | `filex montage` | `mnt` | Combine images into a contact sheet, row, column or GIF |
-| `filex zip` | `z` | Pack files and whole folders into one `.zip` |
+| `filex zip` | `z` | Pack files and whole folders into one `.zip`, or one each with `--each` |
 | `filex unzip` | `uz` | Unpack a `.zip` into a folder |
 | `filex lock` / `filex unlock` | `lk` / `ul` | Add or remove a PDF password |
 | `filex ocr` | `txt` | Extract text from an image or PDF |

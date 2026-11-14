@@ -28,6 +28,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - **ImageMagick** is listed under *External programs* in the app's settings, with *Locate…*.
   - **The installer bundles ImageMagick** when `magick.exe` is on the building machine's `PATH` (`/DMagickDir=""` leaves it out).
 - **`filex zip`** (alias `z`) packs files and whole folders into one `.zip`, and **`filex unzip`** (alias `uz`) unpacks one. The interactive menu has *Zip Files or Folders* and *Unzip Archive*.
+  - **`--each`** makes one `.zip` per file or folder given, like the wheel's ZIP EACH. `-o` is then the folder they go in. The menu asks *One ZIP with everything* or *One ZIP for each*.
+- **`filex merge` and `filex image-to-pdf` take folders.** A folder stands for the PDFs, or the images, directly inside it, in natural name order (`page 2` before `page 10`), like the wheel's MERGE and PDF for a folder. The interactive menu's *Merge PDFs* and *Image to PDF* take a folder too.
 - **The self-test** checks zipping a folder and, when ImageMagick is there, Magick effects and sheets.
 - **Guides in `docs/`.** The documentation is split into five guides that link to each other:
   - [Installation](docs/INSTALLATION.md): which Python to use, installing with `uv` or `pip`, development installs, and the fix for Ubuntu / Debian.
