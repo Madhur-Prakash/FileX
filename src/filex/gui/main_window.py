@@ -101,7 +101,7 @@ class HowToCard(QWidget):
         text = QRectF(centre.x() + 66, rect.top() + 22, rect.right() - centre.x() - 86, rect.height() - 44)
         painter.setPen(theme.TEXT)
         painter.setFont(theme.text_font(12, QFont.Weight.DemiBold))
-        painter.drawText(text, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, "Hold Ctrl and drag any file")
+        painter.drawText(text, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, "Hold Ctrl and drag any file or folder")
         painter.setPen(theme.TEXT_SOFT)
         painter.setFont(theme.text_font(9.5))
         painter.drawText(text.adjusted(0, 28, 0, 0), Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap,
@@ -197,7 +197,7 @@ class ToolRow(QWidget):
         self._changed()
 
     def _changed(self) -> None:
-        for check in (catalog.has_ffmpeg, catalog.has_tesseract, catalog.has_office):
+        for check in (catalog.has_ffmpeg, catalog.has_tesseract, catalog.has_office, catalog.has_magick):
             check.cache_clear()
         self.refresh()
         self.changed.emit()
@@ -336,6 +336,7 @@ class MainWindow(QMainWindow):
         return panel
 
     def _tools_panel(self) -> QWidget:
+        from ..services.favicon_tools import resolve_imagemagick_path
         from ..services.libreoffice_tools import resolve_libreoffice_path
         from ..services.ocr import resolve_tesseract_path
         from ..services.video_tools import resolve_ffmpeg_path
@@ -355,6 +356,8 @@ class MainWindow(QMainWindow):
                     resolve_tesseract_path),
             ToolRow("LibreOffice", "Word and Excel to PDF when Microsoft Office is not installed",
                     config.LIBREOFFICE_PATH_KEY, resolve_libreoffice_path, extra_found=office),
+            ToolRow("ImageMagick", "Magick effects, and contact sheets, strips and GIFs from several images",
+                    config.IMAGEMAGICK_PATH_KEY, resolve_imagemagick_path),
         ]
         for index, row in enumerate(rows):
             layout.addWidget(row, index, 0)

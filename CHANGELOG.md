@@ -9,6 +9,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Folders on the wheel.** Hold `Ctrl` and drag a folder, and the wheel shows options for the folder as a whole. Before, a folder got *No options for this file yet*.
+  - **ZIP** packs the whole folder into `<folder>.zip`. It keeps the folder's name and its tree, empty sub-folders included.
+  - **ZIP EACH**, for several folders: one `.zip` per folder.
+  - **PDF**, when the folder holds images: every image inside as one PDF, in natural name order.
+  - **MERGE**, when the folder holds two or more PDFs.
+  - **SHEET**, when the folder holds two or more images.
+  - The centre of the wheel shows a folder, how many files it holds and their size. A very large folder is measured for a moment only, so the wheel still opens at once.
+  - A folder dragged together with files can be zipped with them.
+- **Magick: a wrapper around ImageMagick** (`src/filex/services/magick_tools.py`), in the desktop app, the CLI and the interactive menu.
+  - **42 effects** in six groups (size and shape, colour, blur and sharpen, artistic, distort, finish), each with named settings, defaults and checked ranges. One catalogue drives all three interfaces.
+  - **In the app:** **Magick** on the Tools ring for images. Its window stacks effects in order, with a slider, colour swatch or ratio list for each setting and a live preview rendered by ImageMagick. It works on several images at once, and remembers your effects.
+  - **`filex magick`** (alias `mg`): one flag per effect, applied in the order written, for example `filex magick photo.jpg --grayscale --blur 3 -o soft.jpg`. `--list` prints every effect; `--raw "..."` passes ImageMagick's own arguments for anything else.
+  - **`filex montage`** (alias `mnt`), and **Sheet** in the app: several images, or a folder of them, into a contact sheet, a row, a column or an animated GIF.
+  - **Interactive menu:** *Image Effects* and *Combine Images*.
+  - ImageMagick is never handed your file names, which it reads meaning into (`name[0]`, `%d`): it works on plainly named links or copies in a scratch folder, and the result is moved into place when complete. Originals are never changed.
+  - Phone photos are turned upright before the effects run.
+  - **ImageMagick** is listed under *External programs* in the app's settings, with *Locate…*.
+  - **The installer bundles ImageMagick** when `magick.exe` is on the building machine's `PATH` (`/DMagickDir=""` leaves it out).
+- **`filex zip`** (alias `z`) packs files and whole folders into one `.zip`, and **`filex unzip`** (alias `uz`) unpacks one. The interactive menu has *Zip Files or Folders* and *Unzip Archive*.
+- **The self-test** checks zipping a folder and, when ImageMagick is there, Magick effects and sheets.
 - **Guides in `docs/`.** The documentation is split into five guides that link to each other:
   - [Installation](docs/INSTALLATION.md): which Python to use, installing with `uv` or `pip`, development installs, and the fix for Ubuntu / Debian.
   - [Dependencies](docs/DEPENDENCIES.md): installing `Tesseract`, `ffmpeg`, `LibreOffice`, `ImageMagick` and the optional image encoders (`cjxl` / `djxl`, `jpegtran`, `pngquant`) on Windows, macOS and Linux.
@@ -27,6 +47,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **ZIP in the desktop app is safer and faster.**
+  - Files that are already compressed (images, video, PDFs, archives) are stored instead of being deflated again.
+  - The archive is written under a temporary name and renamed when complete, and the card has a **Cancel** button.
+  - Empty folders are kept, two items with the same name no longer collide, and a ZIP saved inside the folder being packed no longer packs itself.
+  - The result says how much was packed: `Packed 128 files into Photos.zip (45.2 MB → 31.7 MB)`.
+- **Results for a folder are named after the whole folder.** `Photos v1.2` gives `Photos v1.2.zip`, not `Photos v1.zip`.
+- **Extract refuses password-protected archives** with a clear message, and checks every entry before writing any.
 - **The README is now an overview.** It keeps the installation steps, the dependency list, and summaries of the desktop app and the CLI. The step-by-step detail moved to the guides in `docs/`; nothing was removed.
 - **Easier to read:** long paragraphs in the README and the guides are now short points, and commands, flags, tool names and versions are in `backticks`.
 - **`filex encoders`** now names the guide to read when a tool is missing, for example `see docs/DEPENDENCIES.md: Optional image encoders`, instead of pointing at the README.

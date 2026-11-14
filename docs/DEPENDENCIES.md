@@ -25,7 +25,7 @@ Some FileX features require external tools to be installed separately.
 | Tesseract | OCR / text extraction from images |
 | ffmpeg (with ffprobe) | Video compression, GIF compression, and video quality checks |
 | LibreOffice | Word / Excel to PDF conversion (when MS Office is not available) |
-| ImageMagick | Favicon generation (`favicon` / `fav`) |
+| ImageMagick | Image effects (`magick`), combining images (`montage`), favicon generation (`favicon`); in the desktop app, Magick and Sheet |
 | cjxl / djxl, jpegtran, pngquant | *Optional.* JPEG XL output, lossless JPEG optimisation, and better PNG palettes. See [Optional image encoders](#optional-image-encoders) |
 
 OxiPNG, used for lossless PNG compression, is installed with FileX (the `pyoxipng` package), so it needs nothing extra.
@@ -252,7 +252,12 @@ sudo pacman -S libreoffice-fresh
 
 ## Installing ImageMagick
 
-- **Needed for:** the `favicon` command (multi-resolution `.ico` generation).
+- **Needed for:**
+  - [`filex magick`](CLI.md#image-effects-imagemagick): effects such as blur, sepia, sketch, border and drop shadow.
+  - [`filex montage`](CLI.md#combine-images): contact sheets, rows, columns and animated GIFs from several images.
+  - `filex favicon`: multi-resolution `.ico` generation.
+  - In the desktop app, [Magick and Sheet](DESKTOP_APP.md#magick-imagemagick-effects) on the wheel.
+- **Version:** ImageMagick 7, which has the `magick` program. Version 6 (only `convert`) is not found.
 - **Not found automatically?** Use `filex imagemagick set-path` to point FileX at the binary.
 
 <details>

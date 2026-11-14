@@ -21,7 +21,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
 from . import jobs, paths, shell, theme
-from .catalog import EDITOR, PROMPT, Action
+from .catalog import EDITOR, PROMPT, Action, describe_selection
 from .dragwatch import DragWatcher
 from .main_window import MainWindow
 from .runner import Runner, friendly_error
@@ -35,8 +35,8 @@ MUTEX_NAME = "FileXDesktopRunning"
 
 
 def _verb(action: Action, files: list[Path]) -> str:
-    what = files[0].name if len(files) == 1 else f"{len(files)} files"
-    if action.id.startswith(("to:", "combine:")):
+    what = describe_selection(files)
+    if action.id.startswith(("to:", "combine:")) or action.id == "folder:pdf":
         return f"Converting {what} to {action.label}…"
     return f"{action.label.capitalize()} · {what}…"
 
@@ -169,10 +169,10 @@ class FileXApp(QObject):
             self.toasts.start(action.label).fail(friendly_error(exc))
             return
         controls = None
-        if action.id == "compress":  # long jobs: a status line, Cancel, and Skip file for a batch
+        if action.id in jobs.CANCELLABLE:  # long jobs: a status line, Cancel, and Skip file for a batch
             from ..services.compression.models import CancelToken
 
-            controls = jobs.JobControls(CancelToken(), batch=len(files) > 1)
+            controls = jobs.JobControls(CancelToken(), batch=action.id == "compress" and len(files) > 1)
             options["controls"] = controls
         self.runner.submit(_verb(action, files), lambda progress: jobs.run(action.id, files, options, progress),
                            controls)
@@ -215,7 +215,15 @@ def use_bundled_tools() -> None:
     bundle = Path(getattr(sys, "_MEIPASS", home))
     ffmpeg = home / "tools" / "ffmpeg" / "ffmpeg.exe"
     tesseract = home / "tools" / "tesseract" / "tesseract.exe"
+    magick = home / "tools" / "imagemagick" / "magick.exe"
     models = bundle / "models"
+    if magick.exists():
+        # An ImageMagick installed on this computer is used first; the bundled copy is the
+        # fallback, so the two never mix their modules.
+        from ..services.favicon_tools import resolve_imagemagick_path
+
+        if resolve_imagemagick_path() is None:
+            os.environ.setdefault("IMAGEMAGICK_PATH", str(magick))
     if ffmpeg.exists():
         os.environ.setdefault("FFMPEG_PATH", str(ffmpeg))
     if tesseract.exists():

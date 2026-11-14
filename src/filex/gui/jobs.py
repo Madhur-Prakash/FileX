@@ -9,7 +9,6 @@ from __future__ import annotations
 import re
 import subprocess
 import threading
-import zipfile
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -514,37 +513,171 @@ def _mute(sources: list[Path], options: dict, progress: Progress) -> JobResult:
 
 
 def _extract(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    from ..services.archive_tools import extract_zip
+
     def work(source: Path, step: Progress) -> list[Path]:
         folder = out.unique((out.output_folder or source.parent) / source.stem)
-        with zipfile.ZipFile(source) as archive:
-            members = archive.infolist()
-            root = folder.resolve()
-            for index, member in enumerate(members, start=1):
-                destination = (folder / member.filename).resolve()
-                if root != destination and root not in destination.parents:
-                    raise JobError(f"{source.name} tries to write outside its folder ({member.filename})")
-                archive.extract(member, folder)
-                step(index, len(members))
+        try:
+            extract_zip(source, folder, on_progress=step)
+        except JobError:
+            raise
+        except ConvertXError as exc:
+            raise JobError(str(exc)) from exc
         return [folder]
 
     outputs = _each(sources, progress, work)
     return JobResult(outputs, f"Extracted into {outputs[0].name}" if len(outputs) == 1 else f"Extracted {len(outputs)} archives")
 
 
+def _plural(count: int, noun: str) -> str:
+    return f"{count} {noun}{'' if count == 1 else 's'}"
+
+
+def _stopper(options: dict):
+    """The job's Cancel button as a function to call often: it raises once Cancel is pressed."""
+    controls: JobControls | None = options.get("controls")
+    return controls.cancel.check if controls else None
+
+
 def _zip(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    """Files and whole folders into one ZIP. A folder keeps its name and its tree."""
+    from ..services.archive_tools import create_zip
+    from ..services.compression.models import Cancelled, Skipped
+
     tag = f"+ {len(sources) - 1} more" if len(sources) > 1 else ""
     target = out.combined_path(sources, ".zip", tag) if tag else out.output_path(sources[0], ".zip")
-    files: list[tuple[Path, str]] = []
-    for source in sources:
-        if source.is_dir():
-            files += [(path, str(Path(source.name) / path.relative_to(source))) for path in source.rglob("*") if path.is_file()]
-        else:
-            files.append((source, source.name))
-    with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for index, (path, name) in enumerate(files, start=1):
-            archive.write(path, name)
-            progress(index, len(files))
-    return JobResult([target], f"Packed {len(files)} file{'s' if len(files) != 1 else ''} into {target.name}")
+    try:
+        summary = create_zip(sources, target, on_progress=progress, check=_stopper(options))
+    except (Cancelled, Skipped):
+        return JobResult([], "Cancelled: no ZIP was made.")
+    return JobResult([target], f"Packed {_plural(summary.files, 'file')} into {target.name} "
+                               f"({human_size(summary.original_bytes)} → {human_size(summary.size)})")
+
+
+def _zip_each(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    """One ZIP per folder (or file), each beside what it packs."""
+    from ..services.archive_tools import create_zip
+    from ..services.compression.models import Cancelled, Skipped
+
+    check = _stopper(options)
+    outputs: list[Path] = []
+    packed = 0
+    try:
+        for number, source in enumerate(sources):
+            def step(done: int, of: int, number: int = number) -> None:
+                progress(number * 1000 + (done * 1000 // of if of else 0), len(sources) * 1000)
+
+            target = out.output_path(source, ".zip")
+            packed += create_zip([source], target, on_progress=step, check=check).files
+            outputs.append(target)
+    except (Cancelled, Skipped):
+        made = f"{_plural(len(outputs), 'ZIP')} made before that." if outputs else "No ZIP was made."
+        return JobResult(outputs, f"Cancelled. {made}")
+    return JobResult(outputs, f"Packed {_plural(packed, 'file')} into {_plural(len(outputs), 'ZIP')}")
+
+
+def _inside(folder: Path, suffixes: set[str]) -> list[Path]:
+    """The files directly inside ``folder`` with one of ``suffixes``, in natural name order."""
+    from ..services.magick_tools import _natural
+
+    try:
+        found = [path for path in folder.iterdir() if path.suffix.lower() in suffixes and path.is_file()]
+    except OSError as exc:
+        raise JobError(f"Couldn't read the folder {folder.name}: {exc.strerror or exc}") from exc
+    return sorted(found, key=_natural)
+
+
+def _folder_pdf(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    """Every image directly inside a folder as one PDF, named after the folder."""
+    from ..services.image_edit import READ_SUFFIXES, heif_supported
+    from ..services.image_tools import images_to_pdf
+
+    heif_supported()  # lets Pillow open HEIC, when the plugin is there
+    outputs: list[Path] = []
+    pages = 0
+    for number, source in enumerate(sources):
+        images = _inside(source, READ_SUFFIXES)
+        if images:
+            target = out.output_path(source, ".pdf")
+            images_to_pdf(images, target)
+            outputs.append(target)
+            pages += len(images)
+        progress(number + 1, len(sources))
+    if not outputs:
+        raise JobError("There are no images directly inside " + ("these folders" if len(sources) > 1 else "this folder"))
+    where = outputs[0].name if len(outputs) == 1 else _plural(len(outputs), "PDF")
+    return JobResult(outputs, f"Put {_plural(pages, 'image')} into {where}")
+
+
+def _folder_merge(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    """The PDFs directly inside a folder merged into one, in name order."""
+    from ..services.pdf_tools import merge_pdfs
+
+    outputs: list[Path] = []
+    merged = 0
+    for number, source in enumerate(sources):
+        pdfs = _inside(source, {".pdf"})
+        if len(pdfs) >= 2:
+            target = out.output_path(source, ".pdf", "Merged")
+            merge_pdfs(pdfs, target)
+            outputs.append(target)
+            merged += len(pdfs)
+        progress(number + 1, len(sources))
+    if not outputs:
+        raise JobError("Merging needs at least two PDFs directly inside the folder")
+    where = outputs[0].name if len(outputs) == 1 else _plural(len(outputs), "PDF")
+    return JobResult(outputs, f"Merged {_plural(merged, 'PDF')} into {where}")
+
+
+# --- ImageMagick ----------------------------------------------------------------------
+
+
+def _magick(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    """The effects chosen in the Magick dialog, applied to each image."""
+    from ..services import magick_tools
+
+    steps = magick_tools.steps_from(options.get("steps") or [])
+
+    def work(source: Path, step: Progress) -> list[Path]:
+        target = out.output_path(source, magick_tools.output_suffix(source, steps), "Magick")
+        magick_tools.apply_effects(source, target, steps, on_progress=step)
+        return [target]
+
+    outputs = _each(sources, progress, work)
+    return JobResult(outputs, _summary("Saved", outputs))
+
+
+def _montage(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    """Several images, or the images inside a folder, into a contact sheet, a row, a column
+    or an animated GIF."""
+    from ..services import magick_tools
+
+    layout = options.get("layout", "grid")
+    tag = {"grid": "Sheet", "row": "Row", "column": "Column", "gif": "Animation"}.get(layout, "Sheet")
+    suffix = ".gif" if layout == "gif" else options.get("suffix", ".jpg")
+    settings = dict(layout=layout, columns=options.get("columns"), size=options.get("size"),
+                    gap=int(options.get("gap", 8)), background=options.get("background", "white"),
+                    labels=bool(options.get("labels")), delay_ms=int(options.get("delay_ms", 500)))
+    if all(source.is_dir() for source in sources):  # one result per folder, beside it
+        outputs: list[Path] = []
+        count = 0
+        for number, source in enumerate(sources):
+            def step(done: int, of: int, number: int = number) -> None:
+                progress(number * 1000 + (done * 1000 // of if of else 0), len(sources) * 1000)
+
+            if len(magick_tools.collect_images([source])) < 2:
+                continue
+            target = out.output_path(source, suffix, tag)
+            count += magick_tools.combine_images([source], target, on_progress=step, **settings)
+            outputs.append(target)
+        if not outputs:
+            raise JobError("Combining needs at least two images directly inside the folder")
+    else:
+        target = out.combined_path(sources, suffix, tag)
+        count = magick_tools.combine_images(sources, target, on_progress=progress, **settings)
+        outputs = [target]
+    where = outputs[0].name if len(outputs) == 1 else _plural(len(outputs), "file")
+    return JobResult(outputs, f"Combined {_plural(count, 'image')} into {where}")
 
 
 _HANDLERS: dict[str, Callable[[list[Path], dict, Progress], JobResult]] = {
@@ -561,4 +694,12 @@ _HANDLERS: dict[str, Callable[[list[Path], dict, Progress], JobResult]] = {
     "mute": _mute,
     "extract": _extract,
     "zip": _zip,
+    "zip:each": _zip_each,
+    "folder:pdf": _folder_pdf,
+    "folder:merge": _folder_merge,
+    "magick": _magick,
+    "montage": _montage,
 }
+
+# Jobs that can run long and stop cleanly: the card gets a Cancel button for these.
+CANCELLABLE = {"compress", "zip", "zip:each"}

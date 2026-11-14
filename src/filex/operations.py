@@ -13,7 +13,7 @@ from .exceptions import ConvertXError, UnsupportedFormatError
 from .output import default_output_path, prepare_output_path
 from .utils import NO_WINDOW
 from .converter import convert
-from .services.archive_tools import ARCHIVE_EXTS, compress_zip
+from .services.archive_tools import ARCHIVE_EXTS, compress_zip, create_zip, extract_zip
 from .services.background_tools import change_background, remove_background
 from .services.favicon_tools import generate_favicon
 from .services.image_tools import COMPRESSIBLE_EXTS, compress_docx, convert_image, images_to_docx, images_to_pdf
@@ -411,6 +411,55 @@ def run_operation(
 
     if command == "ocr":
         return _run_ocr(args)
+
+    if command == "zip":
+        sources = [_resolve_source(value) for value in args.inputs]
+        first = sources[0]
+        base = first.name if first.is_dir() else first.stem
+        output_path = _resolve_output_path(getattr(args, "output", None), Path.cwd() / f"{base or 'archive'}.zip")
+        if output_path.suffix.lower() != ".zip":
+            raise UnsupportedFormatError(f"The output must be a .zip file, not {output_path.suffix or 'a name without an extension'}")
+        summary = create_zip(sources, output_path, on_progress=on_progress)
+        files = f"{summary.files} file{'s' if summary.files != 1 else ''}"
+        return OperationResult(
+            [output_path],
+            f"Packed {files} into {output_path.name}: {_fmt_size(summary.original_bytes)} → {_fmt_size(summary.size)}")
+
+    if command == "unzip":
+        source = _resolve_source(args.input)
+        if source.suffix.lower() not in ARCHIVE_EXTS:
+            raise UnsupportedFormatError(f"Unzip takes a .zip file, not {source.suffix or 'a file without an extension'}")
+        output_dir = (Path(args.output_dir).expanduser().resolve() if getattr(args, "output_dir", None)
+                      else Path.cwd() / (source.stem or "extracted"))
+        count = extract_zip(source, output_dir, on_progress=on_progress)
+        return OperationResult([output_dir], f"Extracted {count} item{'s' if count != 1 else ''} from {source.name}")
+
+    if command == "magick":
+        from .services import magick_tools
+
+        source = _resolve_source(args.input)
+        steps = [magick_tools.parse_step(name, value) for name, value in (getattr(args, "steps", None) or [])]
+        suffix = magick_tools.output_suffix(source, steps)
+        output_path = _resolve_output_path(getattr(args, "output", None), Path.cwd() / f"{source.stem}_magick{suffix}")
+        magick_tools.apply_effects(source, output_path, steps, on_progress=on_progress)
+        return OperationResult([output_path], f"{source.name}: {magick_tools.describe(steps)}")
+
+    if command == "montage":
+        from .services import magick_tools
+
+        sources = [_resolve_source(value) for value in args.inputs]
+        layout = getattr(args, "layout", None) or "grid"
+        first = sources[0]
+        base = first.name if first.is_dir() else first.stem
+        default = Path.cwd() / f"{base}_{layout}{'.gif' if layout == 'gif' else '.jpg'}"
+        output_path = _resolve_output_path(getattr(args, "output", None), default)
+        count = magick_tools.combine_images(
+            sources, output_path, layout=layout, columns=getattr(args, "columns", None),
+            size=getattr(args, "size", None), gap=getattr(args, "gap", 8),
+            background=getattr(args, "background", None) or "white", labels=bool(getattr(args, "labels", False)),
+            delay_ms=getattr(args, "delay", None) or 500, on_progress=on_progress)
+        what = {"grid": "a contact sheet", "row": "a row", "column": "a column", "gif": "an animation"}[layout]
+        return OperationResult([output_path], f"Combined {count} images into {what}")
 
     raise ConvertXError(f"Unsupported command: {command}")
 

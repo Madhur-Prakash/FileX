@@ -10,6 +10,8 @@ The tray app with the **Ctrl-drag wheel**: what it offers, its editors, the Comp
 - [Using the wheel](#using-the-wheel)
 - [What the wheel offers](#what-the-wheel-offers)
 - [Editors](#editors)
+- [Folders](#folders)
+- [Magick: ImageMagick effects](#magick-imagemagick-effects)
 - [Compressing images and videos](#compressing-images-and-videos)
 - [Where results go](#where-results-go)
 - [Settings](#settings)
@@ -56,7 +58,7 @@ filex-gui
 
 ## Using the wheel
 
-- **Hold Ctrl and drag one or more files.** This works from Explorer, the desktop, or any app you can drag files out of. Ctrl can be pressed before or during the drag.
+- **Hold Ctrl and drag one or more files, or folders.** This works from Explorer, the desktop, or any app you can drag files out of. Ctrl can be pressed before or during the drag.
 - **The wheel opens centred on the file.** Move onto an option and let go.
 - **Your original is never moved or changed.** FileX always works on a copy.
 - **Nothing covers the options.** Over the wheel, Windows' picture of the dragged file is hidden; the centre of the wheel shows the file instead.
@@ -71,7 +73,7 @@ filex-gui
 | File | Convert | Tools |
 |------|---------|-------|
 | PDF | DOCX (formatting kept), JPG, PNG (every page), TXT | Compress, Pages, Split, Watermark, Redact, Metadata, Lock / Unlock |
-| Image (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, ICO) | PNG, JPG, WEBP, HEIC, AVIF, TIFF, BMP, PDF, DOCX, ICO, TXT (OCR) | Compress, Crop, Edit, Annotate, Add BG, Remove BG, New BG, Redact, Metadata |
+| Image (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, ICO) | PNG, JPG, WEBP, HEIC, AVIF, TIFF, BMP, PDF, DOCX, ICO, TXT (OCR) | Compress, Crop, Edit, Annotate, Add BG, Remove BG, New BG, Redact, Metadata, Magick |
 | SVG | PNG, JPG, WEBP, PDF, ICO | - |
 | Word (DOCX, DOC, RTF, ODT) | PDF, TXT | Compress (DOCX) |
 | Excel (XLSX, XLS, XLSM, ODS) | PDF | - |
@@ -79,20 +81,25 @@ filex-gui
 | Audio | MP3, WAV, M4A, OGG | - |
 | ZIP | - | Compress, Extract |
 | Text (TXT, MD, CSV, LOG) | PDF, DOCX | - |
+| Folder | PDF (when it holds images) | ZIP, Merge (when it holds PDFs), Sheet (when it holds images) |
 
 **Several files of one kind** get the same conversions, run on each file. They also get:
 
-- **Images:** combine into one PDF or Word document.
+- **Images:** combine into one PDF or Word document, or a **Sheet** (contact sheet, row, column or animated GIF).
 - **PDFs:** merge into one.
 - **Any group:** ZIP.
 
 **Mixed files** can be zipped, or compressed when every file supports it.
+
+**Folders** have options of their own: see [Folders](#folders) below. A folder dragged together with files can be zipped with them.
 
 Some options ask one quick question before they run:
 
 - **Compress:** see [Compressing images and videos](#compressing-images-and-videos) below.
 - **Lock / Unlock:** the password.
 - **Split:** how many pages go in each file.
+- **Magick:** which effects to apply. See [Magick](#magick-imagemagick-effects) below.
+- **Sheet:** the layout (contact sheet, row, column or animated GIF) and its size.
 - **Watermark:** the text, and how strong it is.
 - **New BG:** the colour to put behind the cut-out subject.
 
@@ -111,6 +118,66 @@ These tools open a window instead of running straight away:
   - On images, see the EXIF details (camera, date, GPS) and save a copy without them.
   - On PDFs, edit the title, author, subject and keywords.
 - **Pages:** reorder a PDF's pages by dragging, rotate or delete them, or extract the selected ones into a new PDF.
+
+## Folders
+
+Hold `Ctrl` and drag a folder, and the wheel shows what FileX can do with the folder as a whole. The centre shows a folder, how many files it holds and their total size.
+
+| Option | When it shows | What it does |
+|--------|---------------|--------------|
+| **ZIP** | Always | Packs the whole folder into `<folder>.zip`, beside it. |
+| **ZIP EACH** | Several folders dragged | One `.zip` per folder, each beside its folder. |
+| **PDF** | The folder holds images | Every image directly inside it becomes one page of `<folder>.pdf`, in name order. |
+| **MERGE** | The folder holds two or more PDFs | Merges them, in name order, into `<folder> Merged.pdf`. |
+| **SHEET** | The folder holds two or more images | A contact sheet, row, column or animated GIF of them. Needs ImageMagick. |
+
+How zipping a folder works:
+
+- **The folder keeps its name and its whole tree**, empty sub-folders included. Unpacking gives the same folder back.
+- **Several folders, or folders with files,** go into one ZIP named after the first, such as `Photos + 2 more.zip`.
+- **Nothing is compressed twice.** Images, videos, PDFs and archives are stored as they are, which is fast; everything else is deflated.
+- **The card has a Cancel button.** A cancelled or failed ZIP leaves nothing behind: it is written under a temporary name and renamed when complete.
+- **Your folder is never changed.**
+
+Good to know:
+
+- **PDF, MERGE and SHEET use the files directly inside the folder**, not those in its sub-folders. ZIP takes everything.
+- **Name order is natural:** `page 2` comes before `page 10`.
+- **With several folders,** PDF, MERGE and SHEET make one result per folder.
+- **A very large folder never holds the wheel back.** FileX measures it for a moment only; past that, the centre shows a count such as `20,000+ files`.
+
+The same from the command line: [`filex zip`](CLI.md#zip-files-and-folders) and [`filex montage`](CLI.md#combine-images).
+
+## Magick: ImageMagick effects
+
+**Magick** is on the Tools ring for images. It opens a window with everything FileX's ImageMagick wrapper offers: 42 effects, from blur and sepia to pencil sketch, drop shadow and straightening a scan.
+
+- **Add an effect** by clicking it in the list. The list is grouped: Size and shape, Colour, Blur and sharpen, Artistic, Distort, Finish. Hover an effect to read what it does.
+- **Each effect you add gets a card** with its settings: a slider with a number box for amounts, a swatch for colours, a drop-down for aspect ratios.
+- **Effects are applied from the top down,** so their order changes the result. The arrow on a card moves it up; the cross removes it. **Clear all** empties the stack.
+- **The preview updates as you change things.** It is made by ImageMagick itself, on a smaller copy of the picture.
+- **Several images at once:** the preview shows the first, and **Apply to N images** runs the same effects on each.
+- **Your effects are remembered** for next time.
+
+Results:
+
+- Each result is saved beside the original as `<name> Magick.<ext>`, in the original's format.
+- **Colour to transparent** and **Drop shadow** leave see-through areas, so a JPG or BMP is saved as PNG.
+- Phone photos are turned upright first, so **Mirror** and **Crop to ratio** do what you see.
+
+**Sheet** (several images, or a folder of them) asks for one of four layouts:
+
+| Layout | What you get | Settings |
+|--------|--------------|----------|
+| **Contact sheet** | A grid of thumbnails, all the same size | Thumbnail size, how many across, the gap, file names under each |
+| **Row** | The pictures side by side | A common height, or each picture's own size |
+| **Column** | The pictures stacked | A common width, or each picture's own size |
+| **Animated GIF** | One picture after another | Frame size and seconds per picture |
+
+Every layout also has a background colour, and all but the GIF let you save as JPG, PNG or WEBP.
+
+- **Magick and Sheet need ImageMagick.** Without it they stay on the wheel, greyed out. See [Installing ImageMagick](DEPENDENCIES.md#installing-imagemagick), or use *Locate…* in the settings.
+- **Every effect is also a flag** of [`filex magick`](CLI.md#image-effects-imagemagick), and the layouts are [`filex montage`](CLI.md#combine-images).
 
 ## Compressing images and videos
 
@@ -175,7 +242,7 @@ Click the FileX icon in the tray, or open FileX from the Start menu, to see:
 
 - **Recent results:** click one to open it, or click the folder button at the end of its row to show it in File Explorer. Right-click for both, or to remove it from the list.
 - **Settings:** turn the Ctrl-drag wheel on or off (this is also in the tray menu), start FileX with Windows, and choose where results are saved.
-- **External programs:** whether ffmpeg, Tesseract OCR and Microsoft Office or LibreOffice were found. Use *Locate…* to point FileX at a copy in an unusual place. FileX uses the same setting as `filex config set`.
+- **External programs:** whether ffmpeg, Tesseract OCR, Microsoft Office or LibreOffice, and ImageMagick were found. Use *Locate…* to point FileX at a copy in an unusual place. FileX uses the same setting as `filex config set`.
 
 Closing the window keeps FileX running in the tray. To stop it, use **Quit FileX** in the tray menu.
 
@@ -200,6 +267,7 @@ Open `FileX.iss` in Inno Setup 7 and choose **Build → Compile**, or run `ISCC 
 4. **Packs everything into `FileX-Setup-<version>.exe`** in the same folder.
    - `ffmpeg` (with `ffprobe`) and Tesseract OCR are bundled when they're installed on the machine, so video, audio and OCR work without installing anything else.
    - So are the JPEG XL tools (`cjxl`, `djxl`) and `jpegtran` when they're on the `PATH`.
+   - So is ImageMagick, as its whole folder, when `magick.exe` is on the `PATH`. Magick and Sheet then work without installing anything else. On a computer that already has ImageMagick installed, FileX uses that copy and keeps the bundled one as the fallback.
    - `pngquant` is GPL, so it is never bundled.
 
 Good to know:
@@ -218,6 +286,8 @@ Compiler options (`ISCC /D<name>=<value> FileX.iss`):
 | `/DTesseractDir=""` | Don't bundle Tesseract. |
 | `/DJxlDir=""` | Don't bundle the JPEG XL tools. |
 | `/DJpegtranExe=""` | Don't bundle jpegtran. |
+| `/DMagickDir=""` | Don't bundle ImageMagick. |
+| `/DMagickDir="C:\Program Files\ImageMagick-7.1.2-Q16-HDRI"` | Bundle ImageMagick from this folder (the one holding `magick.exe`). |
 | `/DFfmpegExe=…`, `/DTesseractDir=…`, `/DJxlDir=…` or `/DJpegtranExe=…` | Bundle a copy from a different location. `JxlDir` is the folder holding `cjxl.exe` and `djxl.exe`. |
 
 The installer:
@@ -245,11 +315,12 @@ The installer:
 
 ## What some options need
 
-The installer bundles ffmpeg, Tesseract and the background-removal model when the building machine has them. When FileX runs from the repository instead:
+The installer bundles ffmpeg, Tesseract, ImageMagick and the background-removal model when the building machine has them. When FileX runs from the repository instead:
 
 - **Video and audio**, and compressing GIFs, need ffmpeg ([install](DEPENDENCIES.md#installing-ffmpeg)).
 - **JPEG XL, lossless JPEG and pngquant palettes** need their [optional encoders](DEPENDENCIES.md#optional-image-encoders).
 - **Reading text from images and scans** needs Tesseract ([install](DEPENDENCIES.md#installing-tesseract)).
+- **Magick and Sheet** need ImageMagick ([install](DEPENDENCIES.md#installing-imagemagick)).
 - **Remove BG and New BG** download their model, about 176 MB, on first use.
 
 **Word or Excel to PDF** always needs Microsoft Office or LibreOffice on the computer running FileX.

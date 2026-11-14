@@ -1,5 +1,6 @@
 """Small questions some options need before they run: a password, watermark text, a page
-count, how to compress (its own dialog, in compress_dialog), a background colour."""
+count, how to compress (its own dialog, in compress_dialog), a background colour, and
+which ImageMagick effects to apply or how to combine images (in magick_dialog)."""
 
 from __future__ import annotations
 
@@ -145,7 +146,23 @@ def ask_new_background(paths: list[Path], parent: QWidget | None = None) -> dict
     return dict(chosen) if dialog.exec() == QDialog.DialogCode.Accepted else None
 
 
+def ask_magick(paths: list[Path], parent: QWidget | None = None) -> dict | None:
+    """The Magick dialog (ImageMagick effects with a live preview): see magick_dialog."""
+    from .magick_dialog import ask_magick as dialog
+
+    return dialog(paths, parent)
+
+
+def ask_sheet(paths: list[Path], parent: QWidget | None = None) -> dict | None:
+    """How to combine several images (sheet, row, column or GIF): see magick_dialog."""
+    from .magick_dialog import ask_sheet as dialog
+
+    return dialog(paths, parent)
+
+
 PROMPTS = {
+    "magick": ask_magick,
+    "montage": ask_sheet,
     "lock": lambda paths, parent: ask_password(paths, True, parent),
     "unlock": lambda paths, parent: ask_password(paths, False, parent),
     "watermark": ask_watermark,

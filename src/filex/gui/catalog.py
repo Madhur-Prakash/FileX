@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import functools
 import importlib.util
+import os
 import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -28,7 +29,8 @@ TEXT_EXTS = {".txt", ".md", ".log", ".csv"}
 
 KIND_NAMES = {
     "pdf": "PDF", "image": "Image", "svg": "SVG", "word": "Document", "excel": "Spreadsheet",
-    "video": "Video", "audio": "Audio", "archive": "ZIP archive", "text": "Text", "other": "File",
+    "video": "Video", "audio": "Audio", "archive": "ZIP archive", "text": "Text", "folder": "Folder",
+    "other": "File",
 }
 
 
@@ -48,7 +50,7 @@ class Action:
 def file_kind(path: Path) -> str:
     suffix = path.suffix.lower()
     if path.is_dir():
-        return "other"
+        return "folder"
     if suffix == ".pdf":
         return "pdf"
     if suffix in READ_SUFFIXES:
@@ -108,6 +110,13 @@ def has_office(app: str) -> bool:
     return resolve_libreoffice_path() is not None
 
 
+@functools.cache
+def has_magick() -> bool:
+    from ..services.favicon_tools import resolve_imagemagick_path
+
+    return resolve_imagemagick_path() is not None
+
+
 def _needs(action: Action, ok: bool, reason: str) -> Action:
     return action if ok else replace(action, available=False, reason=reason)
 
@@ -131,6 +140,64 @@ def _tool(id: str, label: str, glyph: str, hint: str, kind: str = JOB, multi: bo
 
 COMPRESS = _tool("compress", "COMPRESS", "\ue73f", "Make the file smaller: pick a level or a size", PROMPT)
 ZIP = _tool("zip", "ZIP", "\uf012", "Pack everything into one .zip")
+_NEEDS_MAGICK = "Needs ImageMagick"
+_GLYPH_MAGICK, _GLYPH_SHEET, _GLYPH_ZIP, _GLYPH_MERGE = chr(0xE771), chr(0xF0E2), chr(0xF012), chr(0xEA3C)
+
+
+def _magick() -> Action:
+    """Effects from the ImageMagick wrapper: blur, sepia, sketch, border and the rest."""
+    return _needs(_tool("magick", "MAGICK", _GLYPH_MAGICK, "Effects: blur, sepia, sketch, border and more", PROMPT),
+                  has_magick(), _NEEDS_MAGICK)
+
+
+def _sheet(hint: str) -> Action:
+    """Several images into one: a contact sheet, a row, a column or a GIF."""
+    return _needs(_tool("montage", "SHEET", _GLYPH_SHEET, hint, PROMPT), has_magick(), _NEEDS_MAGICK)
+
+
+# --- folders --------------------------------------------------------------------------
+
+_FOLDER_SCAN_LIMIT = 4000  # entries looked at when a folder is dragged: the wheel must open at once
+
+
+def folder_contents(folder: Path) -> tuple[int, int]:
+    """How many images and PDFs sit directly inside ``folder`` (not in its sub-folders)."""
+    images = pdfs = 0
+    try:
+        with os.scandir(folder) as entries:
+            for number, entry in enumerate(entries):
+                if number >= _FOLDER_SCAN_LIMIT:
+                    break
+                suffix = os.path.splitext(entry.name)[1].lower()
+                if suffix in READ_SUFFIXES:
+                    images += 1
+                elif suffix == ".pdf":
+                    pdfs += 1
+    except OSError:
+        return 0, 0
+    return images, pdfs
+
+
+def _folder_actions(paths: list[Path]) -> list[Action]:
+    """What a dragged folder (or several) gets: always ZIP, and more when it holds images
+    or PDFs."""
+    several = len(paths) > 1
+    contents = [folder_contents(path) for path in paths]
+    images = max(count for count, _ in contents)
+    pdfs = max(count for _, count in contents)
+    actions = []
+    if images:
+        actions.append(Action("folder:pdf", "PDF", "One PDF per folder, from the images inside" if several
+                              else "Every image in the folder, as one PDF"))
+    actions.append(replace(ZIP, hint="Pack these folders into one .zip" if several
+                           else "Pack the whole folder into one .zip"))
+    if several:
+        actions.append(_tool("zip:each", "ZIP EACH", _GLYPH_ZIP, "One .zip for each folder"))
+    if pdfs >= 2:
+        actions.append(_tool("folder:merge", "MERGE", _GLYPH_MERGE, "One PDF from the PDFs inside"))
+    if images >= 2:
+        actions.append(_sheet("Contact sheet, strip or GIF of the images inside"))
+    return actions
 
 
 def _pdf_actions(path: Path | None) -> list[Action]:
@@ -198,6 +265,7 @@ def _image_actions(suffix: str) -> list[Action]:
                has_rembg(), "Needs the rembg package"),
         _tool("redact", "REDACT", "\ued1a", "Black out, blur or pixelate areas", EDITOR, multi=False),
         _tool("metadata", "METADATA", "\ue8ec", "See EXIF and GPS, strip it all", EDITOR, multi=False),
+        _magick(),
     ]
 
 
@@ -240,6 +308,8 @@ def actions_for(paths: list[Path]) -> list[Action]:
     if not paths:
         return []
     kinds = {file_kind(path) for path in paths}
+    if kinds == {"folder"}:
+        return _ordered(_folder_actions(paths))
     if len(paths) == 1:
         actions = _single_kind_actions(kinds.pop(), paths[0])
         return _ordered(actions)
@@ -256,6 +326,7 @@ def actions_for(paths: list[Path]) -> list[Action]:
             compress = _image_compress(suffixes)
             if compress:
                 actions.append(compress)
+            actions.append(_sheet("Contact sheet, strip or GIF from all of them"))
         if kind == "pdf":
             actions = [a for a in actions if a.id not in ("lock", "unlock")]
             actions.insert(0, Action("merge", "MERGE", "One PDF from all of them", ring=TOOLS, glyph="\uea3c"))
@@ -288,7 +359,8 @@ def rings(actions: list[Action]) -> list[list[Action]]:
 
 _PLURALS = {
     "pdf": "PDFs", "image": "images", "svg": "SVGs", "word": "documents", "excel": "spreadsheets",
-    "video": "videos", "audio": "audio files", "archive": "ZIP archives", "text": "text files", "other": "files",
+    "video": "videos", "audio": "audio files", "archive": "ZIP archives", "text": "text files",
+    "folder": "folders", "other": "files",
 }
 
 
@@ -296,4 +368,6 @@ def describe_selection(paths: list[Path]) -> str:
     if len(paths) == 1:
         return paths[0].name
     kinds = {file_kind(p) for p in paths}
-    return f"{len(paths)} {_PLURALS[kinds.pop()] if len(kinds) == 1 else 'files'}"
+    if len(kinds) == 1:
+        return f"{len(paths)} {_PLURALS[kinds.pop()]}"
+    return f"{len(paths)} {'items' if 'folder' in kinds else 'files'}"

@@ -159,6 +159,10 @@ def interactive_mode() -> int:
         ("[*] Remove Background", "remove-bg",    "Remove the background from a photo"),
         ("[*] Change Background Color", "change-bg", "Replace a photo's background with a solid color"),
         ("[*] Generate Favicon", "favicon", "Create a multi-resolution .ico from any image"),
+        ("[*] Image Effects",    "magick",        "Blur, sepia, sketch, border and more (ImageMagick)"),
+        ("[*] Combine Images",   "montage",       "Contact sheet, row, column or GIF (ImageMagick)"),
+        ("[*] Zip Files or Folders", "zip",       "Pack files and whole folders into one .zip"),
+        ("[*] Unzip Archive",    "unzip",         "Unpack a .zip into a folder"),
         ("[*] Excel to PDF",     "excel-to-pdf",  "Convert Excel workbooks to PDF"),
         ("[*] Word to PDF",      "word-to-pdf",   "Convert Word documents to PDF"),
         ("[*] Lock PDF",         "lock",          "Encrypt PDF with password"),
@@ -211,6 +215,10 @@ def _handle_operation(operation: str) -> int:
         "remove-bg": _remove_bg_interactive,
         "change-bg": _change_bg_interactive,
         "favicon": _favicon_interactive,
+        "magick": _magick_interactive,
+        "montage": _montage_interactive,
+        "zip": _zip_interactive,
+        "unzip": _unzip_interactive,
         "excel-to-pdf": _excel_to_pdf_interactive,
         "word-to-pdf": _word_to_pdf_interactive,
         "lock": _lock_interactive,
@@ -691,6 +699,176 @@ def _favicon_interactive() -> int:
 
     console.print()
     console.print(Panel(f"[bold green]Favicon Generated[/bold green]\n{result.message}"))
+    console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
+    return 0
+
+
+def _magick_interactive() -> int:
+    """Apply ImageMagick effects to an image: the same catalogue as `filex magick`."""
+    from .services import magick_tools
+
+    console.print(Panel(
+        "[bold]Image Effects[/bold]\n\n"
+        "  Accepts a JPG, PNG, WEBP, BMP, TIFF, GIF, HEIC or AVIF image.\n"
+        "  Pick one or more effects; they are applied in the order listed, via ImageMagick."
+    ))
+
+    file_path = _filepath_input("Enter image path:")
+    if not file_path:
+        return 1
+
+    _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
+    choices = [
+        Choice(value=effect.id, name=f"{effect.label:<26} {effect.hint}")
+        for effect in magick_tools.EFFECTS
+    ]
+    try:
+        picked = checkbox(
+            message="Effects (space to toggle, enter to confirm):",
+            choices=choices,
+            keybindings=_ESC,
+        ).execute()
+    except KeyboardInterrupt:
+        raise _GoBack
+    if not picked:
+        console.print("[red]Pick at least one effect[/red]")
+        return 1
+
+    steps: list[tuple[str, str | None]] = []
+    for effect_id in picked:
+        effect = magick_tools.get_effect(effect_id)
+        if not effect.params:
+            steps.append((effect_id, None))
+            continue
+        defaults = ", ".join(f"{param.label.lower()} {param.show(param.default)}" for param in effect.params)
+        while True:
+            try:
+                raw = text(message=f"{effect.label} - {effect.usage().lower()} (blank for {defaults}):",
+                           keybindings=_ESC).execute().strip()
+            except KeyboardInterrupt:
+                raise _GoBack
+            try:
+                magick_tools.parse_step(effect_id, raw or None)
+            except ConvertXError as exc:
+                console.print(f"[red]{exc}[/red]")
+                continue
+            steps.append((effect_id, raw or None))
+            break
+
+    parsed = [magick_tools.parse_step(effect_id, value) for effect_id, value in steps]
+    suffix = magick_tools.output_suffix(Path(file_path), parsed)
+    default_out = str(Path(file_path).parent / f"{Path(file_path).stem}_magick{suffix}")
+    output_path = _filepath_input("Output image path:", default=default_out)
+
+    args = SimpleNamespace(command="magick", input=file_path, output=output_path or default_out, steps=steps, verbose=False)
+    result = _run(args, "Applying effects…")
+
+    console.print()
+    console.print(Panel(f"[bold green]Effects Applied[/bold green]\n{result.message}"))
+    console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
+    return 0
+
+
+_MONTAGE_LAYOUTS = [
+    ("Contact sheet - a grid of thumbnails", "grid"),
+    ("Row           - side by side", "row"),
+    ("Column        - stacked", "column"),
+    ("Animated GIF  - one image per frame", "gif"),
+]
+
+
+def _montage_interactive() -> int:
+    """Combine images into a contact sheet, a row, a column or an animated GIF."""
+    console.print(Panel(
+        "[bold]Combine Images[/bold]\n\n"
+        "  Enter image files one at a time, or a folder to use every image inside it.\n"
+        "  To choose a folder, select it and press Enter again."
+    ))
+
+    files = _collect_filepaths("image file or folder")
+    if not files:
+        console.print("[red]At least one folder, or two image files, are required[/red]")
+        return 1
+
+    _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
+    try:
+        label = select(message="Combine into:", choices=[name for name, _ in _MONTAGE_LAYOUTS], keybindings=_ESC).execute()
+    except KeyboardInterrupt:
+        raise _GoBack
+    layout = dict(_MONTAGE_LAYOUTS)[label]
+
+    labels, delay = False, 500
+    try:
+        if layout == "grid":
+            labels = select(message="Print each file's name under its thumbnail?", choices=["No", "Yes"],
+                            keybindings=_ESC).execute() == "Yes"
+        elif layout == "gif":
+            seconds = _ask_number("Seconds per frame (e.g. 0.5):", float, 0.01, 60, _ESC)
+            if seconds is None:
+                raise _GoBack
+            delay = round(seconds * 1000)
+    except KeyboardInterrupt:
+        raise _GoBack
+
+    first = Path(files[0])
+    base = first.name if first.is_dir() else first.stem
+    default_out = str(first.parent / f"{base}_{layout}{'.gif' if layout == 'gif' else '.jpg'}")
+    output_path = _filepath_input("Output path:", default=default_out)
+
+    args = SimpleNamespace(command="montage", inputs=files, output=output_path or default_out, layout=layout,
+                           labels=labels, delay=delay, verbose=False)
+    result = _run(args, "Combining images…")
+
+    console.print()
+    console.print(Panel(f"[bold green]Images Combined[/bold green]\n{result.message}"))
+    console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
+    return 0
+
+
+def _zip_interactive() -> int:
+    """Pack files and whole folders into one ZIP."""
+    console.print(Panel(
+        "[bold]Zip Files or Folders[/bold]\n\n"
+        "  Enter files or folders one at a time. A folder is packed with everything inside it.\n"
+        "  To choose a folder, select it and press Enter again."
+    ))
+
+    items = _collect_filepaths("file or folder")
+    if not items:
+        console.print("[red]At least one file or folder is required[/red]")
+        return 1
+
+    first = Path(items[0].rstrip("/\\"))
+    base = first.name if first.is_dir() else first.stem
+    default_out = str(first.parent / f"{base}.zip")
+    output_path = _filepath_input("Output ZIP path:", default=default_out)
+
+    args = SimpleNamespace(command="zip", inputs=[item.rstrip("/\\") for item in items],
+                           output=output_path or default_out, verbose=False)
+    result = _run(args, "Packing…")
+
+    console.print()
+    console.print(Panel(f"[bold green]ZIP Created[/bold green]\n{result.message}"))
+    console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
+    return 0
+
+
+def _unzip_interactive() -> int:
+    """Unpack a ZIP into a folder."""
+    console.print(Panel("[bold]Unzip Archive[/bold]"))
+
+    file_path = _filepath_input("Enter ZIP file path:")
+    if not file_path:
+        return 1
+
+    default_dir = str(Path(file_path).parent / Path(file_path).stem)
+    output_dir = _filepath_input("Folder to unpack into:", default=default_dir, only_directories=True)
+
+    args = SimpleNamespace(command="unzip", input=file_path, output_dir=output_dir or default_dir, verbose=False)
+    result = _run(args, "Unpacking…")
+
+    console.print()
+    console.print(Panel(f"[bold green]Unzip Complete[/bold green]\n{result.message}"))
     console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
     return 0
 

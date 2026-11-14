@@ -5,8 +5,8 @@
 ;   1. installs FileX's Python requirements and PyInstaller into the Python below,
 ;   2. downloads the background-removal model once, so Remove BG works offline,
 ;   3. builds FileX.exe with PyInstaller (FileX.spec) into build\dist\FileX,
-;   4. packs it, with ffmpeg (and ffprobe), Tesseract OCR and the JPEG XL and jpegtran
-;      tools when they are found on this machine, into FileX-Setup-<version>.exe here.
+;   4. packs it, with ffmpeg (and ffprobe), Tesseract OCR, ImageMagick and the JPEG XL and
+;      jpegtran tools when they are found on this machine, into FileX-Setup-<version>.exe here.
 ;      pngquant is never bundled: it is GPL. FileX uses it only if the user installs it.
 ; The first compile takes several minutes. Each step writes its output to a log in
 ; build\ (pip.log, model.log, pyinstaller.log), named in the error if a step fails.
@@ -18,6 +18,7 @@
 ;   TesseractDir Tesseract-OCR folder to bundle        default: found automatically
 ;   JxlDir       folder with cjxl.exe and djxl.exe     default: found on PATH (libjxl, BSD)
 ;   JpegtranExe  jpegtran.exe to bundle                 default: found on PATH (libjpeg-turbo)
+;   MagickDir    ImageMagick folder to bundle ("" = none) default: found on PATH
 
 ; Python as registered by its installer (PEP 514): never a virtual environment that
 ; happens to be first on PATH. Per-user installs are checked before all-users ones.
@@ -144,6 +145,21 @@
   #for {0; PathHit == "" && Len(PathRest) > 0; 0} PathStep
   #define JpegtranExe PathHit
 #endif
+; ImageMagick (for Magick effects and sheets) is bundled as its whole folder: magick.exe
+; needs the DLLs, coder modules and *.xml settings beside it. delegates.xml tells a real
+; ImageMagick folder from a launcher that only forwards to one (as Chocolatey's bin has).
+#ifndef MagickDir
+  #expr PathName = "magick.exe", PathRest = GetEnv("PATH") + ";", PathHit = ""
+  #for {0; PathHit == "" && Len(PathRest) > 0; 0} PathStep
+  #if PathHit != "" && FileExists(AddBackslash(ExtractFileDir(PathHit)) + "delegates.xml")
+    #define MagickDir ExtractFileDir(PathHit)
+  #else
+    #define MagickDir ""
+  #endif
+#endif
+#if MagickDir != ""
+  #pragma message "FileX: bundling ImageMagick from " + MagickDir
+#endif
 #if JxlDir != ""
   #pragma message "FileX: bundling the JPEG XL tools from " + JxlDir
 #endif
@@ -217,6 +233,10 @@ Source: "{#JxlDir}\*.dll"; DestDir: "{app}\tools\jxl"; Flags: ignoreversion skip
 #if JpegtranExe != ""
 Source: "{#JpegtranExe}"; DestDir: "{app}\tools\jpegtran"; Flags: ignoreversion
 Source: "{#ExtractFilePath(JpegtranExe)}*.dll"; DestDir: "{app}\tools\jpegtran"; Flags: ignoreversion skipifsourcedoesntexist
+#endif
+#if MagickDir != ""
+; Without its documentation, uninstaller and the ffmpeg.exe some versions carry.
+Source: "{#MagickDir}\*"; DestDir: "{app}\tools\imagemagick"; Excludes: "\www\*,\images\*,unins*,*.pdb,ffmpeg.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif
 #if TesseractDir != ""
 Source: "{#TesseractDir}\tesseract.exe"; DestDir: "{app}\tools\tesseract"; Flags: ignoreversion

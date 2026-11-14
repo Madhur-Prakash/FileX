@@ -38,6 +38,99 @@ def _resolution(text: str) -> int | None:
     return _number(int, 144, 4320)(value)
 
 
+def _step_action(effect_id: str) -> type[argparse.Action]:
+    """An argparse action that adds this effect to ``steps``, keeping the order the flags
+    were written in: ImageMagick applies effects one after another, so order matters."""
+    class StepAction(argparse.Action):
+        def __call__(self, parser, namespace, values, option_string=None) -> None:
+            value = values if isinstance(values, str) else None
+            namespace.steps = [*(getattr(namespace, "steps", None) or []), (effect_id, value)]
+
+    return StepAction
+
+
+def _add_magick_parsers(subparsers) -> None:
+    """``filex magick`` (effects for one image) and ``filex montage`` (several into one),
+    with one flag per effect in the ImageMagick wrapper's catalogue."""
+    from .services import magick_tools
+
+    magick = subparsers.add_parser(
+        "magick", aliases=["mg"], help="Apply ImageMagick effects to an image (blur, sepia, sketch, border...)",
+        description="Apply one or more ImageMagick effects to an image. Effects run in the order you write "
+                    "them. A flag alone uses the default shown; give a value to change it, and separate several "
+                    "values with commas (--border 20,black). The original is never changed.",
+        epilog="Examples:  filex magick photo.jpg --grayscale --blur 3 -o soft.jpg   |   "
+               "filex magick logo.png --trim --border 20,white --shadow -o logo_framed.png   |   "
+               "filex magick --list")
+    magick.add_argument("input", nargs="?", help="Image to work on")
+    magick.add_argument("-o", "--output", help="Output image path; its extension chooses the format "
+                                               "(default: <name>_magick.<ext> in the current folder)")
+    magick.add_argument("--list", dest="list_effects", action="store_true",
+                        help="List every effect with its values and defaults")
+    for group_name in magick_tools.GROUPS:
+        group = magick.add_argument_group(group_name.lower())
+        for effect in magick_tools.EFFECTS:
+            if effect.group != group_name:
+                continue
+            defaults = ", ".join(f"{param.name} {param.show(param.default)}" for param in effect.params)
+            # argparse fills help text with %-formatting, so a literal "50%" must be doubled.
+            text = (effect.hint + (f" (default: {defaults})" if defaults else "")).replace("%", "%%")
+            if effect.params:
+                group.add_argument(f"--{effect.id}", action=_step_action(effect.id), nargs="?", dest=argparse.SUPPRESS,
+                                   metavar=effect.usage(), help=text)
+            else:
+                group.add_argument(f"--{effect.id}", action=_step_action(effect.id), nargs=0, dest=argparse.SUPPRESS,
+                                   help=text)
+    magick.add_argument("--raw", action=_step_action(magick_tools.RAW), dest=argparse.SUPPRESS, metavar="ARGS",
+                        help="ImageMagick's own arguments, for anything not listed here, in quotes: "
+                             "--raw \"-sepia-tone 80%% -flop\"")
+    magick.set_defaults(command="magick", steps=None)
+
+    montage = subparsers.add_parser(
+        "montage", aliases=["mnt"],
+        help="Combine images into a contact sheet, a row, a column or an animated GIF (via ImageMagick)",
+        description="Combine several images into one. Give image files, or a folder to use every image directly "
+                    "inside it, in name order.")
+    montage.add_argument("inputs", nargs="+", help="Image files, or folders of images")
+    montage.add_argument("-o", "--output", help="Output path (default: <first name>_<layout>.jpg, or .gif for an "
+                                                "animation, in the current folder)")
+    montage.add_argument("--layout", choices=list(magick_tools.LAYOUTS), default="grid",
+                         help="grid: a contact sheet of thumbnails (default); row: side by side; column: stacked; "
+                              "gif: an animation, one image per frame")
+    montage.add_argument("--columns", type=_number(int, 1, 100), metavar="N",
+                         help="grid: thumbnails across (default: as square as possible)")
+    montage.add_argument("--size", type=_number(int, 16, 8000), metavar="PX",
+                         help="grid: thumbnail size (default: 320). row: every image this tall. column: every image "
+                              "this wide. gif: frame size (default: 480)")
+    montage.add_argument("--gap", type=_number(int, 0, 400), default=8, metavar="PX",
+                         help="grid: space around each thumbnail (default: 8)")
+    montage.add_argument("--background", default="white", metavar="COLOUR",
+                         help="Colour behind and between the images: a name or a hex code (default: white)")
+    montage.add_argument("--labels", action="store_true", help="grid: print each file's name under its thumbnail")
+    montage.add_argument("--delay", type=_number(int, 10, 60000), default=500, metavar="MS",
+                         help="gif: how long each frame shows, in milliseconds (default: 500)")
+    montage.set_defaults(command="montage")
+
+
+def _print_effects() -> None:
+    """``filex magick --list``: every effect, its flag, values and defaults."""
+    from .services import magick_tools
+
+    for group_name in magick_tools.GROUPS:
+        print(group_name)
+        for effect in magick_tools.EFFECTS:
+            if effect.group != group_name:
+                continue
+            flag = f"--{effect.id}" + (f" {effect.usage()}" if effect.params else "")
+            print(f"  {flag:<34}{effect.hint}")
+            for param in effect.params:
+                limits = f", {param.low:g} to {param.high:g}" if param.kind == "number" else ""
+                print(f"  {'':<34}  {param.name}: default {param.show(param.default)}{limits}")
+        print()
+    print("A flag alone uses its defaults. Effects run in the order written.")
+    print("Anything else ImageMagick can do: --raw \"<its own arguments>\"")
+
+
 def build_parser() -> argparse.ArgumentParser:
     from .services.compression import explain
     from .services.compression.models import Audio, CompressionSettings, Mode
@@ -207,6 +300,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Comma-separated icon sizes in pixels (default: 16,32,48,64,256)",
     )
     favicon_parser.set_defaults(command="favicon")
+
+    _add_magick_parsers(subparsers)
+
+    zip_parser = subparsers.add_parser(
+        "zip", aliases=["z"], help="Pack files and whole folders into one .zip",
+        description="Pack files and folders into one ZIP. A folder keeps its name and everything inside it, "
+                    "empty sub-folders included. Files that are already compressed (images, video, archives) are "
+                    "stored as they are; the rest are deflated.")
+    zip_parser.add_argument("inputs", nargs="+", help="Files and folders to pack")
+    zip_parser.add_argument("-o", "--output", help="Output .zip path (default: <first name>.zip in the current folder)")
+    zip_parser.set_defaults(command="zip")
+
+    unzip_parser = subparsers.add_parser("unzip", aliases=["uz"], help="Unpack a .zip into a folder")
+    unzip_parser.add_argument("input", help="ZIP file to unpack")
+    unzip_parser.add_argument("-o", "--output-dir", help="Folder to unpack into (default: <name>/ in the current folder)")
+    unzip_parser.set_defaults(command="unzip")
 
     lock_parser = subparsers.add_parser("lock", aliases=["lk"], help="Encrypt a PDF")
     lock_parser.add_argument("input", help="PDF file to lock")
@@ -497,7 +606,7 @@ _SUBCOMMANDS = {
     "convert", "c", "merge", "m", "split", "sp", "compress", "cmp",
     "excel-to-pdf", "etp", "word-to-pdf", "wtp", "image-to-pdf", "itp",
     "pdf-to-image", "pti", "img-convert", "imgc", "remove-bg", "rbg", "change-bg", "cbg",
-    "favicon", "fav",
+    "favicon", "fav", "magick", "mg", "montage", "mnt", "zip", "z", "unzip", "uz",
     "lock", "lk", "unlock", "ul", "ocr", "txt",
     "config", "cfg", "tesseract", "ffmpeg", "libreoffice", "imagemagick", "encoders", "enc",
 }
@@ -635,6 +744,13 @@ def app(argv: Sequence[str] | None = None) -> int:
         _print_encoders()
         return 0
 
+    if args.command == "magick":
+        if getattr(args, "list_effects", False):
+            _print_effects()
+            return 0
+        if not args.input:
+            parser.exit(2, "filex: magick needs an image (or --list to see the effects)\n")
+
     try:
         result = _run_compress(args) if args.command == "compress" else run_operation(args)
     except ConvertXError as exc:
@@ -643,6 +759,12 @@ def app(argv: Sequence[str] | None = None) -> int:
     if args.command == "compress":  # the measured result, like the app's results window
         print(result.message)
         print(f"File saved to {result.output_paths[0]}")
+    elif args.command in ("zip", "magick", "montage"):  # what was done, then where it is
+        print(result.message)
+        print(f"File saved to {result.output_paths[0]}")
+    elif args.command == "unzip":
+        print(result.message)
+        print(f"Files saved to {result.output_paths[0]}")
     elif getattr(args, "verbose", False):
         print(result.message)
         for output_path in result.output_paths:

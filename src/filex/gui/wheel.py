@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import ctypes
 import math
+import os
 import sys
+import time
 from ctypes import wintypes
 from pathlib import Path
 
@@ -75,13 +77,48 @@ def _nothing_on_offer(paths: list[Path]) -> str:
     return "No options for\nthis file yet" if len(paths) == 1 else "No options for\nthese files yet"
 
 
+_MEASURE_SECONDS = 0.12  # how long a dragged folder may be measured before the wheel shows
+
+
+def _measure(paths: list[Path]) -> tuple[int, int, bool]:
+    """``(bytes, files, complete)`` for what was dragged, folders walked. Measuring stops
+    after a moment, so a huge folder never holds the wheel back; ``complete`` says whether
+    everything was counted."""
+    deadline = time.monotonic() + _MEASURE_SECONDS
+    size = files = 0
+    for path in paths:
+        if not path.is_dir():
+            size += path.stat().st_size
+            files += 1
+            continue
+        for folder, _, names in os.walk(path):
+            for name in names:
+                try:
+                    size += os.stat(os.path.join(folder, name)).st_size
+                except OSError:
+                    continue
+                files += 1
+                if files % 200 == 0 and time.monotonic() > deadline:
+                    return size, files, False
+            if time.monotonic() > deadline:
+                return size, files, False
+    return size, files, True
+
+
 def _human_size(paths: list[Path]) -> str:
-    size = sum(p.stat().st_size for p in paths if p.is_file())
+    """``1.4 MB`` for files; ``128 files · 1.4 MB`` when a folder was dragged."""
+    size, files, complete = _measure(paths)
+    text = ""
     for unit in ("B", "KB", "MB", "GB"):
         if size < 1024 or unit == "GB":
-            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+            text = f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+            break
         size /= 1024
-    return ""
+    if not any(path.is_dir() for path in paths):
+        return text
+    if not complete:
+        return f"{files:,}+ files"
+    return f"{files:,} file{'' if files == 1 else 's'} · {text}"
 
 
 class RadialWheel(QWidget):
@@ -398,7 +435,31 @@ class RadialWheel(QWidget):
         if len(self._rings) > 1:
             self._paint_ring_dots(painter)
 
+    def _paint_folder_badge(self, painter: QPainter, at: QPointF) -> None:
+        """A folder, for when folders were dragged: a tab at the back, the front in the accent."""
+        w, h = 30.0, 22.0
+        x, y = at.x() - w / 2, at.y() - h / 2 - 1
+        back = QPainterPath()
+        back.addRoundedRect(QRectF(x, y, w * 0.46, 8), 2.5, 2.5)
+        back.addRoundedRect(QRectF(x, y + 3.5, w, h - 3.5), 3, 3)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(theme.ACCENT_DEEP)
+        painter.drawPath(back.simplified())
+        front = QRectF(x, y + 7, w, h - 7)
+        fill = QLinearGradient(front.topLeft(), front.bottomRight())
+        fill.setColorAt(0, theme.ACCENT)
+        fill.setColorAt(1, theme.ACCENT_SOFT)
+        painter.setBrush(fill)
+        painter.drawRoundedRect(front, 3, 3)
+        if len(self.paths) > 1:  # how many folders
+            painter.setPen(theme.ON_ACCENT)
+            painter.setFont(theme.text_font(6.4, QFont.Weight.Bold))
+            painter.drawText(front, Qt.AlignmentFlag.AlignCenter, str(len(self.paths)))
+
     def _paint_file_badge(self, painter: QPainter, at: QPointF) -> None:
+        if self.paths and all(path.is_dir() for path in self.paths):
+            self._paint_folder_badge(painter, at)
+            return
         w, h, fold = 22.0, 28.0, 7.0
         x, y = at.x() - w / 2, at.y() - h / 2
         page = QPainterPath(QPointF(x, y))
@@ -417,7 +478,8 @@ class RadialWheel(QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(theme.PAPER)
         painter.drawPath(corner)
-        suffix = self.paths[0].suffix.lstrip(".").upper()[:4] if len({p.suffix.lower() for p in self.paths}) == 1 else "•••"
+        mixed = len({p.suffix.lower() for p in self.paths}) > 1 or any(p.is_dir() for p in self.paths)
+        suffix = "•••" if mixed else self.paths[0].suffix.lstrip(".").upper()[:4]
         badge = QRectF(x - 6, y + h - 13, w + 12, 11)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(theme.ACCENT)

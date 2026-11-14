@@ -22,6 +22,10 @@ Every `filex` command with its alias and examples, the tool-path settings, and t
   - [Remove background](#remove-background)
   - [Change background color](#change-background-color)
   - [Generate a favicon](#generate-a-favicon)
+  - [Image effects (ImageMagick)](#image-effects-imagemagick)
+  - [Combine images](#combine-images)
+  - [Zip files and folders](#zip-files-and-folders)
+  - [Unzip an archive](#unzip-an-archive)
   - [PDF to Image](#pdf-to-image)
   - [Lock a PDF](#lock-a-pdf)
   - [Unlock a PDF](#unlock-a-pdf)
@@ -32,6 +36,7 @@ Every `filex` command with its alias and examples, the tool-path settings, and t
   - [ImageMagick path configuration](#imagemagick-path-configuration)
 - [Interactive Menu](#interactive-menu)
   - [Available operations](#available-operations)
+  - [Choosing a folder](#choosing-a-folder)
   - [Compress File flow](#compress-file-flow)
   - [Navigation](#navigation)
   - [Behaviour](#behaviour)
@@ -68,7 +73,8 @@ filex --verbose convert report.pdf
 | Image | `.jpg` `.jpeg` `.png` `.bmp` `.tiff` `.tif` `.webp` |
 | SVG | `.svg` (rasterizes to an image format only) |
 | Video | `.mp4` `.mov` `.avi` `.mkv` `.webm` `.m4v` `.flv` `.wmv` |
-| Archive | `.zip` (compression only) |
+| Archive | `.zip` (compress, unzip) |
+| Folder | any folder (`filex zip`, `filex montage`) |
 
 `filex compress` also takes `.gif`, `.ico`, `.avif`, and `.heic` / `.heif` images. HEIC needs `pillow-heif`, which the `gui` extra installs.
 
@@ -330,6 +336,188 @@ Progress is reported in two steps: normalizing the source to PNG, then generatin
 
 > Requires ImageMagick - see [Installing ImageMagick](DEPENDENCIES.md#installing-imagemagick). Manage its path the same way as ffmpeg/LibreOffice: `filex imagemagick set-path/check/unset-path`.
 
+### Image effects (ImageMagick)
+
+`filex magick` is FileX's wrapper around [ImageMagick](DEPENDENCIES.md#installing-imagemagick): 42 effects, each a flag with checked values and sensible defaults.
+
+```bash
+filex magick photo.jpg --grayscale --blur 3 -o soft.jpg
+filex magick logo.png --trim --border 20,white --shadow -o logo_framed.png
+filex magick scan.jpg --deskew --normalize --sharpen -o scan_clean.jpg
+filex magick --list
+```
+
+How it works:
+
+- **Effects run in the order you write them.** `--border 20 --blur 4` blurs the border too; `--blur 4 --border 20` keeps it crisp.
+- **A flag alone uses its defaults.** `--blur` is the same as `--blur 4`.
+- **Several values are separated by commas**, in the order shown below: `--border 20,black`. Leave one empty to keep its default: `--border ,black`.
+- **Write the image first**, then the flags: `filex magick photo.jpg --blur 3`.
+- **Units are optional:** `--resize 50` and `--resize 50%` mean the same.
+- **Colours** are a name (`white`, `black`, `gray20`, `none`) or a hex code in quotes (`"#ff5733"`).
+- **`-o` chooses the format** by its extension. Without `-o`, the result is `<name>_magick.<ext>` in your **current working directory**.
+- **Your original is never changed**, and FileX refuses to write the result over it.
+- **Phone photos are turned upright first**, so `--mirror` and `--crop-ratio 16:9` mean what they do on screen.
+- **`--list`** prints every effect with its values, defaults and ranges.
+
+Alias: `filex mg`.
+
+**Size and shape**
+
+| Flag | Values (defaults) | What it does |
+|------|-------------------|--------------|
+| `--resize PERCENT` | `percent` 50% (1 to 1000) | Scale the picture to a percentage of its size |
+| `--fit WIDTH,HEIGHT` | `width` 1920 px, `height` 1080 px (1 to 30000) | Shrink to fit inside a box, keeping the shape; never enlarges |
+| `--rotate DEGREES,BACKGROUND` | `degrees` 90° (-360 to 360), `background` white | Turn by any angle; the corners get the colour you choose |
+| `--flip` | - | Upside down (top to bottom) |
+| `--mirror` | - | Left to right, as in a mirror |
+| `--crop-ratio RATIO` | `ratio` 1:1 | Cut to an aspect ratio around the centre, such as `16:9` or `1:1` |
+| `--trim FUZZ` | `fuzz` 10% (0 to 100) | Cut away plain borders around the picture |
+| `--deskew` | - | Straighten a scan that is slightly rotated |
+
+**Colour**
+
+| Flag | Values (defaults) | What it does |
+|------|-------------------|--------------|
+| `--grayscale` | - | Shades of grey |
+| `--sepia AMOUNT` | `amount` 80% (0 to 100) | The brown tone of an old photograph |
+| `--negate` | - | Invert every colour |
+| `--brightness-contrast BRIGHTNESS,CONTRAST` | `brightness` 10, `contrast` 10 (-100 to 100) | Lighter or darker, flatter or punchier |
+| `--saturation AMOUNT` | `amount` 140% (0 to 300) | More or less colour; 100 leaves it as it is |
+| `--hue AMOUNT` | `amount` 120 (0 to 200) | Rotate every colour around the colour wheel; 100 leaves it as it is |
+| `--gamma VALUE` | `value` 1.2 (0.1 to 5) | Lift or deepen the mid-tones; 1 leaves it as it is |
+| `--auto-level` | - | Stretch the tones to use the full range |
+| `--normalize` | - | Stronger contrast, from the picture's own darkest and lightest |
+| `--equalize` | - | Spread the tones evenly (strong) |
+| `--tint COLOR,AMOUNT` | `color` #e11d48, `amount` 30% (0 to 100) | Wash the picture with a colour |
+| `--monochrome` | - | Only black and white dots, like a newspaper |
+| `--threshold LEVEL` | `level` 50% (0 to 100) | Black below a brightness, white above it |
+| `--posterize LEVELS` | `levels` 4 (2 to 64) | Only a few levels of each colour, like a poster |
+| `--solarize LEVEL` | `level` 50% (0 to 100) | Invert the tones above a brightness |
+| `--transparent COLOR,FUZZ` | `color` white, `fuzz` 10% (0 to 100) | Make one colour see-through |
+
+**Blur and sharpen**
+
+| Flag | Values (defaults) | What it does |
+|------|-------------------|--------------|
+| `--blur RADIUS` | `radius` 4 px (0.1 to 100) | Soften the whole picture |
+| `--sharpen RADIUS` | `radius` 1.5 px (0.1 to 20) | Crisper edges |
+| `--denoise` | - | Smooth away grain |
+| `--despeckle` | - | Remove specks, as on a scan |
+| `--noise AMOUNT` | `amount` 0.5 (0.05 to 5) | Film-like grain |
+
+**Artistic**
+
+| Flag | Values (defaults) | What it does |
+|------|-------------------|--------------|
+| `--charcoal STRENGTH` | `strength` 2 (0.5 to 10) | A charcoal drawing |
+| `--sketch STRENGTH` | `strength` 10 (1 to 50) | A pencil sketch, in grey |
+| `--oil-paint RADIUS` | `radius` 4 px (1 to 20) | Brush strokes, like an oil painting |
+| `--emboss STRENGTH` | `strength` 2 (0.5 to 10) | Raised, as if pressed into metal |
+| `--edge RADIUS` | `radius` 1 px (1 to 10) | Only the outlines, light on dark |
+| `--vignette SOFTNESS` | `softness` 40 px (1 to 200) | Fade the corners to black |
+
+**Distort**
+
+| Flag | Values (defaults) | What it does |
+|------|-------------------|--------------|
+| `--swirl DEGREES` | `degrees` 90° (-720 to 720) | Twist the picture around its centre |
+| `--implode AMOUNT` | `amount` 0.5 (-2 to 2) | Pull the centre in; below zero pushes it out |
+| `--wave HEIGHT,LENGTH` | `height` 10 px (1 to 200), `length` 100 px (4 to 2000) | Ripple the picture up and down |
+
+**Finish**
+
+| Flag | Values (defaults) | What it does |
+|------|-------------------|--------------|
+| `--border SIZE,COLOR` | `size` 20 px (1 to 2000), `color` white | A plain border all the way round |
+| `--shadow BLUR,OFFSET` | `blur` 10 px (1 to 100), `offset` 8 px (0 to 200) | A soft shadow under the picture |
+| `--strip` | - | Remove camera, date and location details |
+| `--quality VALUE` | `value` 85 (1 to 100) | How hard a JPEG or WebP result is compressed; higher is better |
+
+Good to know:
+
+- **Transparency needs a format that has it.** `--transparent` and `--shadow` leave see-through areas, so without `-o` a JPG or BMP is saved as `.png`.
+- **Animated GIFs keep every frame** when the result is a `.gif` too. Into any other format, the first frame is used.
+- **Anything else ImageMagick can do:** pass its own arguments in quotes with `--raw`. It can be mixed with the flags above, and keeps its place in the order:
+
+  ```bash
+  filex magick photo.jpg --grayscale --raw "-sigmoidal-contrast 5x50%" -o punchy.jpg
+  ```
+
+> Requires ImageMagick 7 (the `magick` program) - see [Installing ImageMagick](DEPENDENCIES.md#installing-imagemagick).
+
+### Combine images
+
+`filex montage` puts several images into one, via ImageMagick. Give image files, or a folder to use every image directly inside it, in name order (`page 2` before `page 10`).
+
+```bash
+filex montage holiday/ -o holiday_sheet.jpg                       # a contact sheet of a folder
+filex montage a.png b.png c.png --layout row -o strip.png         # side by side
+filex montage frames/ --layout gif --delay 200 -o frames.gif      # an animation
+filex montage scans/ --columns 4 --size 400 --labels -o index.jpg # named thumbnails, 4 across
+```
+
+| `--layout` | What you get |
+|------------|--------------|
+| `grid` (default) | A contact sheet: a grid of thumbnails, all the same size |
+| `row` | The images side by side |
+| `column` | The images stacked |
+| `gif` | An animation, one image per frame |
+
+| Flag | Used by | What it does |
+|------|---------|--------------|
+| `--columns N` | `grid` | Thumbnails across. Default: as square as possible. |
+| `--size PX` | all | `grid`: thumbnail size (default `320`). `row`: every image this tall. `column`: every image this wide. `gif`: frame size (default `480`). |
+| `--gap PX` | `grid` | Space around each thumbnail (default `8`). |
+| `--labels` | `grid` | Print each file's name under its thumbnail. |
+| `--delay MS` | `gif` | How long each frame shows, in milliseconds (default `500`). |
+| `--background COLOUR` | all | The colour behind and between the images (default `white`). |
+
+- **No `-o`?** The result is `<first name>_<layout>.jpg` (or `.gif` for an animation) in your **current working directory**.
+- **At least two images** are needed.
+- **An animation** is saved as `.gif` or `.webp`.
+
+Alias: `filex mnt`.
+
+### Zip files and folders
+
+Pack files and whole folders into one `.zip`.
+
+```bash
+filex zip Reports/ -o reports.zip
+filex zip notes.txt photo.jpg Reports/ -o bundle.zip
+```
+
+- **A folder keeps its name and its whole tree**, empty sub-folders included. Unpacking gives the same folder back.
+- **Files and folders can be mixed** in one command.
+- **Nothing is compressed twice:** files that are already compressed (images, video, audio, PDFs, archives) are stored as they are, which is fast; everything else is deflated.
+- **No half-written archives:** the ZIP is written under a temporary name and renamed when complete.
+- **The ZIP never packs itself**, even when `-o` puts it inside the folder being packed.
+- **No `-o`?** The result is `<first name>.zip` in your **current working directory**.
+
+The CLI prints what was packed and the sizes:
+
+```
+Packed 128 files into reports.zip: 45.2 MB → 31.7 MB
+File saved to C:\Users\you\Documents\reports.zip
+```
+
+Alias: `filex z`.
+
+> To make an existing ZIP smaller by re-encoding the media inside it, use [`filex compress`](COMPRESSION.md#pdf-docx-and-zip).
+
+### Unzip an archive
+
+```bash
+filex unzip reports.zip -o reports/
+```
+
+- **No `-o`?** A folder named after the archive is created in your **current working directory**.
+- **Entries that try to escape the folder** (`../name`) stop the extraction, and nothing is written.
+- **Password-protected archives** are refused.
+
+Alias: `filex uz`.
+
 ### PDF to Image
 
 ```bash
@@ -547,7 +735,7 @@ filex libreoffice unset-path
 
 ### ImageMagick path configuration
 
-ImageMagick is required for the `favicon` command. FileX resolves it in this order:
+ImageMagick is required for the `favicon`, `magick` and `montage` commands. FileX resolves it in this order:
 
 1. Saved config (`~/.filex/config.json`)
 2. `IMAGEMAGICK_PATH` / `MAGICK_PATH` environment variables
@@ -664,12 +852,24 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - Remove Background
 - Change Background Color
 - Generate Favicon
+- Image Effects (the `filex magick` effects, picked from a checklist)
+- Combine Images (contact sheet, row, column or animated GIF)
+- Zip Files or Folders
+- Unzip Archive
 - Excel to PDF
 - Word to PDF
 - Lock PDF
 - Unlock PDF
 - OCR / Extract Text
 - Exit
+
+### Choosing a folder
+
+**Zip Files or Folders** and **Combine Images** take folders as well as files:
+
+1. Type or browse to the folder and press `Enter`. The prompt changes to *Inside '<folder>'*.
+2. Press `Enter` again to choose the folder itself, or type `\` to pick a file inside it.
+3. Leave the next prompt blank to finish the list.
 
 ### Compress File flow
 

@@ -5,11 +5,13 @@ from __future__ import annotations
 import os
 import shutil
 import tempfile
+import time
 import zipfile
 import zlib
 from contextlib import contextmanager
-from pathlib import Path
-from typing import Callable, Iterator
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from typing import Callable, Iterator, Sequence
 
 from ..exceptions import ConvertXError
 from ..utils import ensure_parent
@@ -45,6 +47,165 @@ _PRECOMPRESSED_EXTS = _IMAGE_EXTS | _NESTED_ZIP_EXTS | VIDEO_EXTS | {
 # compressor over it, and to writing the result back into the archive.
 _EXTRACT_SHARE = 0.35
 _COMPRESS_SHARE = 0.85
+
+
+# --- making and unpacking archives -----------------------------------------------------
+
+
+@dataclass(slots=True)
+class ZipSummary:
+    files: int           # files packed (folders are not counted)
+    original_bytes: int  # their size on disk
+    size: int            # the size of the .zip written
+
+
+def _same(path: Path) -> str:
+    """A path as a key for 'is this the same file?' (case folded on Windows)."""
+    return os.path.normcase(os.path.abspath(path))
+
+
+def _free_name(name: str, taken: set[str]) -> str:
+    """``name``, or ``name (2)``, ``name (3)``... when two sources share a name."""
+    stem, suffix = os.path.splitext(name)
+    candidate, number = name, 1
+    while candidate.lower() in taken:
+        number += 1
+        candidate = f"{stem} ({number}){suffix}"
+    taken.add(candidate.lower())
+    return candidate
+
+
+def _zip_entries(sources: Sequence[Path], skip: set[str]) -> tuple[list[tuple[Path, str, bool]], int]:
+    """``(path, name in the archive, is a folder)`` for everything under ``sources``, and the
+    total size of the files. A folder keeps its own name as the top level, and its empty
+    sub-folders are kept too, so unpacking gives the same tree back."""
+    entries: list[tuple[Path, str, bool]] = []
+    total = 0
+    taken: set[str] = set()
+    for source in sources:
+        top = _free_name(source.name or source.drive.rstrip(":\\/") or "files", taken)
+        if not source.is_dir():
+            entries.append((source, top, False))
+            total += source.stat().st_size
+            continue
+        for folder, folders, files in os.walk(source):
+            folders.sort(key=str.lower)
+            here = Path(folder)
+            inside = PurePosixPath(top, *here.relative_to(source).parts)
+            kept = 0
+            for name in sorted(files, key=str.lower):
+                path = here / name
+                if _same(path) in skip or not path.is_file():
+                    continue
+                entries.append((path, str(inside / name), False))
+                total += path.stat().st_size
+                kept += 1
+            if not kept and not folders:
+                entries.append((here, f"{inside}/", True))
+    return entries, total
+
+
+def create_zip(
+    sources: Sequence[Path],
+    output_path: Path,
+    on_progress: Callable[[int, int], None] | None = None,
+    check: Callable[[], None] | None = None,
+) -> ZipSummary:
+    """Pack files and whole folders into one ZIP.
+
+    Formats already held compressed (images, video, audio, archives) are stored as they
+    are; everything else is deflated. The archive is written under a temporary name and
+    renamed when complete, so a failed or cancelled run leaves nothing behind. ``check``
+    is called often and may raise to stop the work.
+    """
+    sources = [Path(source) for source in sources]
+    if not sources:
+        raise ConvertXError("Choose at least one file or folder to pack")
+    for source in sources:
+        if not source.exists():
+            raise ConvertXError(f"File not found: {source}")
+    if _same(output_path) in {_same(source) for source in sources}:
+        raise ConvertXError(f"{output_path.name} can't be both the ZIP and something packed into it - choose another name")
+
+    part = output_path.with_name(output_path.name + ".part")
+    try:
+        entries, total = _zip_entries(sources, {_same(output_path), _same(part)})
+    except OSError as exc:
+        raise ConvertXError(f"Couldn't read {exc.filename or 'a file'}: {exc.strerror or exc}") from exc
+
+    ensure_parent(output_path)
+    done = files = 0
+    try:
+        with zipfile.ZipFile(part, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=_DEFLATE_LEVEL) as archive:
+            for path, name, is_folder in entries:
+                if check:
+                    check()
+                if is_folder:
+                    info = zipfile.ZipInfo(name, date_time=_zip_time(path))
+                    info.external_attr = (0o40755 << 16) | 0x10  # a directory, for Unix and Windows readers
+                    archive.writestr(info, b"")
+                    continue
+                try:
+                    info = zipfile.ZipInfo.from_file(path, name, strict_timestamps=False)
+                    stored = path.suffix.lower() in _PRECOMPRESSED_EXTS
+                    info.compress_type = zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED
+                    with path.open("rb") as stream, archive.open(info, "w") as target:
+                        while chunk := stream.read(_COPY_CHUNK):
+                            if check:
+                                check()
+                            target.write(chunk)
+                            done += len(chunk)
+                            if on_progress and total:
+                                on_progress(min(done, total), total)
+                except OSError as exc:
+                    raise ConvertXError(f"Couldn't pack {path.name}: {exc.strerror or exc}") from exc
+                files += 1
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
+    os.replace(part, output_path)
+    if on_progress:
+        on_progress(1, 1)
+    return ZipSummary(files, total, output_path.stat().st_size)
+
+
+def _zip_time(path: Path) -> tuple[int, int, int, int, int, int]:
+    """A folder's modified time, as ZIP stores it (nothing before 1980)."""
+    try:
+        stamp = time.localtime(path.stat().st_mtime)[:6]
+    except OSError:
+        return (1980, 1, 1, 0, 0, 0)
+    return stamp if stamp[0] >= 1980 else (1980, 1, 1, 0, 0, 0)
+
+
+def extract_zip(
+    input_path: Path,
+    folder: Path,
+    on_progress: Callable[[int, int], None] | None = None,
+    check: Callable[[], None] | None = None,
+) -> int:
+    """Unpack a ZIP into ``folder`` and return how many entries it held. An entry that
+    would land outside ``folder`` (``../name``) stops the extraction."""
+    try:
+        with zipfile.ZipFile(input_path) as archive:
+            members = archive.infolist()
+            root = folder.resolve()
+            for member in members:
+                destination = (folder / member.filename).resolve()
+                if root != destination and root not in destination.parents:
+                    raise ConvertXError(f"{input_path.name} tries to write outside its folder ({member.filename})")
+            if any(member.flag_bits & 0x1 for member in members):
+                raise ConvertXError(f"{input_path.name} is password-protected, which FileX can't unpack")
+            folder.mkdir(parents=True, exist_ok=True)
+            for index, member in enumerate(members, start=1):
+                if check:
+                    check()
+                archive.extract(member, folder)
+                if on_progress:
+                    on_progress(index, len(members))
+            return len(members)
+    except zipfile.BadZipFile as exc:
+        raise ConvertXError(f"{input_path.name} is not a ZIP archive FileX can read") from exc
 
 
 def compress_zip(

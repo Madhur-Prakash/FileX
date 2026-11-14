@@ -1,7 +1,7 @@
 """``FileX.exe --self-test REPORT``: check an installation without showing anything.
 
 Runs the core jobs on generated sample files in a temporary folder, tries the optional
-parts that are present (ffmpeg, Tesseract, Office, background removal), and writes a
+parts that are present (ffmpeg, Tesseract, Office, background removal, ImageMagick), and writes a
 PASS / FAIL / SKIP line for each to REPORT. Exits 1 if anything that should work failed.
 """
 
@@ -98,6 +98,26 @@ def _checks(files: dict[str, Path], folder: Path) -> list[tuple[str, Callable[[]
         assert len(zipfile.ZipFile(archive).namelist()) == 2
         return run("extract", [archive])
 
+    def zip_folder() -> str:
+        album = folder / "Album v1.2"
+        (album / "inner" / "empty").mkdir(parents=True)
+        (album / "a.txt").write_text("FileX", encoding="utf-8")
+        (album / "inner" / "b.txt").write_text("FileX", encoding="utf-8")
+        result = jobs.run("zip", [album])
+        assert result.outputs[0].name == "Album v1.2.zip", f"named {result.outputs[0].name}"
+        names = sorted(zipfile.ZipFile(result.outputs[0]).namelist())
+        assert names == ["Album v1.2/a.txt", "Album v1.2/inner/b.txt", "Album v1.2/inner/empty/"], f"held {names}"
+        offered = [action.id for action in catalog.actions_for([album])]
+        assert "zip" in offered, "the wheel offers a folder no ZIP"
+        return result.message
+
+    def magick() -> str | None:
+        if not catalog.has_magick():
+            return None
+        made = run("magick", [photo], {"steps": [["grayscale", {}], ["blur", {"radius": 3}], ["border", {}]]})
+        sheet = run("montage", [photo, files["words"]], {"layout": "grid", "labels": True})
+        return f"{made}; {sheet}"
+
     def lock_unlock() -> str:
         locked = jobs.run("lock", [pdf], {"password": "pw"}).outputs[0]
         assert pdf_edit.is_encrypted(locked)
@@ -159,12 +179,14 @@ def _checks(files: dict[str, Path], folder: Path) -> list[tuple[str, Callable[[]
         ("Redact PDF", redaction, True),
         ("Editor helpers", editors, True),
         ("ZIP and extract", zip_round_trip, True),
+        ("ZIP a folder", zip_folder, True),
         ("Text to PDF and Word", lambda: f"{run('to:pdf', [files['notes']])}; {run('to:docx', [files['notes']])}", True),
         ("Word to text", lambda: run("to:txt", [files["word"]]), True),
         ("Video and audio (ffmpeg)", video, False),
         ("Text from images (Tesseract OCR)", ocr, False),
         ("Word to PDF (Office or LibreOffice)", office, False),
         ("Remove background", remove_background, False),
+        ("Magick effects and sheets (ImageMagick)", magick, False),
     ]
 
 
