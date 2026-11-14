@@ -6,7 +6,7 @@
 ![CLI](https://img.shields.io/badge/CLI-Interactive-0F766E?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![FileX](https://img.shields.io/badge/FileX-Document%20Suite-111827?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-2.0.0-E11D48?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-2.1.0-E11D48?style=for-the-badge)
 
 **Convert, compress, merge, split, lock and OCR your files, fully offline.**
 
@@ -26,7 +26,7 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 
 ## Table of contents
 
-- [What's new in 2.0](#whats-new-in-20)
+- [What's new in 2.1](#whats-new-in-21)
 - [Features](#features)
 - [Documentation](#documentation)
 - [Installation](#installation)
@@ -41,14 +41,14 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 - [Security](#security)
 - [License](#license)
 
-## What's new in 2.0
+## What's new in 2.1
 
-- **A rebuilt compression engine** for images and videos, with six modes: `Balanced`, `Maximum compression`, `High quality`, `Lossless`, `Custom quality` and `Fit under` a size.
-- **Calibrated quality:** each video codec has its own quality settings, calibrated with `VMAF`.
-- **Measured results:** FileX measures quality after compressing, and never writes a half-finished file.
-- **The same choices everywhere:** the desktop app, [`filex compress`](docs/COMPRESSION.md) and the [interactive menu](docs/CLI.md#compress-file-flow) compress alike.
-- **`filex encoders`** shows which encoders this computer can use.
-- **A new light look** for the desktop app.
+- **Folders on the wheel:** hold `Ctrl` and drag a folder to `ZIP` it whole, turn the images inside into one `PDF`, merge its PDFs, or make a contact sheet. See [Folders](docs/DESKTOP_APP.md#folders).
+- **`Magick`:** 42 `ImageMagick` effects (blur, sepia, sketch, border, drop shadow...) with a live preview in the app, and one flag each in [`filex magick`](docs/CLI.md#image-effects-imagemagick).
+- **Contact sheets, strips and GIFs** from several images, with `Sheet` in the app and [`filex montage`](docs/CLI.md#combine-images).
+- **`filex zip` and `filex unzip`:** pack files and whole folders, one archive for all or one each with `--each`.
+- **Folders in the CLI:** `filex merge` and `filex image-to-pdf` take a folder as well as files.
+- **Version 2.0** brought the rebuilt compression engine, with six modes and measured quality, and the app's light look.
 
 See [CHANGELOG.md](CHANGELOG.md) for everything that changed.
 

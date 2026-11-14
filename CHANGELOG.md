@@ -5,7 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## Unreleased
+## [2.1.0](https://github.com/Madhur-Prakash/FileX/compare/v2.0.0...v2.1.0) - 2026-11-14
+
+Folders on the wheel, a wrapper around ImageMagick in the app, the CLI and the menu, `filex zip` and `filex unzip`, and the documentation split into guides.
 
 ### Added
 
