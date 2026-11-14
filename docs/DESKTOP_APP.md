@@ -160,10 +160,15 @@ The same from the command line:
 
 **Magick** is on the Tools ring for images. It opens a window with everything FileX's ImageMagick wrapper offers: 42 effects, from blur and sepia to pencil sketch, drop shadow and straightening a scan.
 
-- **Add an effect** by clicking it in the list. The list is grouped: Size and shape, Colour, Blur and sharpen, Artistic, Distort, Finish. Hover an effect to read what it does.
-- **Each effect you add gets a card** with its settings: a slider with a number box for amounts, a swatch for colours, a drop-down for aspect ratios.
-- **Effects are applied from the top down,** so their order changes the result. The arrow on a card moves it up; the cross removes it. **Clear all** empties the stack.
+- **Effects are tiles.** Click one to switch it on; it lights up. Click it again to switch it off. Hover a tile to read what it does.
+- **Find an effect quickly:** type in the search box, or pick a group: `Shape`, `Colour`, `Focus`, `Art`, `Distort` or `Finish`. `All` shows every group under its heading.
+- **Each effect that is on gets a numbered card** under *Applied*, with what it does and its settings:
+  - a slider with a number box for amounts. The slider covers the useful range; type in the box for anything larger, such as a blur of `80 px`.
+  - a swatch for colours, which opens the colour picker.
+  - a drop-down for aspect ratios, which also takes one you type.
+- **Effects are applied from the top down,** so their order changes the result. The arrows on a card move it earlier or later, and the cross switches it off. **Clear all** empties the stack.
 - **The preview updates as you change things.** It is made by ImageMagick itself, on a smaller copy of the picture.
+- **Hold to see the original** shows the picture as it was, for as long as you hold the button.
 - **Several images at once:** the preview shows the first, and **Apply to N images** runs the same effects on each.
 - **Your effects are remembered** for next time.
 

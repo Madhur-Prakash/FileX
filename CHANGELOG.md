@@ -21,7 +21,7 @@ Folders on the wheel, a wrapper around ImageMagick in the app, the CLI and the m
   - A folder dragged together with files can be zipped with them.
 - **Magick: a wrapper around ImageMagick** (`src/filex/services/magick_tools.py`), in the desktop app, the CLI and the interactive menu.
   - **42 effects** in six groups (size and shape, colour, blur and sharpen, artistic, distort, finish), each with named settings, defaults and checked ranges. One catalogue drives all three interfaces.
-  - **In the app:** **Magick** on the Tools ring for images. Its window stacks effects in order, with a slider, colour swatch or ratio list for each setting and a live preview rendered by ImageMagick. It works on several images at once, and remembers your effects.
+  - **In the app:** **Magick** on the Tools ring for images. Effects are tiles you switch on, with a search box and group chips to find them. Each one that is on gets a numbered card with a slider, colour swatch or ratio list for its settings, and arrows to change the order. The preview is rendered by ImageMagick, with *Hold to see the original* to compare. It works on several images at once, and remembers your effects.
   - **`filex magick`** (alias `mg`): one flag per effect, applied in the order written, for example `filex magick photo.jpg --grayscale --blur 3 -o soft.jpg`. `--list` prints every effect; `--raw "..."` passes ImageMagick's own arguments for anything else.
   - **`filex montage`** (alias `mnt`), and **Sheet** in the app: several images, or a folder of them, into a contact sheet, a row, a column or an animated GIF.
   - **Interactive menu:** *Image Effects* and *Combine Images*.

@@ -61,6 +61,7 @@ class Param:
     kind: str = "number"   # number | color | ratio
     step: float = 1.0
     pixels: bool = False   # measured in pixels: scaled down with the picture for previews
+    soft: float | None = None  # where a slider ends: the useful range, when the allowed one is far wider
 
     def parse(self, raw: object) -> float | str:
         """``raw`` (text from the command line, or a value from the dialog) checked and typed."""
@@ -115,8 +116,8 @@ def _n(value: float) -> str:
 
 
 def _num(name: str, label: str, default: float, low: float, high: float, unit: str = "",
-         step: float = 1.0, pixels: bool = False) -> Param:
-    return Param(name, label, default, low, high, unit, "number", step, pixels)
+         step: float = 1.0, pixels: bool = False, soft: float | None = None) -> Param:
+    return Param(name, label, default, low, high, unit, "number", step, pixels, soft)
 
 
 def _color(name: str, label: str, default: str) -> Param:
@@ -130,11 +131,11 @@ EFFECTS: tuple[Effect, ...] = (
     # --- size and shape ---------------------------------------------------------------
     Effect("resize", "Resize", SHAPE, "Scale the picture to a percentage of its size",
            lambda v: ["-resize", f"{_n(v['percent'])}%"],
-           (_num("percent", "Size", 50, 1, 1000, "%"),)),
+           (_num("percent", "Size", 50, 1, 1000, "%", soft=200),)),
     Effect("fit", "Fit inside", SHAPE, "Shrink to fit inside a box, keeping the shape; never enlarges",
            lambda v: ["-resize", f"{_n(v['width'])}x{_n(v['height'])}>"],
-           (_num("width", "Width", 1920, 1, 30000, "px", 10, pixels=True),
-            _num("height", "Height", 1080, 1, 30000, "px", 10, pixels=True))),
+           (_num("width", "Width", 1920, 1, 30000, "px", 10, pixels=True, soft=4000),
+            _num("height", "Height", 1080, 1, 30000, "px", 10, pixels=True, soft=4000))),
     Effect("rotate", "Rotate", SHAPE, "Turn by any angle; the corners get the colour you choose",
            lambda v: ["-background", v["background"], "-rotate", _n(v["degrees"]), "+repage"],
            (_num("degrees", "Angle", 90, -360, 360, "°"), _color("background", "Corners", "white"))),
@@ -190,10 +191,10 @@ EFFECTS: tuple[Effect, ...] = (
     # --- blur and sharpen -------------------------------------------------------------
     Effect("blur", "Blur", FOCUS, "Soften the whole picture",
            lambda v: ["-blur", f"0x{_n(v['radius'])}"],
-           (_num("radius", "Strength", 4, 0.1, 100, "px", 0.5, pixels=True),)),
+           (_num("radius", "Strength", 4, 0.1, 100, "px", 0.5, pixels=True, soft=30),)),
     Effect("sharpen", "Sharpen", FOCUS, "Crisper edges",
            lambda v: ["-sharpen", f"0x{_n(v['radius'])}"],
-           (_num("radius", "Strength", 1.5, 0.1, 20, "px", 0.1, pixels=True),)),
+           (_num("radius", "Strength", 1.5, 0.1, 20, "px", 0.1, pixels=True, soft=8),)),
     Effect("denoise", "Reduce noise", FOCUS, "Smooth away grain", lambda v: ["-enhance"]),
     Effect("despeckle", "Despeckle", FOCUS, "Remove specks, as on a scan", lambda v: ["-despeckle"]),
     Effect("noise", "Add grain", FOCUS, "Film-like grain",
@@ -217,27 +218,27 @@ EFFECTS: tuple[Effect, ...] = (
            (_num("radius", "Width", 1, 1, 10, "px", pixels=True),)),
     Effect("vignette", "Vignette", ART, "Fade the corners to black",
            lambda v: ["-background", "black", "-vignette", f"0x{_n(v['softness'])}"],
-           (_num("softness", "Softness", 40, 1, 200, "px", pixels=True),)),
+           (_num("softness", "Softness", 40, 1, 200, "px", pixels=True, soft=120),)),
     # --- distort ----------------------------------------------------------------------
     Effect("swirl", "Swirl", DISTORT, "Twist the picture around its centre",
            lambda v: ["-swirl", _n(v["degrees"])],
-           (_num("degrees", "Twist", 90, -720, 720, "°", 5),)),
+           (_num("degrees", "Twist", 90, -720, 720, "°", 5, soft=360),)),
     Effect("implode", "Pinch", DISTORT, "Pull the centre in; below zero pushes it out",
            lambda v: ["-implode", _n(v["amount"])],
            (_num("amount", "Amount", 0.5, -2, 2, step=0.1),)),
     Effect("wave", "Wave", DISTORT, "Ripple the picture up and down",
            lambda v: ["-background", "white", "-wave", f"{_n(v['height'])}x{_n(v['length'])}"],
-           (_num("height", "Height", 10, 1, 200, "px", pixels=True),
-            _num("length", "Length", 100, 4, 2000, "px", 4, pixels=True))),
+           (_num("height", "Height", 10, 1, 200, "px", pixels=True, soft=60),
+            _num("length", "Length", 100, 4, 2000, "px", 4, pixels=True, soft=400))),
     # --- finish -----------------------------------------------------------------------
     Effect("border", "Border", FINISH, "A plain border all the way round",
            lambda v: ["-bordercolor", v["color"], "-border", _n(round(v["size"]))],
-           (_num("size", "Width", 20, 1, 2000, "px", pixels=True), _color("color", "Colour", "white"))),
+           (_num("size", "Width", 20, 1, 2000, "px", pixels=True, soft=200), _color("color", "Colour", "white"))),
     Effect("shadow", "Drop shadow", FINISH, "A soft shadow under the picture (saved as PNG if needed)",
            lambda v: ["(", "+clone", "-background", "black", "-shadow",
                       f"60x{_n(v['blur'])}+0+{_n(round(v['offset']))}", ")",
                       "+swap", "-background", "none", "-layers", "merge", "+repage"],
-           (_num("blur", "Softness", 10, 1, 100, "px", pixels=True), _num("offset", "Drop", 8, 0, 200, "px", pixels=True)),
+           (_num("blur", "Softness", 10, 1, 100, "px", pixels=True, soft=40), _num("offset", "Drop", 8, 0, 200, "px", pixels=True, soft=60)),
            alpha=True),
     Effect("strip", "Remove metadata", FINISH, "Remove camera, date and location details", lambda v: ["-strip"]),
     Effect("quality", "Save quality", FINISH, "How hard a JPEG or WebP result is compressed; higher is better",

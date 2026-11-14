@@ -1,4 +1,4 @@
-"""The Magick dialog: ImageMagick's effects, picked from a list and stacked in order, with a
+"""The Magick dialog: ImageMagick's effects as tiles to switch on, stacked in order, with a
 live preview. And the Sheet prompt, for several images into one.
 
 Both only build options for a job (``jobs._magick`` and ``jobs._montage``); everything
@@ -16,9 +16,9 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QImage
-from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
-                               QFormLayout, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
-                               QScrollArea, QSlider, QSpinBox, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox,
+                               QDoubleSpinBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+                               QPushButton, QScrollArea, QSlider, QSpinBox, QToolButton, QVBoxLayout, QWidget)
 
 from ..services import magick_tools
 from ..services.magick_tools import Effect, Param
@@ -29,7 +29,38 @@ _KEY = "magick/steps"
 _SHEET_KEY = "magick/sheet"
 _PREVIEW_LONGEST = 900
 _RATIOS = ["1:1", "4:3", "3:2", "16:9", "9:16", "3:4", "2:3", "21:9"]
-_GLYPH_REMOVE, _GLYPH_UP = chr(0xE711), chr(0xE70E)
+_GLYPH_REMOVE, _GLYPH_UP, _GLYPH_DOWN = chr(0xE711), chr(0xE70E), chr(0xE70D)
+_ALL = "All"
+# The groups, as short names that fit on one row of chips.
+_SHORT = {magick_tools.SHAPE: "Shape", magick_tools.COLOUR: "Colour", magick_tools.FOCUS: "Focus",
+          magick_tools.ART: "Art", magick_tools.DISTORT: "Distort", magick_tools.FINISH: "Finish"}
+
+_STYLE = f"""
+#StepCard {{ background: {theme.SURFACE.name()}; border: 1px solid {theme.BORDER.name()}; border-radius: 12px; }}
+#StepBadge {{
+    background: {theme.ACCENT.name()}; color: {theme.ON_ACCENT.name()};
+    border-radius: 11px; font-size: 8.5pt; font-weight: 600;
+}}
+#StepHint {{ color: {theme.TEXT_SOFT.name()}; font-size: 8.5pt; }}
+#StepLabel {{ color: {theme.TEXT_SOFT.name()}; }}
+#EmptyStack {{
+    border: 1px dashed {theme.BORDER_STRONG.name()}; border-radius: 12px;
+    color: {theme.TEXT_SOFT.name()}; padding: 18px;
+}}
+#Count {{
+    background: {theme.RAISED.name()}; color: {theme.TEXT_SOFT.name()};
+    border-radius: 9px; padding: 1px 8px; font-size: 8.5pt; font-weight: 600;
+}}
+QPushButton#EffectTile {{
+    text-align: left; padding: 7px 10px; border-radius: 9px;
+    background: {theme.SURFACE.name()}; border: 1px solid {theme.BORDER.name()};
+}}
+QPushButton#EffectTile:hover {{ background: {theme.RAISED.name()}; border-color: {theme.BORDER_STRONG.name()}; }}
+QPushButton#EffectTile:checked {{
+    background: rgba(225, 29, 72, 26); border-color: {theme.ACCENT.name()};
+    color: {theme.ACCENT_DEEP.name()}; font-weight: 600;
+}}
+"""
 
 
 def _subtle(text: str) -> QLabel:
@@ -43,7 +74,10 @@ def _subtle(text: str) -> QLabel:
 
 
 class NumberField(QWidget):
-    """A slider and a number box showing the same value; drag for a feel, type for exact."""
+    """A slider and a number box showing the same value: drag for a feel, type for exact.
+
+    The slider covers the range that is useful (``Param.soft``); the box takes anything the
+    effect allows, and the slider stretches to follow a larger number typed into it."""
 
     changed = Signal()
 
@@ -52,22 +86,34 @@ class NumberField(QWidget):
         self._param = param
         self._step = param.step or 1.0
         decimals = 0 if float(self._step).is_integer() else (2 if self._step < 0.1 else 1)
+        soft = param.soft if param.soft is not None else param.high
+        low = max(param.low, -soft) if param.low < 0 else param.low
         self.slider = QSlider(Qt.Orientation.Horizontal)
-        self.slider.setRange(round(param.low / self._step), round(param.high / self._step))
+        self.slider.setRange(round(low / self._step), round(min(param.high, soft) / self._step))
         self.box = QDoubleSpinBox()
         self.box.setDecimals(decimals)
         self.box.setRange(param.low, param.high)
         self.box.setSingleStep(self._step)
+        self.box.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.box.setSuffix(param.unit if param.unit in ("%", "°") else f" {param.unit}" if param.unit else "")
-        self.box.setFixedWidth(84)
+        self.box.setFixedWidth(96)
         self.box.setValue(value)
-        self.slider.setValue(round(value / self._step))
+        self._follow(self.box.value())
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
         layout.addWidget(self.slider, 1)
         layout.addWidget(self.box)
         self.slider.valueChanged.connect(self._from_slider)
         self.box.valueChanged.connect(self._from_box)
+
+    def _follow(self, value: float) -> None:
+        """Put the slider where the box is, stretching its range if the number is past it."""
+        position = round(value / self._step)
+        self.slider.blockSignals(True)
+        self.slider.setRange(min(self.slider.minimum(), position), max(self.slider.maximum(), position))
+        self.slider.setValue(position)
+        self.slider.blockSignals(False)
 
     def _from_slider(self, position: int) -> None:
         value = min(self._param.high, max(self._param.low, position * self._step))
@@ -75,9 +121,7 @@ class NumberField(QWidget):
             self.box.setValue(value)  # the box then reports the change
 
     def _from_box(self, value: float) -> None:
-        self.slider.blockSignals(True)
-        self.slider.setValue(round(value / self._step))
-        self.slider.blockSignals(False)
+        self._follow(value)
         self.changed.emit()
 
     def value(self) -> float:
@@ -93,10 +137,11 @@ class ColorField(QPushButton):
         super().__init__()
         self._value = value
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMinimumHeight(30)
         self.clicked.connect(self._pick)
-        self._show()
+        self._paint_swatch()
 
-    def _show(self) -> None:
+    def _paint_swatch(self) -> None:
         color = QColor(self._value)
         shown = color.name() if color.isValid() else self._value
         dark = color.isValid() and color.lightness() < 140
@@ -104,13 +149,13 @@ class ColorField(QPushButton):
         self.setStyleSheet(
             f"QPushButton {{ background: {shown if color.isValid() else theme.RAISED.name()}; "
             f"color: {'#ffffff' if dark else theme.TEXT.name()}; border: 1px solid {theme.BORDER_STRONG.name()}; "
-            "border-radius: 7px; padding: 4px 10px; }")
+            "border-radius: 8px; padding: 4px 10px; }")
 
     def _pick(self) -> None:
         color = QColorDialog.getColor(QColor(self._value), self, "Colour")
         if color.isValid():
             self._value = color.name()
-            self._show()
+            self._paint_swatch()
             self.changed.emit()
 
     def value(self) -> str:
@@ -145,45 +190,67 @@ def _field(param: Param, value) -> QWidget:
 
 
 class StepCard(QFrame):
-    """An effect in the stack: its name, its settings, and buttons to move it up or remove it."""
+    """An effect in the stack: where it comes in the order, what it does, its settings, and
+    buttons to move it or take it off."""
 
     changed = Signal()
     removed = Signal(object)
-    raised = Signal(object)
+    moved = Signal(object, int)  # this card, -1 (earlier) or +1 (later)
 
     def __init__(self, effect: Effect, values: dict) -> None:
         super().__init__()
         self.effect = effect
         self.setObjectName("StepCard")
-        self.setStyleSheet(f"#StepCard {{ background: {theme.SURFACE.name()}; border: 1px solid {theme.BORDER.name()}; "
-                           "border-radius: 10px; }")
+        self.badge = QLabel("1")
+        self.badge.setObjectName("StepBadge")
+        self.badge.setFixedSize(22, 22)
+        self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         name = QLabel(effect.label)
         name.setFont(theme.text_font(10, QFont.Weight.DemiBold))
-        up = self._button(_GLYPH_UP, "Apply earlier")
-        up.clicked.connect(lambda: self.raised.emit(self))
-        remove = self._button(_GLYPH_REMOVE, "Remove")
+        self.up = self._button(_GLYPH_UP, "Apply earlier")
+        self.up.clicked.connect(lambda: self.moved.emit(self, -1))
+        self.down = self._button(_GLYPH_DOWN, "Apply later")
+        self.down.clicked.connect(lambda: self.moved.emit(self, 1))
+        remove = self._button(_GLYPH_REMOVE, "Remove this effect")
         remove.clicked.connect(lambda: self.removed.emit(self))
         head = QHBoxLayout()
+        head.setSpacing(4)
+        head.addWidget(self.badge)
+        head.addSpacing(6)
         head.addWidget(name, 1)
-        head.addWidget(up)
+        head.addWidget(self.up)
+        head.addWidget(self.down)
         head.addWidget(remove)
+
+        hint = QLabel(effect.hint)
+        hint.setObjectName("StepHint")
+        hint.setWordWrap(True)
+        body = QVBoxLayout()
+        body.setContentsMargins(32, 0, 4, 0)  # under the name, clear of the badge
+        body.setSpacing(8)
+        body.addWidget(hint)
+        self.fields: dict[str, QWidget] = {}
+        if effect.params:
+            rows = QGridLayout()
+            rows.setHorizontalSpacing(12)
+            rows.setVerticalSpacing(6)
+            rows.setColumnStretch(1, 1)
+            for row, param in enumerate(effect.params):
+                label = QLabel(param.label)
+                label.setObjectName("StepLabel")
+                label.setMinimumWidth(64)
+                field = _field(param, values.get(param.name, param.default))
+                field.changed.connect(self.changed)
+                self.fields[param.name] = field
+                rows.addWidget(label, row, 0)
+                rows.addWidget(field, row, 1)
+            body.addLayout(rows)
+
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 8, 8, 10)
+        layout.setContentsMargins(12, 10, 8, 12)
         layout.setSpacing(4)
         layout.addLayout(head)
-        self.fields: dict[str, QWidget] = {}
-        form = QFormLayout()
-        form.setContentsMargins(0, 0, 4, 0)
-        form.setVerticalSpacing(4)
-        for param in effect.params:
-            field = _field(param, values.get(param.name, param.default))
-            field.changed.connect(self.changed)
-            self.fields[param.name] = field
-            form.addRow(param.label, field)
-        if effect.params:
-            layout.addLayout(form)
-        else:
-            layout.addWidget(_subtle(effect.hint))
+        layout.addLayout(body)
 
     @staticmethod
     def _button(glyph: str, tip: str) -> QToolButton:
@@ -191,9 +258,15 @@ class StepCard(QFrame):
         button.setText(glyph)
         button.setFont(theme.icon_font(9))
         button.setToolTip(tip)
-        button.setFixedSize(26, 24)
+        button.setFixedSize(28, 26)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         return button
+
+    def set_position(self, index: int, count: int) -> None:
+        """Where the card is in the stack: its number, and which way it can still move."""
+        self.badge.setText(str(index + 1))
+        self.up.setEnabled(index > 0)
+        self.down.setEnabled(index < count - 1)
 
     def step(self) -> tuple[str, dict]:
         return (self.effect.id, {name: field.value() for name, field in self.fields.items()})
@@ -262,7 +335,9 @@ class _Previewer(QObject):
 
 
 class MagickDialog(QDialog):
-    """Pick effects, see them on the picture, and apply them to every image that was dragged."""
+    """Switch effects on, tune them, see them on the picture, and apply them to every image
+    that was dragged. Each effect is on or off: a tile lights up while its effect is in the
+    stack, and a second click takes it off again."""
 
     def __init__(self, paths: list[Path], parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -270,12 +345,14 @@ class MagickDialog(QDialog):
         self.setWindowTitle("Magick")
         self.setWindowIcon(theme.app_icon())
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint, True)
-        self.resize(1040, 700)
-        self.setMinimumSize(820, 560)
+        self.resize(1140, 800)
+        self.setMinimumSize(900, 620)
+        self.setStyleSheet(_STYLE)
         self._store = QSettings("FileX", "FileX")
         self._cards: list[StepCard] = []
         self._scratch = Path(tempfile.mkdtemp(prefix="filex-magick-preview-"))
         self._original = QImage()
+        self._shown = QImage()   # the latest preview, to come back to after comparing
         self._previewer: _Previewer | None = None
 
         heading = QLabel("Magick")
@@ -289,63 +366,105 @@ class MagickDialog(QDialog):
         # --- the picture ----------------------------------------------------------------------
         self.canvas = ImageCanvas()
         self.status = _subtle("")
-        self.status.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.compare = QPushButton("Hold to see the original")
+        self.compare.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.compare.pressed.connect(self._show_original)
+        self.compare.released.connect(self._show_result)
+        under = QHBoxLayout()
+        under.addWidget(self.status, 1)
+        under.addWidget(self.compare)
         left = QVBoxLayout()
+        left.setSpacing(8)
         left.addWidget(self.canvas, 1)
-        left.addWidget(self.status)
+        left.addLayout(under)
 
-        # --- the effects to choose from --------------------------------------------------------
-        self.catalogue = QListWidget()
-        self.catalogue.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.catalogue.setMinimumHeight(190)
+        # --- the effects to choose from ------------------------------------------------------
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(f"Search {len(magick_tools.EFFECTS)} effects…")
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(self._searched)
+        self._tab_groups: dict[str, str | None] = {_ALL: None}
         for group in magick_tools.GROUPS:
-            title = QListWidgetItem(group.upper())
-            title.setFlags(Qt.ItemFlag.NoItemFlags)
-            title.setForeground(theme.ACCENT)
-            title.setFont(theme.text_font(8, QFont.Weight.DemiBold))
-            self.catalogue.addItem(title)
-            for effect in magick_tools.EFFECTS:
-                if effect.group == group:
-                    item = QListWidgetItem(f"   {effect.label}")
-                    item.setData(Qt.ItemDataRole.UserRole, effect.id)
-                    item.setToolTip(effect.hint)
-                    self.catalogue.addItem(item)
-        self.catalogue.itemClicked.connect(self._picked)
-        self.catalogue.setCursor(Qt.CursorShape.PointingHandCursor)
+            self._tab_groups[_SHORT.get(group, group.split()[0])] = group
+        self.tabs = Chips(list(self._tab_groups), _ALL)
+        self.tabs.selected.connect(lambda _: self._lay_out_tiles())
 
-        # --- the effects chosen, in order ------------------------------------------------------
+        self._tiles: dict[str, QPushButton] = {}
+        self._headings: dict[str, QLabel] = {}
+        for group in magick_tools.GROUPS:
+            self._headings[group] = section(group)
+        for effect in magick_tools.EFFECTS:
+            tile = QPushButton(effect.label)
+            tile.setObjectName("EffectTile")
+            tile.setCheckable(True)
+            tile.setCursor(Qt.CursorShape.PointingHandCursor)
+            tile.setToolTip(effect.hint)
+            tile.toggled.connect(lambda on, e=effect: self._toggled(e, on))
+            self._tiles[effect.id] = tile
+        self.grid = QGridLayout()
+        self.grid.setContentsMargins(0, 0, 8, 0)
+        self.grid.setHorizontalSpacing(6)
+        self.grid.setVerticalSpacing(6)
+        self.grid.setColumnStretch(0, 1)
+        self.grid.setColumnStretch(1, 1)
+        self.no_match = _subtle("")
+        tiles_box = QVBoxLayout()
+        tiles_box.setContentsMargins(0, 0, 0, 0)
+        tiles_box.addLayout(self.grid)
+        tiles_box.addWidget(self.no_match)
+        tiles_box.addStretch()
+        tiles_holder = QWidget()
+        tiles_holder.setLayout(tiles_box)
+        self.tiles_scroll = QScrollArea()
+        self.tiles_scroll.setWidget(tiles_holder)
+        self.tiles_scroll.setWidgetResizable(True)
+        self.tiles_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.tiles_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.tiles_scroll.setMinimumHeight(170)
+
+        # --- the effects switched on, in order ----------------------------------------------
         self.stack = QVBoxLayout()
-        self.stack.setContentsMargins(0, 0, 6, 0)
+        self.stack.setContentsMargins(0, 0, 8, 0)
         self.stack.setSpacing(8)
         self.stack.addStretch()
         holder = QWidget()
         holder.setLayout(self.stack)
-        scroll = QScrollArea()
-        scroll.setWidget(holder)
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.empty = _subtle("Click an effect above to add it. Effects are applied from the top down, "
-                             "so their order changes the result.")
+        self.stack_scroll = QScrollArea()
+        self.stack_scroll.setWidget(holder)
+        self.stack_scroll.setWidgetResizable(True)
+        self.stack_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.stack_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.empty = QLabel("Nothing applied yet.\nClick an effect above to switch it on.")
+        self.empty.setObjectName("EmptyStack")
+        self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty.setWordWrap(True)
+        self.count = QLabel("0")
+        self.count.setObjectName("Count")
         self.clear = QPushButton("Clear all")
         self.clear.clicked.connect(self._clear)
         applied = QHBoxLayout()
-        applied.addWidget(section("Applied, in order"), 1)
+        applied.addWidget(section("Applied, top first"))
+        applied.addWidget(self.count)
+        applied.addStretch()
         applied.addWidget(self.clear)
 
         panel = QVBoxLayout()
+        panel.setContentsMargins(0, 0, 0, 0)
         panel.setSpacing(8)
-        panel.addWidget(section("Add an effect"))
-        panel.addWidget(self.catalogue, 2)
+        panel.addWidget(section("Effects"))
+        panel.addWidget(self.search)
+        panel.addWidget(self.tabs)
+        panel.addWidget(self.tiles_scroll, 5)
+        panel.addSpacing(6)
         panel.addLayout(applied)
         panel.addWidget(self.empty)
-        panel.addWidget(scroll, 3)
+        panel.addWidget(self.stack_scroll, 5)
         side = QWidget()
         side.setLayout(panel)
-        side.setFixedWidth(360)
+        side.setFixedWidth(410)
 
         body = QHBoxLayout()
-        body.setSpacing(16)
+        body.setSpacing(18)
         body.addLayout(left, 1)
         body.addWidget(side)
 
@@ -364,48 +483,109 @@ class MagickDialog(QDialog):
         layout.addWidget(self.buttons)
 
         self._debounce = QTimer(self, interval=220, singleShot=True, timeout=self._render)
+        self._lay_out_tiles()
         self._load_preview()
         self._restore()
         self._refresh()
         self.finished.connect(self._cleanup)
 
+    # --- the tiles --------------------------------------------------------------------------
+
+    def _searched(self, text: str) -> None:
+        if text.strip():
+            self.tabs.set(_ALL)  # a search looks through every group
+        self._lay_out_tiles()
+
+    def _lay_out_tiles(self) -> None:
+        """Show the tiles of the chosen group that match the search, two to a row; with
+        every group showing, each gets its heading."""
+        while self.grid.count():
+            self.grid.takeAt(0)  # only the placement goes; the tiles are placed again below
+        for widget in (*self._tiles.values(), *self._headings.values()):
+            widget.hide()
+        text = self.search.text().strip().lower()
+        chosen = self._tab_groups.get(self.tabs.value())
+        row = shown = 0
+        for group in magick_tools.GROUPS:
+            if chosen is not None and group != chosen:
+                continue
+            effects = [effect for effect in magick_tools.EFFECTS if effect.group == group and (
+                not text or text in effect.label.lower() or text in effect.hint.lower() or text in effect.id)]
+            if not effects:
+                continue
+            if chosen is None:
+                heading = self._headings[group]
+                self.grid.addWidget(heading, row, 0, 1, 2)
+                heading.show()
+                row += 1
+            for index, effect in enumerate(effects):
+                tile = self._tiles[effect.id]
+                self.grid.addWidget(tile, row + index // 2, index % 2)
+                tile.show()
+            row += (len(effects) + 1) // 2
+            shown += len(effects)
+        self.no_match.setText("" if shown else f"No effect matches “{self.search.text().strip()}”.")
+        self.no_match.setVisible(not shown)
+
+    def _set_tile(self, effect_id: str, on: bool) -> None:
+        """Light a tile up or put it out, without it acting on that."""
+        tile = self._tiles[effect_id]
+        tile.blockSignals(True)
+        tile.setChecked(on)
+        tile.blockSignals(False)
+
+    def _toggled(self, effect: Effect, on: bool) -> None:
+        if on:
+            self._add(effect, {})
+            QTimer.singleShot(0, self._scroll_to_last)
+        else:
+            card = self._card_for(effect.id)
+            if card is not None:
+                self._drop(card)
+        self._refresh()
+
     # --- the stack ------------------------------------------------------------------------
 
-    def _picked(self, item: QListWidgetItem) -> None:
-        effect_id = item.data(Qt.ItemDataRole.UserRole)
-        if effect_id:
-            self._add(magick_tools.get_effect(effect_id), {})
-            self._refresh()
+    def _card_for(self, effect_id: str) -> StepCard | None:
+        return next((card for card in self._cards if card.effect.id == effect_id), None)
 
     def _add(self, effect: Effect, values: dict) -> None:
         card = StepCard(effect, values)
         card.changed.connect(self._refresh)
         card.removed.connect(self._remove)
-        card.raised.connect(self._raise)
+        card.moved.connect(self._move)
         self._cards.append(card)
         self.stack.insertWidget(self.stack.count() - 1, card)  # above the stretch
 
-    def _remove(self, card: StepCard) -> None:
+    def _drop(self, card: StepCard) -> None:
         self._cards.remove(card)
         self.stack.removeWidget(card)
         card.deleteLater()
+
+    def _remove(self, card: StepCard) -> None:
+        self._set_tile(card.effect.id, False)
+        self._drop(card)
         self._refresh()
 
-    def _raise(self, card: StepCard) -> None:
+    def _move(self, card: StepCard, by: int) -> None:
         index = self._cards.index(card)
-        if index == 0:
+        target = index + by
+        if not 0 <= target < len(self._cards):
             return
-        self._cards.insert(index - 1, self._cards.pop(index))
+        self._cards.insert(target, self._cards.pop(index))
         self.stack.removeWidget(card)
-        self.stack.insertWidget(index - 1, card)
+        self.stack.insertWidget(target, card)
         self._refresh()
 
     def _clear(self) -> None:
         for card in list(self._cards):
-            self.stack.removeWidget(card)
-            card.deleteLater()
-        self._cards.clear()
+            self._set_tile(card.effect.id, False)
+            self._drop(card)
         self._refresh()
+
+    def _scroll_to_last(self) -> None:
+        bar = self.stack_scroll.verticalScrollBar()
+        bar.setValue(bar.maximum())
 
     def steps(self) -> list[list]:
         """The stack as plain lists, as a job's options and the settings store hold it."""
@@ -420,17 +600,25 @@ class MagickDialog(QDialog):
         return ""
 
     def _refresh(self) -> None:
-        has_steps = bool(self._cards)
-        problem = self._problem() if has_steps else ""
-        self.empty.setVisible(not has_steps)
-        self.clear.setVisible(has_steps)
-        self.apply_button.setEnabled(has_steps and not problem)
+        count = len(self._cards)
+        for index, card in enumerate(self._cards):
+            card.set_position(index, count)
+        problem = self._problem() if count else ""
+        self.count.setText(str(count))
+        self.count.setVisible(bool(count))
+        self.empty.setVisible(not count)
+        self.stack_scroll.setVisible(bool(count))
+        self.clear.setVisible(bool(count))
+        self.apply_button.setEnabled(bool(count) and not problem)
+        self.compare.setVisible(bool(count) and not self._original.isNull())
         if problem:
             self.status.setText(problem)
             return
-        if not has_steps:
-            self.status.setText("" if not self._original.isNull() else self.status.text())
+        if not count:
+            self._debounce.stop()
             if not self._original.isNull():
+                self.status.setText("")
+                self._shown = self._original
                 self.canvas.set_image(self._original)
             return
         self._debounce.start()
@@ -452,6 +640,7 @@ class MagickDialog(QDialog):
             self.status.setText("No preview for this file. The effects can still be applied.")
             return
         self._original = pil_to_qimage(preview)
+        self._shown = self._original
         self.canvas.set_image(self._original)
         self._previewer = _Previewer(source, scale, self._scratch, self)
         self._previewer.ready.connect(self._show)
@@ -465,20 +654,33 @@ class MagickDialog(QDialog):
 
     def _show(self, number: int, image: QImage) -> None:
         if self._previewer is not None and number == self._previewer.latest and self._cards:
-            self.canvas.set_image(image)
+            self._shown = image
+            if not self.compare.isDown():
+                self.canvas.set_image(image)
             self.status.setText("")
 
     def _failed(self, number: int, message: str) -> None:
         if self._previewer is not None and number == self._previewer.latest:
             self.status.setText(message)
 
+    def _show_original(self) -> None:
+        if not self._original.isNull():
+            self.canvas.set_image(self._original)
+
+    def _show_result(self) -> None:
+        if not self._shown.isNull():
+            self.canvas.set_image(self._shown)
+
     # --- remembering, and tidying up --------------------------------------------------------
 
     def _restore(self) -> None:
+        """The effects used last time. An effect is on or off, so one saved twice comes back once."""
         try:
             saved = json.loads(self._store.value(_KEY, "", str) or "[]")
             for effect_id, values in magick_tools.steps_from(saved):
-                self._add(magick_tools.get_effect(effect_id), values)
+                if self._card_for(effect_id) is None:
+                    self._add(magick_tools.get_effect(effect_id), values)
+                    self._set_tile(effect_id, True)
         except Exception:  # an effect renamed or removed since: start with an empty stack
             self._clear()
 
