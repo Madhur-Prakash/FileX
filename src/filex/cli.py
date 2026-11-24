@@ -253,6 +253,27 @@ def build_parser() -> argparse.ArgumentParser:
     word_parser.add_argument("-o", "--output", help="Output PDF path")
     word_parser.set_defaults(command="word-to-pdf")
 
+    ppt_parser = subparsers.add_parser(
+        "ppt-to-pdf", aliases=["pptp"], help="Convert a PowerPoint presentation (PPTX, PPT, ODP...) to PDF",
+        description="Convert a presentation to PDF, one page per slide, with Microsoft PowerPoint when it is "
+                    "installed and LibreOffice otherwise.")
+    ppt_parser.add_argument("input", help="Presentation to convert (.pptx, .ppt, .pptm, .ppsx, .pps, .potx, .odp)")
+    ppt_parser.add_argument("-o", "--output", help="Output PDF path (default: <name>.pdf in the current folder)")
+    ppt_parser.set_defaults(command="ppt-to-pdf")
+
+    ppt_image_parser = subparsers.add_parser(
+        "ppt-to-image", aliases=["ppti"], help="Save every slide of a presentation as an image",
+        description="Save every slide of a presentation as a PNG or JPG, with Microsoft PowerPoint when it is "
+                    "installed and LibreOffice otherwise.")
+    ppt_image_parser.add_argument("input", help="Presentation to render (.pptx, .ppt, .pptm, .ppsx, .pps, .potx, .odp)")
+    ppt_image_parser.add_argument("-o", "--output-dir",
+                                  help="Folder for the images (default: <name>_slides/ in the current folder)")
+    ppt_image_parser.add_argument("--format", choices=["png", "jpg"], default="png",
+                                  help="Image format (default: png)")
+    ppt_image_parser.add_argument("--dpi", type=_number(int, 36, 600), default=150, metavar="36-600",
+                                  help="Resolution (default: 150, about 2000 px wide for a 16:9 slide)")
+    ppt_image_parser.set_defaults(command="ppt-to-image")
+
     image_to_pdf_parser = subparsers.add_parser("image-to-pdf", aliases=["itp"], help="Convert images to PDF")
     image_to_pdf_parser.add_argument("inputs", nargs="+",
                                      help="Image files to combine into a PDF, or a folder to use the images inside it")
@@ -608,7 +629,7 @@ def _handle_tesseract(args: argparse.Namespace, parser: argparse.ArgumentParser)
 
 _SUBCOMMANDS = {
     "convert", "c", "merge", "m", "split", "sp", "compress", "cmp",
-    "excel-to-pdf", "etp", "word-to-pdf", "wtp", "image-to-pdf", "itp",
+    "excel-to-pdf", "etp", "word-to-pdf", "wtp", "ppt-to-pdf", "pptp", "ppt-to-image", "ppti", "image-to-pdf", "itp",
     "pdf-to-image", "pti", "img-convert", "imgc", "remove-bg", "rbg", "change-bg", "cbg",
     "favicon", "fav", "magick", "mg", "montage", "mnt", "zip", "z", "unzip", "uz",
     "lock", "lk", "unlock", "ul", "ocr", "txt",

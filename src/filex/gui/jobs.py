@@ -94,6 +94,8 @@ def _convert(source: Path, suffix: str, progress: Progress) -> list[Path]:
         return [_from_svg(source, suffix)]
     if kind in ("word", "excel"):
         return [_from_office(source, suffix)]
+    if kind == "presentation":
+        return _from_presentation(source, suffix, progress)
     if kind in ("video", "audio"):
         return [_from_media(source, suffix, progress)]
     if kind == "text":
@@ -204,6 +206,36 @@ def _from_office(source: Path, suffix: str) -> Path:
     with _com_apartment():
         _convert_with_libreoffice(source, target)
     return target
+
+
+def _from_presentation(source: Path, suffix: str, progress: Progress) -> list[Path]:
+    """A deck to PDF, or every slide to an image. Like a PDF's pages, a one-slide deck gives
+    one image beside it, and a longer one a folder of them."""
+    import tempfile
+
+    from ..services import pdf_edit
+    from ..services.presentation_tools import presentation_to_pdf
+
+    if suffix == ".pdf":
+        target = out.output_path(source, ".pdf")
+        with _com_apartment():
+            presentation_to_pdf(source, target)
+        return [target]
+    if suffix not in (".jpg", ".png"):
+        raise JobError(f"Cannot convert a presentation to {suffix.lstrip('.').upper()}")
+    with tempfile.TemporaryDirectory(prefix="filex-slides-") as scratch:
+        pdf = Path(scratch) / "slides.pdf"
+        progress(0, 1)
+        with _com_apartment():
+            presentation_to_pdf(source, pdf)
+        if pdf_edit.page_count(pdf) == 1:
+            target = out.output_path(source, suffix)
+            return pdf_edit.pages_to_images(pdf, target.parent, suffix, dpi=150, on_progress=progress,
+                                            name=lambda index: target.stem)
+        folder = out.output_dir(source, "Slides")
+        folder.mkdir(parents=True)
+        return pdf_edit.pages_to_images(pdf, folder, suffix, dpi=150, on_progress=progress,
+                                        name=lambda index: f"{source.stem} {index + 1:03d}")
 
 
 @contextmanager

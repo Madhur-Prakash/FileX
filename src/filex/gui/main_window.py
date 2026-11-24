@@ -343,7 +343,7 @@ class MainWindow(QMainWindow):
 
         def office() -> str | None:
             if catalog.has_office("Word") and not resolve_libreoffice_path():
-                return "Microsoft Office (used for Word and Excel to PDF)"
+                return "Microsoft Office (used for Word, Excel and PowerPoint to PDF)"
             return None
 
         panel = QWidget()
@@ -354,7 +354,7 @@ class MainWindow(QMainWindow):
                     resolve_ffmpeg_path),
             ToolRow("Tesseract OCR", "Reading text out of images and scanned PDFs", config.TESSERACT_PATH_KEY,
                     resolve_tesseract_path),
-            ToolRow("LibreOffice", "Word and Excel to PDF when Microsoft Office is not installed",
+            ToolRow("LibreOffice", "Word, Excel and PowerPoint to PDF when Microsoft Office is not installed",
                     config.LIBREOFFICE_PATH_KEY, resolve_libreoffice_path, extra_found=office),
             ToolRow("ImageMagick", "Magick effects, and contact sheets, strips and GIFs from several images",
                     config.IMAGEMAGICK_PATH_KEY, resolve_imagemagick_path),

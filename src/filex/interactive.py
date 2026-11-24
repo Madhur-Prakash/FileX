@@ -165,6 +165,8 @@ def interactive_mode() -> int:
         ("[*] Unzip Archive",    "unzip",         "Unpack a .zip into a folder"),
         ("[*] Excel to PDF",     "excel-to-pdf",  "Convert Excel workbooks to PDF"),
         ("[*] Word to PDF",      "word-to-pdf",   "Convert Word documents to PDF"),
+        ("[*] PowerPoint to PDF", "ppt-to-pdf",   "Convert PPTX, PPT or ODP presentations to PDF"),
+        ("[*] PowerPoint to Images", "ppt-to-image", "Save every slide as a PNG or JPG"),
         ("[*] Lock PDF",         "lock",          "Encrypt PDF with password"),
         ("[*] Unlock PDF",       "unlock",        "Decrypt password-protected PDF"),
         ("[*] OCR/Extract Text", "ocr",           "Extract text from images or PDFs"),
@@ -221,6 +223,8 @@ def _handle_operation(operation: str) -> int:
         "unzip": _unzip_interactive,
         "excel-to-pdf": _excel_to_pdf_interactive,
         "word-to-pdf": _word_to_pdf_interactive,
+        "ppt-to-pdf": _ppt_to_pdf_interactive,
+        "ppt-to-image": _ppt_to_image_interactive,
         "lock": _lock_interactive,
         "unlock": _unlock_interactive,
         "ocr": _ocr_interactive,
@@ -246,7 +250,8 @@ _CONVERT_SUMMARY = """\
   [bold green]Image[/bold green]    →  [bold #eb8034]PDF, DOCX, JPG · PNG · WEBP · BMP · TIFF[/bold #eb8034]
   [bold green]SVG[/bold green]      →  [bold #eb8034]JPG · PNG · WEBP · BMP · TIFF (rasterized)[/bold #eb8034]
   [bold green]DOCX[/bold green]     →  [bold #eb8034]PDF[/bold #eb8034]
-  [bold green]XLSX[/bold green]     →  [bold #eb8034]PDF[/bold #eb8034]  [bold #eb8034](also XLS · XLSM)[/bold #eb8034]"""
+  [bold green]XLSX[/bold green]     →  [bold #eb8034]PDF[/bold #eb8034]  [bold #eb8034](also XLS · XLSM)[/bold #eb8034]
+  [bold green]PPTX[/bold green]     →  [bold #eb8034]PDF, Images (one per slide)[/bold #eb8034]  [bold #eb8034](also PPT · ODP)[/bold #eb8034]"""
 
 
 def _convert_interactive() -> int:
@@ -275,10 +280,16 @@ def _convert_interactive() -> int:
     _, dst_fmt = conversion.split(" → ")
 
     if dst_fmt == "image":
-        default_dir = str(Path.cwd() / f"{Path(file_path).stem}_images")
+        slides = discovered.input_format == "pptx"
+        default_dir = str(Path.cwd() / f"{Path(file_path).stem}_{'slides' if slides else 'images'}")
         output_dir = _filepath_input("Output directory:", default=default_dir, only_directories=True)
-        args = SimpleNamespace(command="pdf-to-image", input=str(discovered.path), output_dir=output_dir or default_dir, verbose=False)
-        result = _run(args, "Rendering pages to images…")
+        if slides:
+            args = SimpleNamespace(command="ppt-to-image", input=str(discovered.path), output_dir=output_dir or default_dir,
+                                   format="png", dpi=None, verbose=False)
+        else:
+            args = SimpleNamespace(command="pdf-to-image", input=str(discovered.path), output_dir=output_dir or default_dir,
+                                   verbose=False)
+        result = _run(args, "Rendering slides to images…" if slides else "Rendering pages to images…")
         console.print()
         console.print(Panel(f"[bold green]Rendering Complete: {len(result.output_paths)} images[/bold green]"))
         for path in result.output_paths:
@@ -294,6 +305,8 @@ def _convert_interactive() -> int:
         args = SimpleNamespace(command="word-to-pdf", input=str(discovered.path), output=out, verbose=False)
     elif src_fmt == "xlsx" and dst_fmt == "pdf":
         args = SimpleNamespace(command="excel-to-pdf", input=str(discovered.path), output=out, verbose=False)
+    elif src_fmt == "pptx" and dst_fmt == "pdf":
+        args = SimpleNamespace(command="ppt-to-pdf", input=str(discovered.path), output=out, verbose=False)
     elif dst_fmt == "txt":
         args = SimpleNamespace(command="ocr", input=str(discovered.path), output=out, mode="pdf", verbose=False)
     else:
@@ -915,6 +928,64 @@ def _excel_to_pdf_interactive() -> int:
     return 0
 
 
+def _ppt_to_pdf_interactive() -> int:
+    """Convert a PowerPoint presentation to PDF."""
+    console.print(Panel(
+        "[bold]PowerPoint to PDF[/bold]\n\n"
+        "  Accepts PPTX, PPT, PPTM, PPSX, PPS, POTX or ODP.\n"
+        "  Uses Microsoft PowerPoint when it is installed, and LibreOffice otherwise."
+    ))
+
+    file_path = _filepath_input("Enter presentation path:")
+    if not file_path:
+        return 1
+
+    default_out = str(Path(file_path).parent / f"{Path(file_path).stem}.pdf")
+    output_path = _filepath_input("Output PDF path:", default=default_out)
+
+    args = SimpleNamespace(command="ppt-to-pdf", input=file_path, output=output_path or default_out, verbose=False)
+    result = _run(args, "Converting presentation to PDF…")
+
+    console.print()
+    console.print(Panel("[bold green]Conversion Complete[/bold green]"))
+    console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
+    return 0
+
+
+def _ppt_to_image_interactive() -> int:
+    """Save every slide of a presentation as an image."""
+    console.print(Panel(
+        "[bold]PowerPoint to Images[/bold]\n\n"
+        "  Accepts PPTX, PPT, PPTM, PPSX, PPS, POTX or ODP.\n"
+        "  Every slide becomes one PNG or JPG, in a folder of their own."
+    ))
+
+    file_path = _filepath_input("Enter presentation path:")
+    if not file_path:
+        return 1
+
+    _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
+    try:
+        fmt = select(message="Image format:", choices=["PNG (sharp, larger)", "JPG (smaller)"],
+                     keybindings=_ESC).execute()
+    except KeyboardInterrupt:
+        raise _GoBack
+    image_format = "jpg" if fmt.startswith("JPG") else "png"
+
+    default_dir = str(Path(file_path).parent / f"{Path(file_path).stem}_slides")
+    output_dir = _filepath_input("Folder for the images:", default=default_dir, only_directories=True)
+
+    args = SimpleNamespace(command="ppt-to-image", input=file_path, output_dir=output_dir or default_dir,
+                           format=image_format, dpi=None, verbose=False)
+    result = _run(args, "Rendering slides…")
+
+    console.print()
+    console.print(Panel(f"[bold green]{result.message}[/bold green]"))
+    if result.output_paths:
+        console.print(f"  [cyan]>[/cyan] {result.output_paths[0].parent}")
+    return 0
+
+
 def _word_to_pdf_interactive() -> int:
     """Convert Word to PDF."""
     console.print(Panel("[bold]Word to PDF[/bold]"))
@@ -1025,6 +1096,7 @@ def _get_conversions(input_format: str, source_ext: str = "") -> list[tuple[str,
         "svg": ["png", "jpg", "webp", "bmp", "tiff"],
         "docx": ["pdf"],
         "xlsx": ["pdf"],
+        "pptx": ["pdf", "image"],
     }
     targets = [dst for dst in conversions.get(input_format, []) if dst != source_ext]
     return [(input_format, dst) for dst in targets]

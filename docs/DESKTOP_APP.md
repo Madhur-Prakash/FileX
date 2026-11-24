@@ -77,6 +77,7 @@ filex-gui
 | SVG | PNG, JPG, WEBP, PDF, ICO | - |
 | Word (DOCX, DOC, RTF, ODT) | PDF, TXT | Compress (DOCX) |
 | Excel (XLSX, XLS, XLSM, ODS) | PDF | - |
+| PowerPoint (PPTX, PPT, PPTM, PPSX, PPS, POTX, ODP) | PDF, JPG, PNG (every slide) | - |
 | Video | MP4, GIF, MP3 | Compress, Mute |
 | Audio | MP3, WAV, M4A, OGG | - |
 | ZIP | - | Compress, Extract |
@@ -336,7 +337,7 @@ The installer bundles ffmpeg, Tesseract, ImageMagick and the background-removal 
 - **Magick and Sheet** need ImageMagick ([install](DEPENDENCIES.md#installing-imagemagick)).
 - **Remove BG and New BG** download their model, about 176 MB, on first use.
 
-**Word or Excel to PDF** always needs Microsoft Office or LibreOffice on the computer running FileX.
+**Word, Excel or PowerPoint to PDF** always needs Microsoft Office or LibreOffice on the computer running FileX. So do slide images, which are rendered from that PDF: a one-slide deck gives one image beside it, and a longer one a `<name> Slides` folder.
 
 ---
 

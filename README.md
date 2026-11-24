@@ -56,7 +56,7 @@ See [CHANGELOG.md](CHANGELOG.md) for everything that changed.
 
 | Area | What FileX does |
 |------|-----------------|
-| **Convert** | `PDF` ↔ `DOCX`, images ↔ `PDF`, image formats, `SVG` to image, Word and Excel to `PDF` |
+| **Convert** | `PDF` ↔ `DOCX`, images ↔ `PDF`, image formats, `SVG` to image, Word and Excel to `PDF`, PowerPoint to `PDF` or slide images |
 | **Compress** | `PDF`, images, `DOCX`, video and `ZIP`, by mode, by quality, or to fit under a size |
 | **Zip** | Pack files and whole folders into one `.zip`, and unpack archives |
 | **PDF tools** | Merge, split, lock and unlock (`AES-256`), render pages to images |
@@ -175,6 +175,7 @@ Then try a first command:
 
 ```bash
 filex convert report.pdf -o report.docx
+filex ppt-to-pdf slides.pptx -o slides.pdf
 filex compress clip.mp4 -o clip_small.mp4
 ```
 
@@ -192,7 +193,7 @@ filex compress clip.mp4 -o clip_small.mp4
 |------|------------|---------------|
 | `Tesseract` | OCR: extracting text from images and scans | [Installing Tesseract](docs/DEPENDENCIES.md#installing-tesseract) |
 | `ffmpeg` (with `ffprobe`) | Video compression, GIF compression and video quality checks | [Installing ffmpeg](docs/DEPENDENCIES.md#installing-ffmpeg) |
-| `LibreOffice` | Word / Excel to PDF, when Microsoft Office is not installed | [Installing LibreOffice](docs/DEPENDENCIES.md#installing-libreoffice) |
+| `LibreOffice` | Word / Excel / PowerPoint to PDF, when Microsoft Office is not installed | [Installing LibreOffice](docs/DEPENDENCIES.md#installing-libreoffice) |
 | `ImageMagick` | Image effects (`filex magick`), combining images (`filex montage`) and favicons (`filex favicon`) | [Installing ImageMagick](docs/DEPENDENCIES.md#installing-imagemagick) |
 | `cjxl` / `djxl` | `JPEG XL` output, including lossless JPEG recompression | [Optional image encoders](docs/DEPENDENCIES.md#optional-image-encoders) |
 | `jpegtran` | Lossless mode for JPEGs | [Optional image encoders](docs/DEPENDENCIES.md#optional-image-encoders) |
@@ -217,6 +218,7 @@ The full guide for Windows, macOS and Linux is in [Dependencies](docs/DEPENDENCI
 - **Drop the file on an option.** The result is saved next to the original.
 - **Your original is never changed.** FileX always works on a copy, and nothing is ever overwritten.
 - **Editors are built in:** `Crop`, `Edit`, `Annotate`, `Redact`, `Metadata`, `Add BG` and `Pages`.
+- **Presentations too.** Drag a `.pptx`, `.ppt` or `.odp` to get a `PDF`, or every slide as a `JPG` or `PNG`.
 - **`Magick`** applies ImageMagick effects with a live preview. See [Magick](docs/DESKTOP_APP.md#magick-imagemagick-effects).
 - **Everything runs on your computer.** The app watches only the main mouse button, the pointer and `Ctrl`.
 
@@ -251,6 +253,8 @@ filex <command> --help
 | `filex img-convert` | `imgc` | Convert between image formats, or rasterize an `SVG` |
 | `filex word-to-pdf` | `wtp` | Convert `DOCX` to `PDF` |
 | `filex excel-to-pdf` | `etp` | Convert Excel workbooks to `PDF` |
+| `filex ppt-to-pdf` | `pptp` | Convert a PowerPoint presentation (`PPTX`, `PPT`, `ODP`...) to `PDF` |
+| `filex ppt-to-image` | `ppti` | Save every slide of a presentation as a `PNG` or `JPG` |
 | `filex remove-bg` | `rbg` | Remove a photo's background |
 | `filex change-bg` | `cbg` | Replace the background with a solid colour |
 | `filex favicon` | `fav` | Generate a multi-resolution `.ico` |
@@ -273,6 +277,7 @@ filex <command> --help
 | PDF | `.pdf` |
 | Word | `.docx` |
 | Excel | `.xlsx` `.xls` `.xlsm` |
+| PowerPoint | `.pptx` `.ppt` `.pptm` `.ppsx` `.pps` `.potx` `.odp` |
 | Image | `.jpg` `.jpeg` `.png` `.bmp` `.tiff` `.tif` `.webp` |
 | SVG | `.svg` (rasterizes to an image format only) |
 | Video | `.mp4` `.mov` `.avi` `.mkv` `.webm` `.m4v` `.flv` `.wmv` |
@@ -294,7 +299,7 @@ filex <command> --help
   - `--quality 100` gives a fast lossless repack that never re-encodes anything inside.
   - Scratch files are written next to the output file, so that drive needs room for the largest entry being re-encoded.
 - **Videos inside a ZIP** are re-encoded with `ffmpeg`. Without it, those entries are copied unchanged.
-- **Word / Excel to PDF** uses Microsoft Office when it's installed, and `LibreOffice` otherwise.
+- **Word / Excel / PowerPoint to PDF** uses Microsoft Office when it's installed, and `LibreOffice` otherwise. PowerPoint slide images are rendered from that PDF, and hidden slides are left out.
 
 ## Security
 

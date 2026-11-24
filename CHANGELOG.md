@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## Unreleased
+
+### Added
+
+- **PowerPoint to PDF and images**, in the desktop app, the CLI and the interactive menu (`src/filex/services/presentation_tools.py`).
+  - Works with `.pptx`, `.ppt`, `.pptm`, `.ppsx`, `.pps`, `.ppsm`, `.potx`, `.pot` and `.odp`.
+  - Uses Microsoft PowerPoint when it's installed, read-only, and LibreOffice otherwise. If PowerPoint can't open a deck, LibreOffice gets a try.
+  - One PDF page per visible slide: hidden slides are left out, as in a slide show.
+  - Slide images are rendered from the PDF, so they match it exactly. The default is 150 dpi, about 2000 px wide for a 16:9 slide; `--dpi` takes 36 to 600.
+  - **On the wheel:** a presentation offers **PDF**, **JPG** and **PNG**, greyed out when neither program is there. A one-slide deck gives one image; a longer one, a `<name> Slides` folder.
+  - **`filex ppt-to-pdf`** (alias `pptp`) and **`filex ppt-to-image`** (alias `ppti`), with `--format png|jpg` and `--dpi`. `filex convert slides.pptx` makes a PDF too.
+  - **Interactive menu:** *PowerPoint to PDF* and *PowerPoint to Images*, and *Convert Format* offers both for a presentation.
+  - The conversion runs in a scratch folder and the result is moved into place when complete: a failed conversion leaves nothing behind, and a file that shares the deck's name is never overwritten. LibreOffice gets a profile of its own, so it also works while LibreOffice is open.
+  - PowerPoint is closed again afterwards when FileX started it and nothing else was opened in it.
+  - The app's settings now say LibreOffice and Microsoft Office are used for PowerPoint too.
+
 ## [2.1.0](https://github.com/Madhur-Prakash/FileX/compare/v2.0.0...v2.1.0) - 2026-11-14
 
 Folders on the wheel, a wrapper around ImageMagick in the app, the CLI and the menu, `filex zip` and `filex unzip`, and the documentation split into guides.

@@ -24,7 +24,7 @@ Some FileX features require external tools to be installed separately.
 |------|-------------|
 | Tesseract | OCR / text extraction from images |
 | ffmpeg (with ffprobe) | Video compression, GIF compression, and video quality checks |
-| LibreOffice | Word / Excel to PDF conversion (when MS Office is not available) |
+| LibreOffice | Word / Excel / PowerPoint to PDF, and slide images (when MS Office is not available) |
 | ImageMagick | Image effects (`magick`), combining images (`montage`), favicon generation (`favicon`); in the desktop app, Magick and Sheet |
 | cjxl / djxl, jpegtran, pngquant | *Optional.* JPEG XL output, lossless JPEG optimisation, and better PNG palettes. See [Optional image encoders](#optional-image-encoders) |
 
@@ -187,7 +187,7 @@ sudo pacman -S ffmpeg
 
 ## Installing LibreOffice
 
-- **Needed for:** Word / Excel to PDF, and only when Microsoft Office is not available.
+- **Needed for:** Word / Excel / PowerPoint to PDF and PowerPoint slide images, and only when Microsoft Office is not available.
 - **Already have Microsoft Word or Excel?** LibreOffice is **optional**: FileX uses Microsoft Office first.
 - **Not found automatically?** Use `filex libreoffice set-path`.
 

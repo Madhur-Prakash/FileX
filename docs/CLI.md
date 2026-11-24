@@ -17,6 +17,8 @@ Every `filex` command with its alias and examples, the tool-path settings, and t
   - [Compress a file](#compress-a-file)
   - [Excel to PDF](#excel-to-pdf)
   - [Word to PDF](#word-to-pdf)
+  - [PowerPoint to PDF](#powerpoint-to-pdf)
+  - [PowerPoint to images](#powerpoint-to-images)
   - [Image to PDF](#image-to-pdf)
   - [Image format conversion](#image-format-conversion)
   - [Remove background](#remove-background)
@@ -70,6 +72,7 @@ filex --verbose convert report.pdf
 | PDF | `.pdf` |
 | Word | `.docx` |
 | Excel | `.xlsx` `.xls` `.xlsm` |
+| PowerPoint | `.pptx` `.ppt` `.pptm` `.ppsx` `.pps` `.ppsm` `.potx` `.pot` `.odp` (to PDF or slide images) |
 | Image | `.jpg` `.jpeg` `.png` `.bmp` `.tiff` `.tif` `.webp` |
 | SVG | `.svg` (rasterizes to an image format only) |
 | Video | `.mp4` `.mov` `.avi` `.mkv` `.webm` `.m4v` `.flv` `.wmv` |
@@ -233,6 +236,57 @@ Alias:
 
 ```bash
 filex wtp document.docx -o document.pdf
+```
+
+### PowerPoint to PDF
+
+```bash
+filex ppt-to-pdf slides.pptx -o slides.pdf
+filex convert slides.pptx                       # the same; convert sends presentations to PDF
+```
+
+- **One page per slide.** Hidden slides are left out, as in a slide show.
+- **Works with** `.pptx`, `.ppt`, `.pptm`, `.ppsx`, `.pps`, `.ppsm`, `.potx`, `.pot` and `.odp`.
+- **Uses Microsoft PowerPoint** when it's installed (Windows), and [LibreOffice](DEPENDENCIES.md#installing-libreoffice) otherwise. If PowerPoint can't open a deck, LibreOffice gets a try.
+- **No `-o`?** The PDF is saved as `<stem>.pdf` in your **current working directory**.
+- **Your deck is never changed:** PowerPoint opens it read-only.
+- **No half-written files:** the PDF is made in a scratch folder and moved into place when complete, so a failed conversion leaves nothing behind.
+
+Alias:
+
+```bash
+filex pptp slides.pptx -o slides.pdf
+```
+
+### PowerPoint to images
+
+Save every slide as a PNG or JPG.
+
+```bash
+filex ppt-to-image slides.pptx -o slides/
+filex ppt-to-image slides.pptx --format jpg --dpi 300
+```
+
+| Flag | What it does |
+|------|--------------|
+| `-o`, `--output-dir` | The folder for the images. Default: `<stem>_slides/` in your **current working directory**. |
+| `--format png\|jpg` | The image format. Default: `png`. |
+| `--dpi 36-600` | The resolution. Default: `150`, about 2000 px wide for a 16:9 slide. `300` is print quality. |
+
+- **Files are named** `<stem>_slide_001.png`, `<stem>_slide_002.png`, …, in slide order.
+- **The slides look exactly like the PDF:** FileX converts the deck to PDF first, then renders each page.
+
+The CLI prints the summary and the folder:
+
+```
+Saved 12 slide(s) as PNG
+Files saved to C:\Users\you\Documents\slides
+```
+
+Alias:
+
+```bash
+filex ppti slides.pptx -o slides/
 ```
 
 ### Image to PDF
@@ -874,6 +928,8 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - Unzip Archive
 - Excel to PDF
 - Word to PDF
+- PowerPoint to PDF
+- PowerPoint to Images (PNG or JPG, one per slide)
 - Lock PDF
 - Unlock PDF
 - OCR / Extract Text

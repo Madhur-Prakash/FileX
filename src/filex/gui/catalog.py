@@ -17,6 +17,7 @@ from pathlib import Path
 from ..services.archive_tools import ARCHIVE_EXTS
 from ..services.image_edit import READ_SUFFIXES, avif_supported, heif_supported
 from ..services.image_tools import COMPRESSIBLE_EXTS
+from ..services.presentation_tools import PRESENTATION_EXTS
 from ..services.video_tools import VIDEO_EXTS
 
 CONVERT, TOOLS = "convert", "tools"
@@ -29,6 +30,7 @@ TEXT_EXTS = {".txt", ".md", ".log", ".csv"}
 
 KIND_NAMES = {
     "pdf": "PDF", "image": "Image", "svg": "SVG", "word": "Document", "excel": "Spreadsheet",
+    "presentation": "Presentation",
     "video": "Video", "audio": "Audio", "archive": "ZIP archive", "text": "Text", "folder": "Folder",
     "other": "File",
 }
@@ -61,6 +63,8 @@ def file_kind(path: Path) -> str:
         return "word"
     if suffix in EXCEL_EXTS:
         return "excel"
+    if suffix in PRESENTATION_EXTS:
+        return "presentation"
     if suffix in VIDEO_EXTS:
         return "video"
     if suffix in AUDIO_EXTS:
@@ -96,7 +100,7 @@ def has_rembg() -> bool:
 
 @functools.cache
 def has_office(app: str) -> bool:
-    """Microsoft Word/Excel through COM automation, or LibreOffice."""
+    """Microsoft Word, Excel or PowerPoint through COM automation, or LibreOffice."""
     if sys.platform == "win32" and importlib.util.find_spec("win32com") is not None:
         import winreg
 
@@ -288,6 +292,11 @@ def _single_kind_actions(kind: str, path: Path | None) -> list[Action]:
         return actions
     if kind == "excel":
         return [_needs(_to(".pdf", "PDF"), has_office("Excel"), "Needs Microsoft Excel or LibreOffice")]
+    if kind == "presentation":
+        slides = [_to(".pdf", "PDF", "One page per slide"),
+                  _to(".jpg", "JPG", "Every slide as a JPG image"),
+                  _to(".png", "PNG", "Every slide as a PNG image")]
+        return [_needs(action, has_office("PowerPoint"), "Needs Microsoft PowerPoint or LibreOffice") for action in slides]
     if kind == "video":
         convert = [] if suffix == ".mp4" else [_to(".mp4", "MP4", "Plays everywhere (H.264)")]
         convert += [_to(".gif", "GIF", "Animated GIF (first 15 seconds)"), _to(".mp3", "MP3", "Just the sound")]
@@ -359,7 +368,7 @@ def rings(actions: list[Action]) -> list[list[Action]]:
 
 _PLURALS = {
     "pdf": "PDFs", "image": "images", "svg": "SVGs", "word": "documents", "excel": "spreadsheets",
-    "video": "videos", "audio": "audio files", "archive": "ZIP archives", "text": "text files",
+    "presentation": "presentations", "video": "videos", "audio": "audio files", "archive": "ZIP archives", "text": "text files",
     "folder": "folders", "other": "files",
 }
 

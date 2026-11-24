@@ -293,6 +293,17 @@ def run_operation(
             output_path = _resolve_output_path(args.output, default_output_path(discovered.path, dst_suffix))
             prepare_output_path(output_path)
             convert_image(discovered.path, output_path)
+        elif src_fmt == "pptx":
+            # A presentation becomes a PDF here; slide images have their own command, which
+            # writes a folder rather than one file.
+            dst_suffix = Path(args.output).suffix.lower() if args.output else ".pdf"
+            if dst_suffix != ".pdf":
+                raise UnsupportedFormatError(
+                    f"A presentation converts to PDF here - for slide images use: filex ppt-to-image {discovered.path.name}")
+            from .services.presentation_tools import presentation_to_pdf
+
+            output_path = _resolve_output_path(args.output, default_output_path(discovered.path, ".pdf"))
+            presentation_to_pdf(discovered.path, output_path)
         else:
             raise UnsupportedFormatError(f"Unsupported convert source: {discovered.path.suffix}")
         return OperationResult([output_path], f"Converted {discovered.path.name}")
@@ -408,6 +419,25 @@ def run_operation(
         prepare_output_path(output_path)
         _convert_with_libreoffice(source, output_path)
         return OperationResult([output_path], f"Converted {source.name} to PDF")
+
+    if command == "ppt-to-pdf":
+        from .services.presentation_tools import presentation_to_pdf
+
+        source = _resolve_source(args.input)
+        output_path = _resolve_output_path(args.output, default_output_path(source, ".pdf"))
+        presentation_to_pdf(source, output_path)
+        return OperationResult([output_path], f"Converted {source.name} to PDF")
+
+    if command == "ppt-to-image":
+        from .services.presentation_tools import DEFAULT_DPI, presentation_to_images
+
+        source = _resolve_source(args.input)
+        suffix = "." + (getattr(args, "format", None) or "png").lower().lstrip(".")
+        output_dir = (Path(args.output_dir).expanduser().resolve() if getattr(args, "output_dir", None)
+                      else Path.cwd() / f"{source.stem}_slides")
+        output_paths = presentation_to_images(source, output_dir, suffix, dpi=getattr(args, "dpi", None) or DEFAULT_DPI,
+                                              on_progress=on_progress)
+        return OperationResult(output_paths, f"Saved {len(output_paths)} slide(s) as {suffix.lstrip('.').upper()}")
 
     if command == "image-to-pdf":
         # A folder stands for the images directly inside it, in name order.
