@@ -56,7 +56,7 @@
 
 #define AppName "FileX"
 #define AppExe "FileX.exe"
-#define AppPublisher "Madhur Prakash"
+#define AppPublisher "Madhur Prakash Mangal"
 #define AppUrl "https://github.com/Madhur-Prakash/FileX"
 ; Held by the running app, so Setup can ask to close it first.
 #define AppMutexName "FileXDesktopRunning"
