@@ -10,6 +10,7 @@ The tray app with the **Ctrl-drag wheel**: what it offers, its editors, the Comp
 - [Using the wheel](#using-the-wheel)
 - [What the wheel offers](#what-the-wheel-offers)
 - [Editors](#editors)
+- [Edit Text: fix a PDF in place](#edit-text-fix-a-pdf-in-place)
 - [Folders](#folders)
 - [Magick: ImageMagick effects](#magick-imagemagick-effects)
 - [Compressing images and videos](#compressing-images-and-videos)
@@ -72,7 +73,7 @@ filex-gui
 
 | File | Convert | Tools |
 |------|---------|-------|
-| PDF | DOCX (formatting kept), JPG, PNG (every page), TXT | Compress, Pages, Split, Watermark, Redact, Metadata, Lock / Unlock |
+| PDF | DOCX (formatting kept), JPG, PNG (every page), TXT | Compress, Edit Text, Pages, Split, Watermark, Redact, Metadata, Lock / Unlock |
 | Image (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, ICO) | PNG, JPG, WEBP, HEIC, AVIF, TIFF, BMP, PDF, DOCX, ICO, TXT (OCR) | Compress, Crop, Edit, Annotate, Add BG, Remove BG, New BG, Redact, Metadata, Magick |
 | SVG | PNG, JPG, WEBP, PDF, ICO | - |
 | Word (DOCX, DOC, RTF, ODT) | PDF, TXT | Compress (DOCX) |
@@ -118,7 +119,42 @@ These tools open a window instead of running straight away:
 - **Metadata:**
   - On images, see the EXIF details (camera, date, GPS) and save a copy without them.
   - On PDFs, edit the title, author, subject and keywords.
+- **Edit Text:** click a line of a PDF and type the fix; it is written back in the PDF's own font. See [Edit Text](#edit-text-fix-a-pdf-in-place).
 - **Pages:** reorder a PDF's pages by dragging, rotate or delete them, or extract the selected ones into a new PDF.
+
+## Edit Text: fix a PDF in place
+
+**Edit Text** is on the Tools ring for a PDF. It opens the page, and every piece of text on it can be clicked, like a document.
+
+1. **Click the line** to fix. An edit box opens right on it, in a matching font.
+2. **Type the fix** and press `Enter`. `Esc` puts the line back as it was; clicking elsewhere keeps what you typed.
+3. **Check the side panel**, which shows for the chosen line:
+   - **Font:** what the PDF says, for example *Embedded subset of HelveticaNeue-Bold*.
+   - **Written in:** the font the fix will be written in. A green ✓ means the PDF's own font, or the same font from this computer. Amber says why another one is needed, as you type.
+   - **Size, Colour, Style** (bold, italic) and **Keep** (left, right or centre edge), to change them too.
+4. **Save copy** writes `<name> Edited.pdf` beside the original. **Save as…** lets you choose the name and folder.
+
+Good to know:
+
+- **The page is a live preview,** made by the same code that saves, so what you see is what is saved.
+- **Changes** lists every fix on every page. Click one to go back to it; **Put this line back** undoes one, and **Undo all** undoes everything.
+- **Fit width** (the default) makes the text big enough to click; **Whole page** shows the page at once.
+- **Edit Text is greyed out on a locked PDF:** unlock it first.
+
+How the fix is written:
+
+- **Only the text is replaced.** The old text is taken out and the new text is written at the same spot, size and colour. Images, lines, table borders and coloured backgrounds under or around it stay exactly as they were.
+- **In the PDF's own font, when it can be.** The font is chosen in this order:
+  1. **The font embedded in the PDF**, when it has every character you typed. PDFs usually carry only the letters they use (a *subset*), so a fix that needs a new letter may not fit in it.
+  2. **The same font installed on this computer**, found by name, such as Calibri or Arial for Helvetica. It looks the same.
+  3. **The closest standard font**: sans, serif or mono, bold or italic as the original was.
+- **FileX tells you** whenever the new text isn't in the PDF's own font, and why, for example *the PDF's copy of Calibri has no "5"*.
+- **Numbers keep their right edge,** so a longer amount still lines up in its column. Other text keeps its left edge.
+- **Nothing is damaged silently.** If taking out the old text would also remove text next to it (text drawn overlapping), the edit is refused and nothing is saved.
+- **Copy and search still work:** the new text is real text, not a picture of it.
+- **The original is never changed.** The result is always a new PDF.
+
+The same from the command line: [`filex pdf-edit`](CLI.md#edit-pdf-text).
 
 ## Folders
 

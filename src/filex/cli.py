@@ -112,6 +112,30 @@ def _add_magick_parsers(subparsers) -> None:
     montage.set_defaults(command="montage")
 
 
+def _print_pdf_text(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    """``filex pdf-edit --list``: the text as the PDF holds it, piece by piece, so a --replace
+    can name a piece that exists."""
+    from pathlib import Path
+
+    from .services import pdf_text_edit as pte
+
+    page = None
+    try:
+        for run in pte.page_runs(Path(args.input).expanduser()):
+            if args.page and run.page + 1 != args.page:
+                continue
+            if run.page != page:
+                page = run.page
+                print(f"Page {page + 1}")
+            style = "".join(flag for flag, on in (("B", run.bold), ("I", run.italic)) if on)
+            print(f"  {run.text.strip()[:60]:<62}{run.font[:28]:<30}{run.size:>6.1f} pt {style}".rstrip())
+    except ConvertXError as exc:
+        parser.exit(1, f"filex: {exc}\n")
+    if page is None:
+        print("No text found. A scanned page is a picture of text: filex ocr reads it.")
+    return 0
+
+
 def _print_effects() -> None:
     """``filex magick --list``: every effect, its flag, values and defaults."""
     from .services import magick_tools
@@ -252,6 +276,28 @@ def build_parser() -> argparse.ArgumentParser:
     word_parser.add_argument("input", help="Word document to convert")
     word_parser.add_argument("-o", "--output", help="Output PDF path")
     word_parser.set_defaults(command="word-to-pdf")
+
+    edit_parser = subparsers.add_parser(
+        "pdf-edit", aliases=["pe"], help="Fix text inside a PDF, in its own font and place",
+        description="Replace text inside a PDF where it stands: the old text is taken out and the new text is "
+                    "written at the same spot, size and colour, in the PDF's own font when it holds every "
+                    "character (otherwise the same font from this computer, or the closest one). Images, lines "
+                    "and backgrounds are kept. The original is never changed.",
+        epilog='Examples:  filex pdf-edit invoice.pdf --replace Smiht Smith   |   '
+               'filex pdf-edit invoice.pdf --replace "$1,200" "$1,250" --replace "1 Dec" "5 Dec" -o fixed.pdf   |   '
+               "filex pdf-edit invoice.pdf --list")
+    edit_parser.add_argument("input", help="PDF to edit")
+    edit_parser.add_argument("-o", "--output", help="Output PDF path (default: <name>_edited.pdf in the current folder)")
+    edit_parser.add_argument("--replace", nargs=2, action="append", metavar=("OLD", "NEW"),
+                             help="Replace OLD with NEW wherever it appears; give it again for more changes")
+    edit_parser.add_argument("--page", type=_number(int, 1, 100000), metavar="N",
+                             help="Only change page N (default: every page)")
+    edit_parser.add_argument("--align", choices=["left", "right", "centre", "center"],
+                             help="Which edge of the old text the new text keeps (default: right for numbers, so "
+                                  "amounts stay lined up; left for everything else)")
+    edit_parser.add_argument("--list", dest="list_text", action="store_true",
+                             help="Print the text as the PDF holds it, piece by piece, with each piece's font and size")
+    edit_parser.set_defaults(command="pdf-edit")
 
     ppt_parser = subparsers.add_parser(
         "ppt-to-pdf", aliases=["pptp"], help="Convert a PowerPoint presentation (PPTX, PPT, ODP...) to PDF",
@@ -629,7 +675,7 @@ def _handle_tesseract(args: argparse.Namespace, parser: argparse.ArgumentParser)
 
 _SUBCOMMANDS = {
     "convert", "c", "merge", "m", "split", "sp", "compress", "cmp",
-    "excel-to-pdf", "etp", "word-to-pdf", "wtp", "ppt-to-pdf", "pptp", "ppt-to-image", "ppti", "image-to-pdf", "itp",
+    "excel-to-pdf", "etp", "word-to-pdf", "wtp", "pdf-edit", "pe", "ppt-to-pdf", "pptp", "ppt-to-image", "ppti", "image-to-pdf", "itp",
     "pdf-to-image", "pti", "img-convert", "imgc", "remove-bg", "rbg", "change-bg", "cbg",
     "favicon", "fav", "magick", "mg", "montage", "mnt", "zip", "z", "unzip", "uz",
     "lock", "lk", "unlock", "ul", "ocr", "txt",
@@ -769,6 +815,9 @@ def app(argv: Sequence[str] | None = None) -> int:
         _print_encoders()
         return 0
 
+    if args.command == "pdf-edit" and getattr(args, "list_text", False):
+        return _print_pdf_text(args, parser)
+
     if args.command == "magick":
         if getattr(args, "list_effects", False):
             _print_effects()
@@ -784,7 +833,7 @@ def app(argv: Sequence[str] | None = None) -> int:
     if args.command == "compress":  # the measured result, like the app's results window
         print(result.message)
         print(f"File saved to {result.output_paths[0]}")
-    elif args.command in ("zip", "magick", "montage"):  # what was done, then where it is
+    elif args.command in ("zip", "magick", "montage", "pdf-edit"):  # what was done, then where it is
         print(result.message)
         if len(result.output_paths) == 1:
             print(f"File saved to {result.output_paths[0]}")

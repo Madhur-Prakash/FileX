@@ -118,6 +118,21 @@ def _checks(files: dict[str, Path], folder: Path) -> list[tuple[str, Callable[[]
         sheet = run("montage", [photo, files["words"]], {"layout": "grid", "labels": True})
         return f"{made}; {sheet}"
 
+    def edit_text() -> str:
+        import pymupdf
+
+        from ..services import pdf_text_edit as pte
+
+        target = folder / "edited.pdf"
+        with pymupdf.open(pdf) as doc:
+            edits, _ = pte.plan_replacements(doc, [("12345", "67890")])
+        assert edits, "the sample's account number wasn't found"
+        pte.save_edited(pdf, target, edits)
+        text = pdf_edit.extract_text(target)
+        assert "67890" in text and "12345" not in text, "the text wasn't replaced"
+        assert "self-test page 1" in text, "the edit damaged the text around it"
+        return "replaced in place, the text around it kept"
+
     def lock_unlock() -> str:
         locked = jobs.run("lock", [pdf], {"password": "pw"}).outputs[0]
         assert pdf_edit.is_encrypted(locked)
@@ -177,6 +192,7 @@ def _checks(files: dict[str, Path], folder: Path) -> list[tuple[str, Callable[[]
         ("Lock and unlock", lock_unlock, True),
         ("Watermark", lambda: run("watermark", [pdf], {"text": "DRAFT"}), True),
         ("Redact PDF", redaction, True),
+        ("Edit PDF text", edit_text, True),
         ("Editor helpers", editors, True),
         ("ZIP and extract", zip_round_trip, True),
         ("ZIP a folder", zip_folder, True),

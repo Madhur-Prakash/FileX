@@ -219,6 +219,8 @@ def _pdf_actions(path: Path | None) -> list[Action]:
         _to(".png", "PNG", "Every page as a PNG image"),
         _to(".txt", "TXT", "All the text, as a .txt file"),
         COMPRESS,
+        _needs(_tool("edittext", "EDIT TEXT", chr(0xE8D2), "Click a line, type the fix: same font, same place",
+                     EDITOR, multi=False), not locked, "Unlock it first"),
         _tool("pages", "PAGES", "\ue8a9", "Reorder, rotate, delete or extract pages", EDITOR, multi=False),
         _tool("split", "SPLIT", "\ue8c6", "One PDF per page (or per few pages)", PROMPT),
         _tool("watermark", "WATERMARK", "\ue81e", "Stamp text across every page", PROMPT),

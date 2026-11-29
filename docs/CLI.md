@@ -17,6 +17,7 @@ Every `filex` command with its alias and examples, the tool-path settings, and t
   - [Compress a file](#compress-a-file)
   - [Excel to PDF](#excel-to-pdf)
   - [Word to PDF](#word-to-pdf)
+  - [Edit PDF text](#edit-pdf-text)
   - [PowerPoint to PDF](#powerpoint-to-pdf)
   - [PowerPoint to images](#powerpoint-to-images)
   - [Image to PDF](#image-to-pdf)
@@ -237,6 +238,59 @@ Alias:
 ```bash
 filex wtp document.docx -o document.pdf
 ```
+
+### Edit PDF text
+
+Fix text inside a PDF where it stands, such as a typo in a name or a wrong amount. This is find-and-replace; the desktop app's [Edit Text](DESKTOP_APP.md#edit-text-fix-a-pdf-in-place) lets you click the line instead.
+
+```bash
+filex pdf-edit invoice.pdf --replace "Smiht" "Smith"
+filex pdf-edit invoice.pdf --replace "$1,200" "$1,250" --replace "1 Dec" "5 Dec" -o fixed.pdf
+filex pdf-edit invoice.pdf --list
+```
+
+| Flag | What it does |
+|------|--------------|
+| `--replace OLD NEW` | Replace `OLD` with `NEW` everywhere it appears. Give it again for more changes. |
+| `--page N` | Only change page `N`. Default: every page. |
+| `--align left\|right\|centre` | Which edge of the old text the new text keeps. Default: `right` for numbers, `left` for everything else. |
+| `--list` | Print the text as the PDF holds it, piece by piece, with each piece's font and size. |
+| `-o` | The output PDF. Default: `<stem>_edited.pdf` in your **current working directory**. |
+
+How it works:
+
+- **Only the text is replaced.** The old text is taken out and the new text is written at the same spot, size and colour. Images, lines, table borders and coloured backgrounds under or around it stay exactly as they were.
+- **In the PDF's own font, when it can be.** The font is chosen in this order:
+  1. **The font embedded in the PDF**, when it has every character you typed. PDFs usually carry only the letters they use (a *subset*), so a fix that needs a new letter may not fit in it.
+  2. **The same font installed on this computer**, found by name, such as Calibri or Arial for Helvetica. It looks the same.
+  3. **The closest standard font**: sans, serif or mono, bold or italic as the original was.
+- **FileX tells you** whenever the new text isn't in the PDF's own font, and why, for example *the PDF's copy of Calibri has no "5"*.
+- **Numbers keep their right edge,** so a longer amount still lines up in its column. Other text keeps its left edge.
+- **Nothing is damaged silently.** If taking out the old text would also remove text next to it (text drawn overlapping), the edit is refused and nothing is saved.
+- **Copy and search still work:** the new text is real text, not a picture of it.
+- **The original is never changed.** The result is always a new PDF.
+
+**`OLD` must be one piece of text in one style.** A PDF holds text in pieces, each in one font, size and colour. Text that spans two styles, such as a bold word followed by a normal one, isn't found. `--list` shows the pieces:
+
+```
+Page 1
+  Invoice 2087                       Calibri-Bold     20.0 pt B
+  Jonathon Smiht                     Calibri-Bold     12.0 pt B
+  Total due: $1,200 by 1 December    Calibri          12.0 pt
+```
+
+The CLI prints what it changed:
+
+```
+Edited invoice.pdf:
+  "Smiht" -> "Smith": 1 time (page 1)
+File saved to C:\Users\you\Documents\invoice_edited.pdf
+```
+
+- **Scanned PDFs** are pictures of text and have nothing to edit. Use [`filex ocr`](#ocr-text-extraction) to read them.
+- **Password-protected PDFs** must be [unlocked](#unlock-a-pdf) first.
+
+Alias: `filex pe`.
 
 ### PowerPoint to PDF
 
@@ -927,6 +981,7 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - Zip Files or Folders
 - Unzip Archive
 - Excel to PDF
+- Edit PDF Text (find and replace, in the PDF's own font)
 - Word to PDF
 - PowerPoint to PDF
 - PowerPoint to Images (PNG or JPG, one per slide)

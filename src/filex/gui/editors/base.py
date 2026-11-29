@@ -223,7 +223,7 @@ class EditorDialog(QDialog):
         self.primary_button.setObjectName("Primary")
         self.primary_button.setDefault(True)
         self.primary_button.clicked.connect(self.save)
-        footer = QHBoxLayout()
+        footer = self.footer = QHBoxLayout()  # editors may add buttons beside Save
         footer.addWidget(self.reset_button)
         footer.addStretch()
         footer.addWidget(cancel)

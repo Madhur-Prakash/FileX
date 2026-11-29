@@ -349,7 +349,7 @@ Run these in the terminal where you installed FileX:
 
 | Command | What you should see |
 |---------|---------------------|
-| `filex -v` | The version, for example `filex 2.1.0`. |
+| `filex -v` | The version, for example `filex 2.2.0`. |
 | `filex config check` | Where `Tesseract`, `ffmpeg`, `LibreOffice` and `ImageMagick` were found, or that they weren't. |
 | `filex encoders` | The image and video encoders compression can use on this computer. |
 | `filex` | The interactive menu. Press `Esc` to leave it. |

@@ -6,7 +6,7 @@
 ![CLI](https://img.shields.io/badge/CLI-Interactive-0F766E?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![FileX](https://img.shields.io/badge/FileX-Document%20Suite-111827?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-2.1.0-E11D48?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-2.2.0-E11D48?style=for-the-badge)
 
 **Convert, compress, merge, split, lock and OCR your files, fully offline.**
 
@@ -26,7 +26,7 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 
 ## Table of contents
 
-- [What's new in 2.1](#whats-new-in-21)
+- [What's new in 2.2](#whats-new-in-22)
 - [Features](#features)
 - [Documentation](#documentation)
 - [Installation](#installation)
@@ -41,14 +41,11 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 - [Security](#security)
 - [License](#license)
 
-## What's new in 2.1
+## What's new in 2.2
 
-- **Folders on the wheel:** hold `Ctrl` and drag a folder to `ZIP` it whole, turn the images inside into one `PDF`, merge its PDFs, or make a contact sheet. See [Folders](docs/DESKTOP_APP.md#folders).
-- **`Magick`:** 42 `ImageMagick` effects (blur, sepia, sketch, border, drop shadow...) with a live preview in the app, and one flag each in [`filex magick`](docs/CLI.md#image-effects-imagemagick).
-- **Contact sheets, strips and GIFs** from several images, with `Sheet` in the app and [`filex montage`](docs/CLI.md#combine-images).
-- **`filex zip` and `filex unzip`:** pack files and whole folders, one archive for all or one each with `--each`.
-- **Folders in the CLI:** `filex merge` and `filex image-to-pdf` take a folder as well as files.
-- **Version 2.0** brought the rebuilt compression engine, with six modes and measured quality, and the app's light look.
+- **Edit a PDF's text in place:** click a line, type the fix, and it's written back in the PDF's own font, size and colour. `Edit Text` in the app, [`filex pdf-edit`](docs/CLI.md#edit-pdf-text) on the command line. See [Edit Text](docs/DESKTOP_APP.md#edit-text-fix-a-pdf-in-place).
+- **PowerPoint to PDF and images:** `.pptx`, `.ppt` and `.odp` to a `PDF`, or every slide as a `PNG` or `JPG`, with Microsoft PowerPoint or `LibreOffice`. See [PowerPoint to PDF](docs/CLI.md#powerpoint-to-pdf).
+- **Version 2.1** brought folders on the wheel, `Magick` effects, contact sheets, and `filex zip` / `unzip`. **Version 2.0** brought the rebuilt compression engine.
 
 See [CHANGELOG.md](CHANGELOG.md) for everything that changed.
 
@@ -59,7 +56,7 @@ See [CHANGELOG.md](CHANGELOG.md) for everything that changed.
 | **Convert** | `PDF` ↔ `DOCX`, images ↔ `PDF`, image formats, `SVG` to image, Word and Excel to `PDF`, PowerPoint to `PDF` or slide images |
 | **Compress** | `PDF`, images, `DOCX`, video and `ZIP`, by mode, by quality, or to fit under a size |
 | **Zip** | Pack files and whole folders into one `.zip`, and unpack archives |
-| **PDF tools** | Merge, split, lock and unlock (`AES-256`), render pages to images |
+| **PDF tools** | Fix text in place in the PDF's own font, merge, split, lock and unlock (`AES-256`), render pages to images |
 | **Image tools** | Remove or change the background, generate a multi-size `.ico` favicon |
 | **Image effects** | 42 `ImageMagick` effects (blur, sepia, sketch, border, drop shadow...), and contact sheets, strips and GIFs from several images |
 | **OCR** | Extract text from images and scanned PDFs with `Tesseract` |
@@ -218,6 +215,7 @@ The full guide for Windows, macOS and Linux is in [Dependencies](docs/DEPENDENCI
 - **Drop the file on an option.** The result is saved next to the original.
 - **Your original is never changed.** FileX always works on a copy, and nothing is ever overwritten.
 - **Editors are built in:** `Crop`, `Edit`, `Annotate`, `Redact`, `Metadata`, `Add BG` and `Pages`.
+- **`Edit Text` fixes a PDF in place:** click the line, type the fix, and it's written back in the PDF's own font, size and colour. See [Edit Text](docs/DESKTOP_APP.md#edit-text-fix-a-pdf-in-place).
 - **Presentations too.** Drag a `.pptx`, `.ppt` or `.odp` to get a `PDF`, or every slide as a `JPG` or `PNG`.
 - **`Magick`** applies ImageMagick effects with a live preview. See [Magick](docs/DESKTOP_APP.md#magick-imagemagick-effects).
 - **Everything runs on your computer.** The app watches only the main mouse button, the pointer and `Ctrl`.
@@ -251,6 +249,7 @@ filex <command> --help
 | `filex image-to-pdf` | `itp` | Combine images, or the images in a folder, into one PDF |
 | `filex pdf-to-image` | `pti` | Render every PDF page as a `PNG` |
 | `filex img-convert` | `imgc` | Convert between image formats, or rasterize an `SVG` |
+| `filex pdf-edit` | `pe` | Fix text inside a `PDF`, in its own font and place |
 | `filex word-to-pdf` | `wtp` | Convert `DOCX` to `PDF` |
 | `filex excel-to-pdf` | `etp` | Convert Excel workbooks to `PDF` |
 | `filex ppt-to-pdf` | `pptp` | Convert a PowerPoint presentation (`PPTX`, `PPT`, `ODP`...) to `PDF` |

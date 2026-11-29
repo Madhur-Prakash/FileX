@@ -420,6 +420,9 @@ def run_operation(
         _convert_with_libreoffice(source, output_path)
         return OperationResult([output_path], f"Converted {source.name} to PDF")
 
+    if command == "pdf-edit":
+        return _pdf_edit(args)
+
     if command == "ppt-to-pdf":
         from .services.presentation_tools import presentation_to_pdf
 
@@ -556,6 +559,40 @@ def run_operation(
         return OperationResult([output_path], f"Combined {count} images into {what}")
 
     raise ConvertXError(f"Unsupported command: {command}")
+
+
+def _pdf_edit(args: SimpleNamespace) -> OperationResult:
+    """Find and replace text in a PDF, written back in its own font where it stood."""
+    from .services import pdf_text_edit as pte
+
+    source = _resolve_source(args.input)
+    pairs = [(str(find), str(new)) for find, new in (getattr(args, "replace", None) or [])]
+    if not pairs:
+        raise ConvertXError('Say what to change: --replace "old text" "new text" (or --list to see the text)')
+    if any(not find for find, _ in pairs):
+        raise ConvertXError("The text to find can't be empty")
+    page = getattr(args, "page", None)
+    align = getattr(args, "align", None)
+    align = {"centre": pte.CENTRE, "center": pte.CENTRE}.get(align, align)
+    output_path = _resolve_output_path(getattr(args, "output", None), Path.cwd() / f"{source.stem}_edited.pdf")
+    doc = pte.open_for_editing(source)
+    try:
+        edits, reports = pte.plan_replacements(doc, pairs, None if page is None else page - 1, align)
+    finally:
+        doc.close()
+    missing = [report.find for report in reports if not report.count]
+    if missing:
+        where = f" on page {page}" if page else ""
+        raise ConvertXError(
+            f"Not found{where}: " + ", ".join(f'"{text}"' for text in missing) + ". The text must be one piece "
+            "in a single style: filex pdf-edit --list shows how the PDF holds it")
+    notes = pte.save_edited(source, output_path, edits)
+    lines = [f'"{r.find}" -> "{r.replace}": {r.count} time{"s" if r.count != 1 else ""} '
+             f'(page{"s" if len(r.pages) > 1 else ""} {", ".join(map(str, sorted(r.pages)))})' for r in reports]
+    message = f"Edited {source.name}:\n  " + "\n  ".join(lines)
+    if notes:
+        message += "\n  " + "\n  ".join(notes)
+    return OperationResult([output_path], message)
 
 
 def _run_ocr(args: SimpleNamespace) -> OperationResult:

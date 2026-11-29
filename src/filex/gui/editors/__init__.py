@@ -8,6 +8,7 @@ from .background import BackgroundDialog
 from .crop import CropDialog
 from .metadata import MetadataDialog
 from .pages import PagesDialog
+from .pdf_text import PdfTextDialog
 from .redact import RedactDialog
 
 EDITORS = {
@@ -18,4 +19,5 @@ EDITORS = {
     "redact": RedactDialog,
     "metadata": MetadataDialog,
     "pages": PagesDialog,
+    "edittext": PdfTextDialog,
 }

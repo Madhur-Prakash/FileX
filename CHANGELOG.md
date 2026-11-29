@@ -5,10 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## Unreleased
+## [2.2.0](https://github.com/Madhur-Prakash/FileX/compare/v2.1.0...v2.2.0) - 2026-11-29
+
+Edit a PDF's text in place, in its own font, and PowerPoint presentations to PDF and slide images: in the desktop app, the CLI and the interactive menu.
 
 ### Added
 
+- **Edit a PDF's text in place, in its own font** (`src/filex/services/pdf_text_edit.py`).
+  - **In the app:** **Edit Text** on the Tools ring for a PDF. Click a line and an edit box opens on it; type the fix and press `Enter`. The side panel shows the line's font (for example *Embedded subset of Calibri-Bold*), which font the fix is written in, and its size, colour, bold, italic and the edge to keep. The page is a live preview made by the same code that saves. **Save copy** writes `<name> Edited.pdf`; **Save as…** picks the name. Fit width or whole page; a list of every change, with undo.
+  - **`filex pdf-edit`** (alias `pe`): `--replace OLD NEW` (repeatable), `--page`, `--align`, and `--list` to see the text as the PDF holds it.
+  - **Interactive menu:** *Edit PDF Text*.
+  - Only the text is replaced: images, lines and backgrounds under it are kept. The new text goes at the same baseline, size and colour.
+  - **The font**, in order: the PDF's own embedded font when it has every character typed (each embedded copy is tried, as Word embeds several); otherwise the same font installed on this computer; otherwise the closest standard font. FileX says when and why another font is used.
+  - Numbers keep their right edge, so amounts stay lined up in their column.
+  - An edit that would also remove neighbouring text is refused, and nothing is saved.
+  - The new text is real text: it copies and searches with ordinary spaces.
+  - The self-test checks it.
 - **PowerPoint to PDF and images**, in the desktop app, the CLI and the interactive menu (`src/filex/services/presentation_tools.py`).
   - Works with `.pptx`, `.ppt`, `.pptm`, `.ppsx`, `.pps`, `.ppsm`, `.potx`, `.pot` and `.odp`.
   - Uses Microsoft PowerPoint when it's installed, read-only, and LibreOffice otherwise. If PowerPoint can't open a deck, LibreOffice gets a try.

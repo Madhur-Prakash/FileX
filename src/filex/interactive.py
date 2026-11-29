@@ -164,6 +164,7 @@ def interactive_mode() -> int:
         ("[*] Zip Files or Folders", "zip",       "Pack files and whole folders into one .zip"),
         ("[*] Unzip Archive",    "unzip",         "Unpack a .zip into a folder"),
         ("[*] Excel to PDF",     "excel-to-pdf",  "Convert Excel workbooks to PDF"),
+        ("[*] Edit PDF Text",    "pdf-edit",      "Fix text inside a PDF, in its own font and place"),
         ("[*] Word to PDF",      "word-to-pdf",   "Convert Word documents to PDF"),
         ("[*] PowerPoint to PDF", "ppt-to-pdf",   "Convert PPTX, PPT or ODP presentations to PDF"),
         ("[*] PowerPoint to Images", "ppt-to-image", "Save every slide as a PNG or JPG"),
@@ -223,6 +224,7 @@ def _handle_operation(operation: str) -> int:
         "unzip": _unzip_interactive,
         "excel-to-pdf": _excel_to_pdf_interactive,
         "word-to-pdf": _word_to_pdf_interactive,
+        "pdf-edit": _pdf_edit_interactive,
         "ppt-to-pdf": _ppt_to_pdf_interactive,
         "ppt-to-image": _ppt_to_image_interactive,
         "lock": _lock_interactive,
@@ -983,6 +985,63 @@ def _ppt_to_image_interactive() -> int:
     console.print(Panel(f"[bold green]{result.message}[/bold green]"))
     if result.output_paths:
         console.print(f"  [cyan]>[/cyan] {result.output_paths[0].parent}")
+    return 0
+
+
+def _pdf_edit_interactive() -> int:
+    """Fix text inside a PDF: find and replace, written back in its own font."""
+    from .services import pdf_text_edit as pte
+
+    console.print(Panel(
+        "[bold]Edit PDF Text[/bold]\n\n"
+        "  Type the text to fix and what it should say. The new text goes where the old was,\n"
+        "  at the same size and colour, in the PDF's own font when it has every letter.\n"
+        "  Images, lines and backgrounds stay as they are. The original is never changed."
+    ))
+
+    file_path = _filepath_input("Enter PDF file path:")
+    if not file_path:
+        return 1
+
+    # The text as the PDF holds it, so what is typed next can match a piece of it.
+    shown = 0
+    for run in pte.page_runs(Path(file_path)):
+        if shown == 0:
+            console.print("[dim]  Text in this PDF (first lines):[/dim]")
+        if shown < 12:
+            console.print(f"  [dim]p{run.page + 1}[/dim]  {run.text.strip()}  [dim]{run.font}, {run.size:g} pt[/dim]")
+        shown += 1
+    if not shown:
+        console.print("[red]This PDF has no text to edit. A scanned page is a picture of text: use OCR to read it.[/red]")
+        return 1
+
+    _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
+    pairs: list[list[str]] = []
+    while True:
+        try:
+            find = text(message="Text to fix" + (" (blank when done):" if pairs else ":"), keybindings=_ESC).execute()
+        except KeyboardInterrupt:
+            raise _GoBack
+        if not find:
+            if pairs:
+                break
+            continue
+        try:
+            new = text(message=f'Replace "{find}" with:', keybindings=_ESC).execute()
+        except KeyboardInterrupt:
+            raise _GoBack
+        pairs.append([find, new])
+
+    default_out = str(Path(file_path).parent / f"{Path(file_path).stem}_edited.pdf")
+    output_path = _filepath_input("Output PDF path:", default=default_out)
+
+    args = SimpleNamespace(command="pdf-edit", input=file_path, output=output_path or default_out, replace=pairs,
+                           page=None, align=None, verbose=False)
+    result = _run(args, "Editing PDF…")
+
+    console.print()
+    console.print(Panel(f"[bold green]PDF Edited[/bold green]\n{result.message}"))
+    console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
     return 0
 
 
