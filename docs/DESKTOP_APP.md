@@ -132,7 +132,9 @@ These tools open a window instead of running straight away:
    - **Font:** what the PDF says, for example *Embedded subset of HelveticaNeue-Bold*.
    - **Written in:** the font the fix will be written in. A green ✓ means the PDF's own font, or the same font from this computer. Amber says why another one is needed, as you type.
    - **Size, Colour, Style** (bold, italic) and **Keep** (left, right or centre edge), to change them too.
-4. **Save copy** writes `<name> Edited.pdf` beside the original. **Save as…** lets you choose the name and folder.
+4. **Save** the result:
+   - **Save copy** writes `<name> Edited.pdf` beside the original, which stays as it was.
+   - **Save as…** saves under any name, in any folder. Choose the original's own name and folder to **replace the original** with the edited version: FileX asks first, and the old version can't be recovered afterwards. Replacing another existing file asks too.
 
 Good to know:
 
@@ -153,7 +155,7 @@ How the fix is written:
 - **Numbers keep their right edge,** so a longer amount still lines up in its column. Other text keeps its left edge.
 - **Nothing is damaged silently.** If taking out the old text would also remove text next to it (text drawn overlapping), the edit is refused and nothing is saved.
 - **Copy and search still work:** the new text is real text, not a picture of it.
-- **The original is never changed.** The result is always a new PDF.
+- **The original stays as it was** unless you choose to replace it with **Save as…**. Even then the edited PDF is written in full first and swapped in at once, so a failed save leaves the original untouched.
 
 The same from the command line: [`filex pdf-edit`](CLI.md#edit-pdf-text).
 

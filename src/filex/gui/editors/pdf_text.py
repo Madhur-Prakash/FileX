@@ -16,7 +16,8 @@ import pymupdf
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPen
 from PySide6.QtWidgets import (QDoubleSpinBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QListWidget, QListWidgetItem, QPushButton, QScrollArea, QToolButton, QWidget)
+                               QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QToolButton,
+                               QWidget)
 
 from ...exceptions import ConvertXError
 from ...services import pdf_text_edit as pte
@@ -566,12 +567,13 @@ class PdfTextDialog(EditorDialog):
         self._select(-1)
         self._render()
 
-    def _work(self, target: Path):
+    def _work(self, target: Path, replace_original: bool = False):
         source, edits = self.source, list(self.edits.values())
 
         def work(progress) -> JobResult:
-            notes = pte.save_edited(source, target, edits)
-            message = f"Saved {target.name} ({len(edits)} change{'s' if len(edits) != 1 else ''})"
+            notes = pte.save_edited(source, target, edits, replace_original=replace_original)
+            verb = "Replaced" if replace_original else "Saved"
+            message = f"{verb} {target.name} ({len(edits)} change{'s' if len(edits) != 1 else ''})"
             if notes:
                 message += f"; {len(notes)} written in another font"
             return JobResult([target], message)
@@ -583,17 +585,41 @@ class PdfTextDialog(EditorDialog):
             self.submit("Saving edited PDF…", self._work(paths.output_path(self.source, ".pdf", "Edited")))
 
     def _save_as(self) -> None:
+        """Save anywhere, under any name: a new file, another existing one, or the original
+        itself, which is then replaced by the edited version once that is confirmed."""
         if not self.edits:
             return
         suggested = paths.output_path(self.source, ".pdf", "Edited")
-        name, _ = QFileDialog.getSaveFileName(self, "Save the edited PDF as", str(suggested), "PDF (*.pdf)")
+        # FileX asks about replacing a file itself, so the question can say when it is the original.
+        name, _ = QFileDialog.getSaveFileName(self, "Save the edited PDF as", str(suggested), "PDF (*.pdf)",
+                                              options=QFileDialog.Option.DontConfirmOverwrite)
         if not name:
             return
-        target = Path(name).with_suffix(".pdf")
-        if target.resolve() == self.source.resolve():
-            self.status.setText("The original isn't replaced: choose another name.")
+        target = Path(name)
+        if target.suffix.lower() != ".pdf":
+            target = target.with_name(target.name + ".pdf")
+        original = pte.same_file(target, self.source)
+        if original:
+            question = (f"Replace “{target.name}” with the edited version?",
+                        "The original PDF is overwritten and can't be recovered. To keep it, choose "
+                        "Save copy or another name instead.")
+        elif target.exists():
+            question = (f"Replace “{target.name}”?", "A file with this name is already in that folder.")
+        else:
+            question = None
+        if question is not None and not self._confirm_replace(*question):
             return
-        self.submit("Saving edited PDF…", self._work(target))
+        self.submit("Replacing the original PDF…" if original else "Saving edited PDF…",
+                    self._work(target, replace_original=original))
+
+    def _confirm_replace(self, title: str, detail: str) -> bool:
+        box = QMessageBox(QMessageBox.Icon.Warning, "Replace file", title, parent=self)
+        box.setInformativeText(detail)
+        replace = box.addButton("Replace", QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(box.buttons()[-1])  # Enter cancels: replacing must be chosen
+        box.exec()
+        return box.clickedButton() is replace
 
     def done(self, result: int) -> None:
         self.doc.close()

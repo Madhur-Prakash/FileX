@@ -42,6 +42,7 @@ Please give the problem time to be fixed before you share the details publicly.
 ### Your originals are never changed
 
 - Results are new files, saved next to the original or in the folder you choose. If a name is taken, FileX adds a number instead of overwriting.
+- The one exception is one you choose: **Edit Text** can replace the PDF being edited, through **Save as…** with the original's own name and folder (or `filex pdf-edit --in-place`). FileX asks first, and the edited PDF is written in full before it is swapped in, so a failed save leaves the original as it was.
 - Dropping a file on the wheel always copies; Explorer never moves or deletes the original.
 - **Extract** unpacks a ZIP into a new folder. It refuses archives whose entries would be written outside that folder.
 

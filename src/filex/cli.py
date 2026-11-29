@@ -288,6 +288,9 @@ def build_parser() -> argparse.ArgumentParser:
                "filex pdf-edit invoice.pdf --list")
     edit_parser.add_argument("input", help="PDF to edit")
     edit_parser.add_argument("-o", "--output", help="Output PDF path (default: <name>_edited.pdf in the current folder)")
+    edit_parser.add_argument("--in-place", action="store_true",
+                             help="Replace the original PDF with the edited one instead of saving a new file "
+                                  "(the original can't be recovered afterwards)")
     edit_parser.add_argument("--replace", nargs=2, action="append", metavar=("OLD", "NEW"),
                              help="Replace OLD with NEW wherever it appears; give it again for more changes")
     edit_parser.add_argument("--page", type=_number(int, 1, 100000), metavar="N",

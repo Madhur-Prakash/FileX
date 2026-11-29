@@ -1033,10 +1033,22 @@ def _pdf_edit_interactive() -> int:
         pairs.append([find, new])
 
     default_out = str(Path(file_path).parent / f"{Path(file_path).stem}_edited.pdf")
-    output_path = _filepath_input("Output PDF path:", default=default_out)
+    output_path = _filepath_input("Output PDF path (the original's own path replaces it):", default=default_out)
+    out = output_path or default_out
 
-    args = SimpleNamespace(command="pdf-edit", input=file_path, output=output_path or default_out, replace=pairs,
-                           page=None, align=None, verbose=False)
+    in_place = pte.same_file(Path(out), Path(file_path))
+    if in_place:
+        try:
+            choice = select(message=f"Replace {Path(file_path).name} with the edited version? It can't be recovered.",
+                            choices=["No, keep the original", "Yes, replace it"], keybindings=_ESC).execute()
+        except KeyboardInterrupt:
+            raise _GoBack
+        if choice != "Yes, replace it":
+            console.print("[yellow]Nothing was saved. Run it again and choose another output path.[/yellow]")
+            return 1
+
+    args = SimpleNamespace(command="pdf-edit", input=file_path, output=None if in_place else out, in_place=in_place,
+                           replace=pairs, page=None, align=None, verbose=False)
     result = _run(args, "Editing PDF…")
 
     console.print()

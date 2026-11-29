@@ -247,6 +247,7 @@ Fix text inside a PDF where it stands, such as a typo in a name or a wrong amoun
 filex pdf-edit invoice.pdf --replace "Smiht" "Smith"
 filex pdf-edit invoice.pdf --replace "$1,200" "$1,250" --replace "1 Dec" "5 Dec" -o fixed.pdf
 filex pdf-edit invoice.pdf --list
+filex pdf-edit invoice.pdf --replace "Smiht" "Smith" --in-place   # overwrite invoice.pdf itself
 ```
 
 | Flag | What it does |
@@ -255,6 +256,7 @@ filex pdf-edit invoice.pdf --list
 | `--page N` | Only change page `N`. Default: every page. |
 | `--align left\|right\|centre` | Which edge of the old text the new text keeps. Default: `right` for numbers, `left` for everything else. |
 | `--list` | Print the text as the PDF holds it, piece by piece, with each piece's font and size. |
+| `--in-place` | Replace the original PDF with the edited one instead of saving a new file. The original can't be recovered afterwards. |
 | `-o` | The output PDF. Default: `<stem>_edited.pdf` in your **current working directory**. |
 
 How it works:
@@ -269,7 +271,7 @@ How it works:
 - **Numbers keep their right edge,** so a longer amount still lines up in its column. Other text keeps its left edge.
 - **Nothing is damaged silently.** If taking out the old text would also remove text next to it (text drawn overlapping), the edit is refused and nothing is saved.
 - **Copy and search still work:** the new text is real text, not a picture of it.
-- **The original is never changed.** The result is always a new PDF.
+- **The original stays as it was** unless you pass `--in-place`. `-o` naming the original itself is refused, so it can't be replaced by accident. Even with `--in-place`, the edited PDF is written in full first and swapped in at once, so a failed save leaves the original untouched.
 
 **`OLD` must be one piece of text in one style.** A PDF holds text in pieces, each in one font, size and colour. Text that spans two styles, such as a bold word followed by a normal one, isn't found. `--list` shows the pieces:
 

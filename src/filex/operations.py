@@ -574,7 +574,14 @@ def _pdf_edit(args: SimpleNamespace) -> OperationResult:
     page = getattr(args, "page", None)
     align = getattr(args, "align", None)
     align = {"centre": pte.CENTRE, "center": pte.CENTRE}.get(align, align)
-    output_path = _resolve_output_path(getattr(args, "output", None), Path.cwd() / f"{source.stem}_edited.pdf")
+    in_place = bool(getattr(args, "in_place", False))
+    if in_place and getattr(args, "output", None):
+        raise ConvertXError("Choose one: --in-place replaces the original, -o saves the edited PDF elsewhere")
+    output_path = source if in_place else _resolve_output_path(getattr(args, "output", None),
+                                                               Path.cwd() / f"{source.stem}_edited.pdf")
+    if not in_place and pte.same_file(output_path, source):
+        raise ConvertXError(f"-o {output_path.name} is the PDF being edited. To replace it, use --in-place instead "
+                            "(the original can't be recovered afterwards)")
     doc = pte.open_for_editing(source)
     try:
         edits, reports = pte.plan_replacements(doc, pairs, None if page is None else page - 1, align)
@@ -586,7 +593,7 @@ def _pdf_edit(args: SimpleNamespace) -> OperationResult:
         raise ConvertXError(
             f"Not found{where}: " + ", ".join(f'"{text}"' for text in missing) + ". The text must be one piece "
             "in a single style: filex pdf-edit --list shows how the PDF holds it")
-    notes = pte.save_edited(source, output_path, edits)
+    notes = pte.save_edited(source, output_path, edits, replace_original=in_place)
     lines = [f'"{r.find}" -> "{r.replace}": {r.count} time{"s" if r.count != 1 else ""} '
              f'(page{"s" if len(r.pages) > 1 else ""} {", ".join(map(str, sorted(r.pages)))})' for r in reports]
     message = f"Edited {source.name}:\n  " + "\n  ".join(lines)

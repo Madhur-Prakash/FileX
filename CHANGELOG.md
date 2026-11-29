@@ -12,8 +12,8 @@ Edit a PDF's text in place, in its own font, and PowerPoint presentations to PDF
 ### Added
 
 - **Edit a PDF's text in place, in its own font** (`src/filex/services/pdf_text_edit.py`).
-  - **In the app:** **Edit Text** on the Tools ring for a PDF. Click a line and an edit box opens on it; type the fix and press `Enter`. The side panel shows the line's font (for example *Embedded subset of Calibri-Bold*), which font the fix is written in, and its size, colour, bold, italic and the edge to keep. The page is a live preview made by the same code that saves. **Save copy** writes `<name> Edited.pdf`; **Save as…** picks the name. Fit width or whole page; a list of every change, with undo.
-  - **`filex pdf-edit`** (alias `pe`): `--replace OLD NEW` (repeatable), `--page`, `--align`, and `--list` to see the text as the PDF holds it.
+  - **In the app:** **Edit Text** on the Tools ring for a PDF. Click a line and an edit box opens on it; type the fix and press `Enter`. The side panel shows the line's font (for example *Embedded subset of Calibri-Bold*), which font the fix is written in, and its size, colour, bold, italic and the edge to keep. The page is a live preview made by the same code that saves. **Save copy** writes `<name> Edited.pdf`; **Save as…** saves under any name and folder, including over the original, which FileX asks to confirm first. Fit width or whole page; a list of every change, with undo.
+  - **`filex pdf-edit`** (alias `pe`): `--replace OLD NEW` (repeatable), `--page`, `--align`, `--in-place` to replace the original, and `--list` to see the text as the PDF holds it.
   - **Interactive menu:** *Edit PDF Text*.
   - Only the text is replaced: images, lines and backgrounds under it are kept. The new text goes at the same baseline, size and colour.
   - **The font**, in order: the PDF's own embedded font when it has every character typed (each embedded copy is tried, as Word embeds several); otherwise the same font installed on this computer; otherwise the closest standard font; failing that, another installed font that has every character. FileX says when and why another font is used.

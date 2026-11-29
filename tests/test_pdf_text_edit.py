@@ -124,6 +124,27 @@ class EditingTests(ReadingTests):
         self.edit(("Smiht", "Smith"))
         self.assertEqual(self.pdf.read_bytes(), before)
 
+    def test_the_original_can_be_replaced_when_asked(self) -> None:
+        with pymupdf.open(self.pdf) as doc:
+            edits, _ = pte.plan_replacements(doc, [("Smiht", "Smith")])
+        pte.save_edited(self.pdf, self.pdf, edits, replace_original=True)
+        texts = [run.text.strip() for run in self.runs(self.pdf)]
+        self.assertIn("Jonathon Smith", texts)
+        self.assertIn("Smith Coffee Co.", texts)
+        self.assertEqual([p.name for p in self.tmp.iterdir()], ["invoice.pdf"])  # no .part left behind
+
+    def test_command_line_in_place(self) -> None:
+        with self.assertRaises(ConvertXError):  # -o naming the original needs --in-place
+            run_operation(SimpleNamespace(command="pdf-edit", input=str(self.pdf), replace=[["Smiht", "Smith"]],
+                                          output=str(self.pdf)))
+        with self.assertRaises(ConvertXError):  # one or the other
+            run_operation(SimpleNamespace(command="pdf-edit", input=str(self.pdf), replace=[["Smiht", "Smith"]],
+                                          output=str(self.tmp / "x.pdf"), in_place=True))
+        args = build_parser().parse_args(["pe", str(self.pdf), "--replace", "Smiht", "Smith", "--in-place"])
+        result = run_operation(args)
+        self.assertEqual(result.output_paths, [self.pdf.resolve()])
+        self.assertIn("Jonathon Smith", [run.text.strip() for run in self.runs(self.pdf)])
+
     def test_a_locked_pdf_must_be_unlocked_first(self) -> None:
         locked = self.tmp / "locked.pdf"
         with pymupdf.open(self.pdf) as doc:

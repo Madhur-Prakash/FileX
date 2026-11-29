@@ -406,14 +406,24 @@ def apply_to_document(doc: pymupdf.Document, edits: Iterable[Edit]) -> list[str]
     return notes
 
 
-def save_edited(source: Path, target: Path, edits: list[Edit], password: str | None = None) -> list[str]:
-    """Write a copy of ``source`` with ``edits`` made, as ``target``. Returns the notes of
-    :func:`apply_to_document`. The original is never changed, and a failed save leaves
-    nothing behind."""
+def same_file(a: Path, b: Path) -> bool:
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def save_edited(source: Path, target: Path, edits: list[Edit], password: str | None = None,
+                replace_original: bool = False) -> list[str]:
+    """Write ``source`` with ``edits`` made, as ``target``. Returns the notes of
+    :func:`apply_to_document`.
+
+    ``target`` may be ``source`` itself only with ``replace_original``: the original is then
+    overwritten by the edited version, which can't be undone. Either way the new PDF is
+    written in full first and swapped into place in one step, so a failed save leaves the
+    file that was there untouched."""
     if not edits:
         raise ConvertXError("There are no changes to save")
-    if os.path.normcase(os.path.abspath(source)) == os.path.normcase(os.path.abspath(target)):
-        raise ConvertXError("The edited PDF can't replace the original - choose another name")
+    if same_file(source, target) and not replace_original:
+        raise ConvertXError(f"Saving as {target.name} would replace the original: choose another name, "
+                            "or say to replace it")
     doc = open_for_editing(source, password)
     try:
         notes = apply_to_document(doc, edits)
@@ -426,6 +436,10 @@ def save_edited(source: Path, target: Path, edits: list[Edit], password: str | N
         try:
             doc.save(part, garbage=3, deflate=True)
             os.replace(part, target)
+        except PermissionError as exc:
+            part.unlink(missing_ok=True)
+            raise ConvertXError(f"{target.name} is open in another program, so it can't be replaced. "
+                                "Close it there and save again.") from exc
         except Exception:
             part.unlink(missing_ok=True)
             raise
@@ -438,7 +452,11 @@ def open_for_editing(source: Path, password: str | None = None) -> pymupdf.Docum
     if source.suffix.lower() != ".pdf":
         raise ConvertXError(f"{source.name} is not a PDF")
     try:
-        doc = pymupdf.open(source)
+        # Read into memory, not kept open: Windows won't let a file that is open be replaced,
+        # and saving over the original must be possible.
+        doc = pymupdf.open(stream=Path(source).read_bytes(), filetype="pdf")
+    except FileNotFoundError:
+        raise ConvertXError(f"File not found: {source}") from None
     except Exception as exc:
         raise ConvertXError(f"{source.name} couldn't be opened as a PDF: {exc}") from exc
     if doc.needs_pass and not (password and doc.authenticate(password)):
