@@ -16,7 +16,7 @@ Edit a PDF's text in place, in its own font, and PowerPoint presentations to PDF
   - **`filex pdf-edit`** (alias `pe`): `--replace OLD NEW` (repeatable), `--page`, `--align`, and `--list` to see the text as the PDF holds it.
   - **Interactive menu:** *Edit PDF Text*.
   - Only the text is replaced: images, lines and backgrounds under it are kept. The new text goes at the same baseline, size and colour.
-  - **The font**, in order: the PDF's own embedded font when it has every character typed (each embedded copy is tried, as Word embeds several); otherwise the same font installed on this computer; otherwise the closest standard font. FileX says when and why another font is used.
+  - **The font**, in order: the PDF's own embedded font when it has every character typed (each embedded copy is tried, as Word embeds several); otherwise the same font installed on this computer; otherwise the closest standard font; failing that, another installed font that has every character. FileX says when and why another font is used.
   - Numbers keep their right edge, so amounts stay lined up in their column.
   - An edit that would also remove neighbouring text is refused, and nothing is saved.
   - The new text is real text: it copies and searches with ordinary spaces.

@@ -264,6 +264,7 @@ How it works:
   1. **The font embedded in the PDF**, when it has every character you typed. PDFs usually carry only the letters they use (a *subset*), so a fix that needs a new letter may not fit in it.
   2. **The same font installed on this computer**, found by name, such as Calibri or Arial for Helvetica. It looks the same.
   3. **The closest standard font**: sans, serif or mono, bold or italic as the original was.
+  4. **Failing that, another installed font** that has every character, such as Arial or Segoe UI, for letters the standard fonts lack (`₹`, for one).
 - **FileX tells you** whenever the new text isn't in the PDF's own font, and why, for example *the PDF's copy of Calibri has no "5"*.
 - **Numbers keep their right edge,** so a longer amount still lines up in its column. Other text keeps its left edge.
 - **Nothing is damaged silently.** If taking out the old text would also remove text next to it (text drawn overlapping), the edit is refused and nothing is saved.
