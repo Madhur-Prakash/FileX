@@ -5,7 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## Unreleased
+## [2.3.0](https://github.com/Madhur-Prakash/FileX/compare/v2.2.0...v2.3.0) - 2026-12-01
+
+Upscale photos and videos, to 1080p by default or up to 4K: with AI (Real-ESRGAN, bundled with its models) or the standard method, in the desktop app, the CLI and the interactive menu.
 
 ### Added
 
@@ -16,12 +18,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - **In the app:** **Upscale** on the Tools ring for photos and videos. Its window shows the size it will come out before starting, greys out AI with the reason when Real-ESRGAN is missing, and remembers your choices. The card shows the step, frames done and time left, with Cancel and Skip file.
   - **`filex upscale`** (alias `up`): `--to`, `--scale`, `--method`, `--model`, with a live progress bar showing the step and time left.
   - **Interactive menu:** *Upscale Photo or Video*.
-  - **Video:** AI upscales frame by frame in small batches streamed into the encoder, so the disk never holds more than one batch. The sound is kept; the picture is H.264 (HEVC past 4K), upright, in MP4 (or MKV/MOV when it was).
+  - **Video:** AI upscales frame by frame in small batches streamed into the encoder, so the disk never holds more than one batch. Every frame, the length and the sound are kept, even when the soundtrack ends slightly before the picture. The picture is H.264 (HEVC past 4K), in MP4 (or MKV/MOV when it was, with their audio as it was); portrait phone videos come out upright.
+  - **Speed,** on a laptop RTX 4060 for a 640×480 video to 1080p: about 5 frames a second with *Anime / art*, 3 with *Photo*, 110 with Standard. The docs give the numbers, and the progress shows the time left.
   - **Photos** keep their format, colour profile and transparency.
   - **The dedicated graphics card is used:** on a laptop with integrated and dedicated graphics, Real-ESRGAN would pick the integrated one, several times slower; FileX picks the dedicated one.
   - The photo models always run at 4× and are resized to the size chosen: asked for 2× directly, they run dozens of times slower.
   - A failed Real-ESRGAN batch is retried once with small tiles, which need far less graphics memory; if it still fails, FileX says the card may be busy or out of memory.
   - A cancelled or failed upscale leaves nothing behind.
+  - **The models ship with Real-ESRGAN** in the `models` folder beside it (Photo 33 MB, Anime / art 9 MB, the video model 3 × 1.2 MB) and are never downloaded. In the installed app they are in `tools\realesrgan\models` inside the FileX folder.
   - **The installer bundles Real-ESRGAN** with its models (about 45 MB) from `C:\Tools\realesrgan` or the `PATH`; `/DRealesrganDir=""` leaves it out.
   - Real-ESRGAN is listed in `filex encoders`, `filex config check` (with `filex config set realesrgan-path`) and the app's *External programs*.
   - The self-test checks Standard upscaling, and AI upscaling when Real-ESRGAN is there.

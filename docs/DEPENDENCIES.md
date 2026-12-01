@@ -320,6 +320,18 @@ sudo pacman -S imagemagick
 - **Needed for:** **AI** upscaling, in [`filex upscale`](CLI.md#upscale-photos-and-videos) and the desktop app's [Upscale](DESKTOP_APP.md#upscale-bigger-and-sharper). **Standard** upscaling needs nothing.
 - **Already included** in the Windows installer, so an installed FileX needs nothing extra.
 - **What it is:** `realesrgan-ncnn-vulkan`, the portable build of [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3 licence), with its models. About 45 MB.
+- **The models ship with it,** in a `models` folder beside the program, and are never downloaded:
+
+  | Model | File | Size | Used for |
+  |-------|------|------|----------|
+  | Photo | `realesrgan-x4plus` | 33 MB | Real photos and footage |
+  | Anime / art | `realesrgan-x4plus-anime` | 9 MB | Drawings, cartoons and screenshots (photos) |
+  | Anime / art, video | `realesr-animevideov3-x2`, `-x3`, `-x4` | 1.2 MB each | Video, much faster |
+
+  | FileX runs from | Program and models |
+  |-----------------|--------------------|
+  | The installed app | `%LOCALAPPDATA%\Programs\FileX\tools\realesrgan\` and its `models\` folder |
+  | The repository | Wherever you put Real-ESRGAN, such as `C:\Tools\realesrgan\`, with `models\` beside the program |
 - **It needs a graphics card with Vulkan support:** almost any NVIDIA, AMD or Intel card from the last decade, integrated graphics included. Keep the graphics driver up to date.
 
 <details>

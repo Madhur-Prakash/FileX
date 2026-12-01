@@ -27,11 +27,24 @@ def _photo(path: Path, size=(320, 180)) -> Path:
     return path
 
 
-def _clip(path: Path, size="320x180", seconds=1) -> Path:
+def _clip(path: Path, size="320x180", seconds=1, rotation=0) -> Path:
+    """A test clip whose sound ends a little before its picture, as often happens."""
+    plain = path.with_name(path.stem + "-plain.mp4") if rotation else path
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=duration={seconds}:size={size}:rate=12",
-                    "-f", "lavfi", "-i", f"sine=duration={seconds}", "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                    "-c:a", "aac", str(path)], check=True, capture_output=True)
+                    "-f", "lavfi", "-i", f"sine=duration={seconds - 0.03}", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", str(plain)], check=True, capture_output=True)
+    if rotation:  # how phones record: landscape pixels and a note to turn them upright
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-display_rotation", str(rotation), "-i", str(plain), "-c", "copy",
+                        str(path)], check=True, capture_output=True)
     return path
+
+
+def _frames(path: Path) -> tuple[int, int, int]:
+    """``(width, height, frames)`` of the first video stream."""
+    out = subprocess.run([FFMPEG.replace("ffmpeg", "ffprobe"), "-v", "error", "-count_frames", "-select_streams", "v:0",
+                          "-show_entries", "stream=width,height,nb_read_frames", "-of", "csv=p=0", str(path)],
+                         capture_output=True, text=True).stdout.strip().split(",")
+    return int(out[0]), int(out[1]), int(out[2])
 
 
 class SizeTests(unittest.TestCase):
@@ -158,9 +171,16 @@ class AITests(unittest.TestCase):
         result = up.upscale(source, self.tmp / "big.mp4", up.UpscaleSettings(method=up.AI, model=up.ANIME, scale=2,
                                                                                 target=None),
                             progress=lambda done, total: seen.append((done, total)))
-        self.assertTrue(result.output.exists())
+        self.assertEqual(_frames(result.output), (320, 180, _frames(source)[2]))  # every frame, though the sound is shorter
         self.assertEqual(seen[-1][0], seen[-1][1])
         self.assertEqual(list(self.tmp.glob("*.part*")), [])
+
+    @unittest.skipUnless(FFMPEG, "ffmpeg is not installed")
+    def test_a_phone_video_comes_out_upright(self) -> None:
+        source = _clip(self.tmp / "phone.mov", "320x180", 1, rotation=90)
+        result = up.upscale(source, self.tmp / "big.mov", up.UpscaleSettings(method=up.AI, model=up.ANIME, scale=2,
+                                                                                target=None))
+        self.assertEqual(_frames(result.output)[:2], (360, 640))  # portrait, as it shows
 
 
 if __name__ == "__main__":

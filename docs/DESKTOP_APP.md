@@ -219,12 +219,15 @@ The same from the command line:
 | Speed | Photos: seconds. Video: every frame is upscaled, so it takes a while | Photos: instant. Video: about as long as compressing it |
 | Needs | [Real-ESRGAN](DEPENDENCIES.md#installing-real-esrgan) and a graphics card with Vulkan (bundled in the installer) | Nothing extra; `ffmpeg` for video |
 
+AI on video takes a while, because every frame is upscaled: a one-minute clip at 30 frames a second takes about 6 minutes to 1080p with *Anime / art* and about 11 with *Photo* on a laptop RTX 4060, against under half a minute with Standard. See [how long it takes](CLI.md#upscale-photos-and-videos).
+
 While it runs, the card shows the step and, for AI video, the frames done and the time left, with **Cancel** (and **Skip file** for several files). Each result is saved beside the original as `<name> Upscaled`.
 
 - **4K is the most FileX makes.** A scale that would go past it stops at 4K.
 - **AI goes up to 4×, Standard up to 8×.** A size past that is made as large as the method allows, with a note.
-- **Photos keep their format, colour profile and transparency. Videos keep their sound.**
+- **Photos keep their format, colour profile and transparency. Videos keep every frame, their length and their sound, and portrait phone videos come out upright.**
 - **FileX picks the graphics card:** on a laptop with both integrated and dedicated graphics, it uses the dedicated one, which is several times faster.
+- **Everything is on your computer:** the installer includes Real-ESRGAN and its models in `tools\realesrgan` inside the FileX folder, so nothing is downloaded. See [Installing Real-ESRGAN](DEPENDENCIES.md#installing-real-esrgan).
 
 The same from the command line: [`filex upscale`](CLI.md#upscale-photos-and-videos).
 

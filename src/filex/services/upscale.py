@@ -590,11 +590,14 @@ def _ai_video(source, part, info, size, out_size, factor, fps, total, settings, 
     scale = "" if (ai_w, ai_h) == (new_w, new_h) else f"scale={new_w}:{new_h}:flags=lanczos:out_color_matrix=bt709,"
     if not scale:
         scale = "scale=out_color_matrix=bt709,"
+    # The sound is cut at the video's own length, not with -shortest: a soundtrack that ends a
+    # few milliseconds before the picture would cost the last frame.
+    length = ["-t", f"{max(info.duration, (total or 0) / fps):.3f}"] if info.duration else []
     encoder = subprocess.Popen(
         [caps.ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
          "-s", f"{ai_w}x{ai_h}", "-framerate", f"{fps:.6f}", "-i", "-", "-i", str(source), "-map", "0:v:0",
          "-map", "1:a?", "-vf", scale + "format=yuv420p", *_video_codec(new_w, new_h, suffix), *_colour_out(),
-         *_audio_args(info, suffix), *_finish_args(suffix), "-shortest", str(part)],
+         *_audio_args(info, suffix), *_finish_args(suffix), *length, str(part)],
         stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
     encoder_errors: list[bytes] = []
     reader = threading.Thread(target=lambda: encoder_errors.extend(encoder.stderr), daemon=True)

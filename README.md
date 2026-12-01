@@ -6,7 +6,7 @@
 ![CLI](https://img.shields.io/badge/CLI-Interactive-0F766E?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![FileX](https://img.shields.io/badge/FileX-Document%20Suite-111827?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-2.2.0-E11D48?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-2.3.0-E11D48?style=for-the-badge)
 
 **Convert, compress, merge, split, lock and OCR your files, fully offline.**
 
@@ -26,7 +26,7 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 
 ## Table of contents
 
-- [What's new in 2.2](#whats-new-in-22)
+- [What's new in 2.3](#whats-new-in-23)
 - [Features](#features)
 - [Documentation](#documentation)
 - [Installation](#installation)
@@ -41,11 +41,11 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 - [Security](#security)
 - [License](#license)
 
-## What's new in 2.2
+## What's new in 2.3
 
-- **Edit a PDF's text in place:** click a line, type the fix, and it's written back in the PDF's own font, size and colour. `Edit Text` in the app, [`filex pdf-edit`](docs/CLI.md#edit-pdf-text) on the command line. See [Edit Text](docs/DESKTOP_APP.md#edit-text-fix-a-pdf-in-place).
-- **PowerPoint to PDF and images:** `.pptx`, `.ppt` and `.odp` to a `PDF`, or every slide as a `PNG` or `JPG`, with Microsoft PowerPoint or `LibreOffice`. See [PowerPoint to PDF](docs/CLI.md#powerpoint-to-pdf).
-- **Version 2.1** brought folders on the wheel, `Magick` effects, contact sheets, and `filex zip` / `unzip`. **Version 2.0** brought the rebuilt compression engine.
+- **Upscale photos and videos:** make them bigger and sharper, to 1080p by default or up to 4K. **AI** with Real-ESRGAN rebuilds sharp edges and detail on the graphics card; **Standard** is fast but adds no detail. `Upscale` in the app, [`filex upscale`](docs/CLI.md#upscale-photos-and-videos) on the command line, with a live progress bar. See [Upscale](docs/DESKTOP_APP.md#upscale-bigger-and-sharper).
+- **Real-ESRGAN and its models come with the installer**, so AI upscaling works offline from the first run.
+- **Version 2.2** brought editing a PDF's text in place and PowerPoint to PDF; **2.1** folders on the wheel and `Magick` effects; **2.0** the rebuilt compression engine.
 
 See [CHANGELOG.md](CHANGELOG.md) for everything that changed.
 

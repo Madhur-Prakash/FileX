@@ -490,7 +490,7 @@ How the size is decided:
 What you get:
 
 - **Photos keep their format** (JPG stays JPG, PNG stays PNG), their colour profile and their transparency. GIFs and icons become PNG.
-- **Videos keep their sound.** The picture is re-encoded as H.264 (MP4, or MKV and MOV when they were), rotated upright. HDR video comes out in standard range.
+- **Videos keep every frame, their length and their sound** (Opus stays Opus in MKV). The picture is re-encoded as H.264 (MP4, or MKV and MOV when they were). Portrait phone videos come out upright. HDR video comes out in standard range.
 - **A live progress bar** shows how far it is, the current step and the time left: for AI video, frame by frame.
 - **Nothing half-finished is left behind** if it fails or you press `Ctrl+C`.
 
@@ -498,6 +498,16 @@ What you get:
 Upscaling  62%|██████████████████▋           | [01:20<00:49], AI, frame 97–144 of 144 · about 1 min left
 Upscaled clip.mp4 -> clip_upscaled.mp4: 640×360 → 1920×1080 (AI (photo))
 ```
+
+**How long it takes.** Measured on a laptop RTX 4060, upscaling a 640×480 video:
+
+| Method and model | To 1080p | To 4K |
+|------------------|----------|-------|
+| AI, *Anime / art* | about 5 frames a second | about 3 frames a second |
+| AI, *Photo* | about 3 frames a second | slower still |
+| Standard | about 110 frames a second | about 30 frames a second |
+
+So a one-minute clip at 30 frames a second (1,800 frames) takes about **6 minutes** to 1080p with *Anime / art*, about **11 minutes** with *Photo*, and **under half a minute** with Standard. A slower graphics card, a bigger video or a busy card takes longer: the progress bar's time left is measured as it goes.
 
 > **AI on video takes a while.** Every frame is upscaled. The *photo* model is the sharpest for real footage and the slowest; *anime* is many times faster. A graphics card busy with other work, such as a game or a training job, makes it much slower, and FileX retries a failed batch with less graphics memory before giving up.
 
