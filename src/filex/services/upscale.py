@@ -325,7 +325,9 @@ class UpscaleResult:
 
     @property
     def message(self) -> str:
-        how = f"AI ({self.model})" if self.method == AI else "standard"
+        # Named as the user chose it: "photo" read wrongly on a video.
+        what = "anime / art" if self.model == ANIME else ("video" if kind_of(self.output) == "video" else "photo")
+        how = f"AI, {what}" if self.method == AI else "standard"
         text = (f"{self.output.name}: {self.before[0]}×{self.before[1]} → {self.after[0]}×{self.after[1]} "
                 f"({how})")
         return text + "".join(f"\n  - {note}" for note in self.notes)

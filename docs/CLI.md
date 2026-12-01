@@ -496,7 +496,7 @@ What you get:
 
 ```
 Upscaling  62%|██████████████████▋           | [01:20<00:49], AI, frame 97–144 of 144 · about 1 min left
-Upscaled clip.mp4 -> clip_upscaled.mp4: 640×360 → 1920×1080 (AI (photo))
+Upscaled clip.mp4 -> clip_upscaled.mp4: 640×360 → 1920×1080 (AI, video)
 ```
 
 **How long it takes.** Measured on a laptop RTX 4060:
@@ -517,7 +517,7 @@ For a one-minute clip at 30 frames a second (1,800 frames), that is:
 
 A slower graphics card, or one busy with other work, takes longer: the progress bar's time left is measured as it goes. For long or 4K videos, *Anime / art* or Standard are usually the practical choice.
 
-> **AI on video takes a while.** Every frame is upscaled. The *photo* model is the sharpest for real footage and the slowest; *anime* is many times faster. A graphics card busy with other work, such as a game or a training job, makes it much slower, and FileX retries a failed batch with less graphics memory before giving up.
+> **AI on video takes a while.** Every frame is upscaled. `--model video` is the sharpest for real footage and the slowest; `--model anime` is many times faster. A graphics card busy with other work, such as a game or a training job, makes it much slower, and FileX retries a failed batch with less graphics memory before giving up.
 
 Alias: `filex up`.
 
