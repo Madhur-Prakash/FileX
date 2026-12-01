@@ -175,7 +175,7 @@ class ToolRow(QWidget):
             path, source = found
             bundled = "included with FileX" if getattr(sys, "frozen", False) else "environment variable"
             where = {"config": "chosen by you", "env": bundled, "PATH": "on PATH",
-                     "default": "standard location"}.get(source, source)
+                     "default": "standard location", "bundled": "included with FileX"}.get(source, source)
             self.status.setText(f"✓ {path}  ({where})")
             self.status.setStyleSheet(f"color: {theme.SUCCESS.name()};")
         elif self._extra_found and self._extra_found():
@@ -337,6 +337,7 @@ class MainWindow(QMainWindow):
 
     def _tools_panel(self) -> QWidget:
         from ..services.favicon_tools import resolve_imagemagick_path
+        from ..services.upscale import resolve_realesrgan
         from ..services.libreoffice_tools import resolve_libreoffice_path
         from ..services.ocr import resolve_tesseract_path
         from ..services.video_tools import resolve_ffmpeg_path
@@ -358,6 +359,8 @@ class MainWindow(QMainWindow):
                     config.LIBREOFFICE_PATH_KEY, resolve_libreoffice_path, extra_found=office),
             ToolRow("ImageMagick", "Magick effects, and contact sheets, strips and GIFs from several images",
                     config.IMAGEMAGICK_PATH_KEY, resolve_imagemagick_path),
+            ToolRow("Real-ESRGAN", "AI upscaling of photos and videos (Standard upscaling needs nothing)",
+                    config.REALESRGAN_PATH_KEY, resolve_realesrgan),
         ]
         for index, row in enumerate(rows):
             layout.addWidget(row, index, 0)

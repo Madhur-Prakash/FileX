@@ -159,6 +159,7 @@ def interactive_mode() -> int:
         ("[*] Remove Background", "remove-bg",    "Remove the background from a photo"),
         ("[*] Change Background Color", "change-bg", "Replace a photo's background with a solid color"),
         ("[*] Generate Favicon", "favicon", "Create a multi-resolution .ico from any image"),
+        ("[*] Upscale Photo or Video", "upscale", "Bigger and sharper, up to 4K: AI (Real-ESRGAN) or standard"),
         ("[*] Image Effects",    "magick",        "Blur, sepia, sketch, border and more (ImageMagick)"),
         ("[*] Combine Images",   "montage",       "Contact sheet, row, column or GIF (ImageMagick)"),
         ("[*] Zip Files or Folders", "zip",       "Pack files and whole folders into one .zip"),
@@ -218,6 +219,7 @@ def _handle_operation(operation: str) -> int:
         "remove-bg": _remove_bg_interactive,
         "change-bg": _change_bg_interactive,
         "favicon": _favicon_interactive,
+        "upscale": _upscale_interactive,
         "magick": _magick_interactive,
         "montage": _montage_interactive,
         "zip": _zip_interactive,
@@ -722,6 +724,76 @@ def _favicon_interactive() -> int:
 
     console.print()
     console.print(Panel(f"[bold green]Favicon Generated[/bold green]\n{result.message}"))
+    console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
+    return 0
+
+
+def _upscale_interactive() -> int:
+    """Upscale a photo or video: AI (Real-ESRGAN) or standard, to 1080p by default, 4K at most."""
+    from .services import upscale as up
+
+    console.print(Panel(
+        "[bold]Upscale Photo or Video[/bold]\n\n"
+        "  AI (Real-ESRGAN) rebuilds sharp edges and detail on the graphics card.\n"
+        "  Standard is fast, but only makes the picture bigger: it adds no new detail.\n"
+        "  Sizes go up to 4K; a size the method can't reach is made as large as it allows."
+    ))
+
+    file_path = _filepath_input("Enter photo or video path:")
+    if not file_path:
+        return 1
+    source = Path(file_path)
+    kind = up.kind_of(source)
+    if kind is None:
+        console.print("[red]That isn't a photo or video FileX can upscale[/red]")
+        return 1
+
+    _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
+    try:
+        methods = [("AI (Real-ESRGAN) - sharper, rebuilds detail" if up.ai_available()
+                    else "AI (Real-ESRGAN) - not installed", "ai"),
+                   ("Standard - fast, no new detail", "standard")]
+        if not up.ai_available():
+            methods = methods[1:]
+        method = dict(methods)[select(message="Method:", choices=[name for name, _ in methods],
+                                      keybindings=_ESC).execute()]
+        model = up.PHOTO
+        if method == "ai":
+            video_hint = " (slow on video)" if kind == "video" else ""
+            models = [(f"Photo - real photos and footage{video_hint}", up.PHOTO),
+                      ("Anime / art - drawings, cartoons, screenshots" + (" (much faster)" if kind == "video" else ""),
+                       up.ANIME)]
+            model = dict(models)[select(message="What is it?", choices=[name for name, _ in models],
+                                        keybindings=_ESC).execute()]
+        sizes = [("1080p (recommended)", "1080p"), ("720p", "720p"), ("1440p", "1440p"), ("4K", "4k"),
+                 ("2x", "2x"), ("3x", "3x"), ("4x", "4x")]
+        size = dict(sizes)[select(message="Size:", choices=[name for name, _ in sizes], keybindings=_ESC).execute()]
+    except KeyboardInterrupt:
+        raise _GoBack
+
+    scale, target = up.parse_size(size)
+    current = up.image_size(source) if kind == "image" else (up.frame_count(source) or (None, None))[:2]
+    if current and current[0]:
+        try:
+            width, height, _factor, note = up.plan_size(current[0], current[1], up.UpscaleSettings(
+                method=method, model=model, scale=scale, target=target), video=kind == "video")
+        except ConvertXError as exc:
+            console.print(f"[red]{exc}[/red]")
+            return 1
+        console.print(f"  [bold cyan]{current[0]} × {current[1]}  →  {width} × {height}[/bold cyan]")
+        if note:
+            console.print(f"  [yellow]{note}[/yellow]")
+
+    suffix = up.output_suffix(source)
+    default_out = str(source.parent / f"{source.stem}_upscaled{suffix}")
+    output_path = _filepath_input("Output path:", default=default_out)
+
+    args = SimpleNamespace(command="upscale", input=file_path, output=output_path or default_out, method=method,
+                           model=model, to=size if target else None, scale=int(scale) if scale else None, verbose=False)
+    result = _run(args, "Upscaling…")
+
+    console.print()
+    console.print(Panel(f"[bold green]Upscaled[/bold green]\n{result.message}"))
     console.print(f"  [cyan]>[/cyan] {result.output_paths[0]}")
     return 0
 

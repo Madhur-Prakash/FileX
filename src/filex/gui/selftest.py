@@ -111,6 +111,21 @@ def _checks(files: dict[str, Path], folder: Path) -> list[tuple[str, Callable[[]
         assert "zip" in offered, "the wheel offers a folder no ZIP"
         return result.message
 
+    def upscale_standard() -> str:
+        message = run("upscale", [photo], {"settings": {"method": "standard", "scale": 2}})
+        from PIL import Image
+
+        with Image.open(folder / "photo Upscaled.jpg") as image:
+            assert image.size == (1280, 840), f"made {image.size}"
+        return message
+
+    def upscale_ai() -> str | None:
+        from ..services.upscale import ai_available
+
+        if not ai_available():
+            return None
+        return run("upscale", [files["words"]], {"settings": {"method": "ai", "model": "anime", "scale": 2}})
+
     def magick() -> str | None:
         if not catalog.has_magick():
             return None
@@ -203,6 +218,8 @@ def _checks(files: dict[str, Path], folder: Path) -> list[tuple[str, Callable[[]
         ("Word to PDF (Office or LibreOffice)", office, False),
         ("Remove background", remove_background, False),
         ("Magick effects and sheets (ImageMagick)", magick, False),
+        ("Upscale (standard)", upscale_standard, True),
+        ("Upscale with AI (Real-ESRGAN)", upscale_ai, False),
     ]
 
 

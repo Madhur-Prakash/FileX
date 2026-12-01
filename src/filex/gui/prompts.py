@@ -160,7 +160,15 @@ def ask_sheet(paths: list[Path], parent: QWidget | None = None) -> dict | None:
     return dialog(paths, parent)
 
 
+def ask_upscale(paths: list[Path], parent: QWidget | None = None) -> dict | None:
+    """The Upscale dialog (AI or standard, and how big): see upscale_dialog."""
+    from .upscale_dialog import ask_upscale as dialog
+
+    return dialog(paths, parent)
+
+
 PROMPTS = {
+    "upscale": ask_upscale,
     "magick": ask_magick,
     "montage": ask_sheet,
     "lock": lambda paths, parent: ask_password(paths, True, parent),

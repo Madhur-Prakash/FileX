@@ -154,6 +154,14 @@ def _magick() -> Action:
                   has_magick(), _NEEDS_MAGICK)
 
 
+UPSCALE_HINT = "Bigger and sharper, up to 4K: AI or standard"
+
+
+def _upscale() -> Action:
+    """Upscale: AI (Real-ESRGAN) or standard; the dialog greys AI out when it isn't installed."""
+    return _tool("upscale", "UPSCALE", chr(0xE8A3), UPSCALE_HINT, PROMPT)
+
+
 def _sheet(hint: str) -> Action:
     """Several images into one: a contact sheet, a row, a column or a GIF."""
     return _needs(_tool("montage", "SHEET", _GLYPH_SHEET, hint, PROMPT), has_magick(), _NEEDS_MAGICK)
@@ -272,6 +280,7 @@ def _image_actions(suffix: str) -> list[Action]:
         _tool("redact", "REDACT", "\ued1a", "Black out, blur or pixelate areas", EDITOR, multi=False),
         _tool("metadata", "METADATA", "\ue8ec", "See EXIF and GPS, strip it all", EDITOR, multi=False),
         _magick(),
+        _upscale(),
     ]
 
 
@@ -302,7 +311,7 @@ def _single_kind_actions(kind: str, path: Path | None) -> list[Action]:
     if kind == "video":
         convert = [] if suffix == ".mp4" else [_to(".mp4", "MP4", "Plays everywhere (H.264)")]
         convert += [_to(".gif", "GIF", "Animated GIF (first 15 seconds)"), _to(".mp3", "MP3", "Just the sound")]
-        tools = [COMPRESS, _tool("mute", "MUTE", "\ue74f", "Same video without sound")]
+        tools = [COMPRESS, _upscale(), _tool("mute", "MUTE", "\ue74f", "Same video without sound")]
         return [ffmpeg(a) for a in convert + tools]
     if kind == "audio":
         targets = [(".mp3", "MP3"), (".wav", "WAV"), (".m4a", "M4A"), (".ogg", "OGG")]

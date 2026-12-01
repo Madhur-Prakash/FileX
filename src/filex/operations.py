@@ -257,6 +257,7 @@ def _compress_media(source: Path, output_path: Path, args: SimpleNamespace,
 def run_operation(
     args: SimpleNamespace,
     on_progress: Callable[[int, int], None] | None = None,
+    on_status: Callable[[str], None] | None = None,
 ) -> OperationResult:
     command = getattr(args, "command", None)
 
@@ -419,6 +420,9 @@ def run_operation(
         prepare_output_path(output_path)
         _convert_with_libreoffice(source, output_path)
         return OperationResult([output_path], f"Converted {source.name} to PDF")
+
+    if command == "upscale":
+        return _upscale(args, on_progress, on_status)
 
     if command == "pdf-edit":
         return _pdf_edit(args)
@@ -600,6 +604,31 @@ def _pdf_edit(args: SimpleNamespace) -> OperationResult:
     if notes:
         message += "\n  " + "\n  ".join(notes)
     return OperationResult([output_path], message)
+
+
+def _upscale(args: SimpleNamespace, on_progress, on_status) -> OperationResult:
+    """Upscale a photo or a video, with AI (Real-ESRGAN) or the standard method."""
+    from .services import upscale as up
+
+    source = _resolve_source(args.input)
+    if up.kind_of(source) is None:
+        raise UnsupportedFormatError(f"{source.name} can't be upscaled: use a photo (JPG, PNG, WEBP, HEIC...) or a video")
+    method = getattr(args, "method", None) or (up.AI if up.ai_available() else up.STANDARD)
+    scale, target = None, up.DEFAULT_TARGET
+    if getattr(args, "to", None):
+        scale, target = up.parse_size(args.to)
+        if scale is not None:  # "--to 2x" reads as a scale
+            target = None
+    elif getattr(args, "scale", None):
+        scale, target = float(args.scale), None
+    settings = up.UpscaleSettings(method=method, model=getattr(args, "model", None) or up.PHOTO, scale=scale,
+                                  target=target)
+    suffix = up.output_suffix(source)
+    output_path = _resolve_output_path(getattr(args, "output", None), Path.cwd() / f"{source.stem}_upscaled{suffix}")
+    if getattr(args, "output", None) and output_path.suffix.lower() != suffix:
+        output_path = output_path.with_suffix(suffix) if up.kind_of(source) == "video" else output_path
+    result = up.upscale(source, output_path, settings, progress=on_progress, status=on_status)
+    return OperationResult([result.output], f"Upscaled {source.name} -> {result.message}")
 
 
 def _run_ocr(args: SimpleNamespace) -> OperationResult:

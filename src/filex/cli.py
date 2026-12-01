@@ -374,6 +374,28 @@ def build_parser() -> argparse.ArgumentParser:
 
     _add_magick_parsers(subparsers)
 
+    upscale_parser = subparsers.add_parser(
+        "upscale", aliases=["up"], help="Make a photo or video bigger and sharper, with AI (Real-ESRGAN) or standard",
+        description="Upscale a photo or a video. AI (Real-ESRGAN) rebuilds detail on the graphics card; Standard "
+                    "(Lanczos with a light sharpen) is fast but adds no detail. The default size is 1080p, and 4K is "
+                    "the most: a size past what the method can do is made as large as it allows, and FileX says so.",
+        epilog="Examples:  filex upscale photo.jpg   |   filex upscale clip.mp4 --to 4k --model anime   |   "
+               "filex upscale scan.png --scale 3 --method standard -o big.png")
+    upscale_parser.add_argument("input", help="Photo (JPG, PNG, WEBP, HEIC, AVIF, TIFF...) or video (MP4, MOV, MKV...)")
+    upscale_parser.add_argument("-o", "--output", help="Output path (default: <name>_upscaled.<ext> in the current folder; "
+                                                       "videos are saved as MP4, or MKV/MOV when they were)")
+    size = upscale_parser.add_mutually_exclusive_group()
+    size.add_argument("--to", metavar="SIZE",
+                      help="The size to reach on the short side: 720p, 1080p, 1440p or 4k (default: 1080p)")
+    size.add_argument("--scale", type=int, choices=[2, 3, 4], help="Make it 2, 3 or 4 times larger (up to 4K)")
+    upscale_parser.add_argument("--method", choices=["ai", "standard"],
+                                help="ai: Real-ESRGAN, sharper, needs a graphics card with Vulkan; standard: fast, "
+                                     "no new detail (default: ai when Real-ESRGAN is installed)")
+    upscale_parser.add_argument("--model", choices=["photo", "anime"], default="photo",
+                                help="AI only. photo: real photos and footage (slow on video); anime: drawings, "
+                                     "cartoons, screenshots, and much faster on video (default: photo)")
+    upscale_parser.set_defaults(command="upscale")
+
     zip_parser = subparsers.add_parser(
         "zip", aliases=["z"], help="Pack files and whole folders into one .zip",
         description="Pack files and folders into one ZIP. A folder keeps its name and everything inside it, "
@@ -413,7 +435,7 @@ def build_parser() -> argparse.ArgumentParser:
     config_parser = subparsers.add_parser("config", aliases=["cfg"], help="Manage FileX configuration")
     config_sub = config_parser.add_subparsers(dest="config_action")
 
-    _config_keys = ["tesseract-path", "ffmpeg-path", "libreoffice-path", "imagemagick-path"]
+    _config_keys = ["tesseract-path", "ffmpeg-path", "libreoffice-path", "imagemagick-path", "realesrgan-path"]
 
     config_set = config_sub.add_parser("set", help="Set a configuration value")
     config_set.add_argument("key", choices=_config_keys, help="Configuration key")
@@ -485,6 +507,7 @@ _KEY_MAP = {
     "ffmpeg-path": _cfg.FFMPEG_PATH_KEY,
     "libreoffice-path": _cfg.LIBREOFFICE_PATH_KEY,
     "imagemagick-path": _cfg.IMAGEMAGICK_PATH_KEY,
+    "realesrgan-path": _cfg.REALESRGAN_PATH_KEY,
 }
 
 
@@ -514,6 +537,20 @@ def _print_ffmpeg_check() -> None:
         for candidate, source in _candidate_paths():
             print(f"  [{source}] {candidate}")
         print("Set a path with:  filex ffmpeg set-path <path>")
+
+
+def _print_realesrgan_check() -> None:
+    from .services.upscale import _candidates, resolve_realesrgan
+
+    resolved = resolve_realesrgan()
+    if resolved:
+        path, source = resolved
+        print(f"Real-ESRGAN found ({source}): {path}")
+    else:
+        print("Real-ESRGAN not found (AI upscaling unavailable; Standard upscaling still works). Checked:")
+        for candidate, source in _candidates():
+            print(f"  [{source}] {candidate}")
+        print("Set a path with:  filex config set realesrgan-path <path>")
 
 
 def _print_imagemagick_check() -> None:
@@ -586,6 +623,8 @@ def _handle_config(args: argparse.Namespace, parser: argparse.ArgumentParser) ->
         _print_libreoffice_check()
         print()
         _print_imagemagick_check()
+        print()
+        _print_realesrgan_check()
         return 0
 
     parser.parse_args(["config", "--help"])
@@ -680,7 +719,7 @@ _SUBCOMMANDS = {
     "convert", "c", "merge", "m", "split", "sp", "compress", "cmp",
     "excel-to-pdf", "etp", "word-to-pdf", "wtp", "pdf-edit", "pe", "ppt-to-pdf", "pptp", "ppt-to-image", "ppti", "image-to-pdf", "itp",
     "pdf-to-image", "pti", "img-convert", "imgc", "remove-bg", "rbg", "change-bg", "cbg",
-    "favicon", "fav", "magick", "mg", "montage", "mnt", "zip", "z", "unzip", "uz",
+    "favicon", "fav", "upscale", "up", "magick", "mg", "montage", "mnt", "zip", "z", "unzip", "uz",
     "lock", "lk", "unlock", "ul", "ocr", "txt",
     "config", "cfg", "tesseract", "ffmpeg", "libreoffice", "imagemagick", "encoders", "enc",
 }
@@ -706,6 +745,13 @@ def _print_encoders() -> None:
     row("JPEG XL reader (djxl)", caps.djxl or f"not found ({guide})")
     row("jpegtran", caps.jpegtran or f"not found ({guide})")
     row("pngquant", caps.pngquant or f"not found ({guide})")
+    print()
+    print("Upscaling")
+    from .services.upscale import resolve_realesrgan
+
+    found = resolve_realesrgan()
+    row("Real-ESRGAN (AI)", str(found[0]) if found else
+        "not found: AI upscaling unavailable, Standard works (see docs/DEPENDENCIES.md: Installing Real-ESRGAN)")
     print()
     print("Video")
     row("ffmpeg", caps.ffmpeg or "not found (see docs/DEPENDENCIES.md: Installing ffmpeg)")
@@ -744,6 +790,30 @@ def _print_automatic(caps) -> None:
     vmaf = " / ".join(str(round(CompressionSettings(mode=mode).min_vmaf())) for mode, _ in explain.PRESETS)
     row("Quality check limits", f"SSIM {ssim}, VMAF {vmaf}")
     print("  (--quality N sits on the same scale; see filex compress --help for each flag)")
+
+
+def _run_with_bar(args: argparse.Namespace, title: str):
+    """Run an operation with a live progress bar on stderr: how far it is, its current step
+    and the time left, from the work's own progress (hidden when output isn't a terminal)."""
+    from tqdm import tqdm
+
+    bar = tqdm(total=1000, desc=title, leave=False, disable=None,
+               bar_format="{desc} {percentage:3.0f}%|{bar:30}| [{elapsed}<{remaining}]{postfix}")
+
+    def on_progress(done: int, total: int) -> None:
+        if total > 0:
+            value = min(1000, round(done * 1000 / total))
+            if value != bar.n:
+                bar.n = value
+                bar.refresh()
+
+    def on_status(text: str) -> None:
+        bar.set_postfix_str(text, refresh=True)
+
+    try:
+        return run_operation(args, on_progress=on_progress, on_status=on_status)
+    finally:
+        bar.close()
 
 
 def _run_compress(args: argparse.Namespace):
@@ -829,14 +899,19 @@ def app(argv: Sequence[str] | None = None) -> int:
             parser.exit(2, "filex: magick needs an image (or --list to see the effects)\n")
 
     try:
-        result = _run_compress(args) if args.command == "compress" else run_operation(args)
+        if args.command == "compress":
+            result = _run_compress(args)
+        elif args.command == "upscale":
+            result = _run_with_bar(args, "Upscaling")
+        else:
+            result = run_operation(args)
     except ConvertXError as exc:
         parser.exit(1, f"filex: {exc}\n")
 
     if args.command == "compress":  # the measured result, like the app's results window
         print(result.message)
         print(f"File saved to {result.output_paths[0]}")
-    elif args.command in ("zip", "magick", "montage", "pdf-edit"):  # what was done, then where it is
+    elif args.command in ("zip", "magick", "montage", "pdf-edit", "upscale"):  # what was done, then where it is
         print(result.message)
         if len(result.output_paths) == 1:
             print(f"File saved to {result.output_paths[0]}")

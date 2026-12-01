@@ -5,6 +5,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## Unreleased
+
+### Added
+
+- **Upscale photos and videos** (`src/filex/services/upscale.py`), in the desktop app, the CLI and the interactive menu.
+  - **Two methods:** **AI** with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (`realesrgan-ncnn-vulkan`, BSD-3), which rebuilds edges and detail on the graphics card; and **Standard**, Lanczos with a light sharpen (Pillow for photos, ffmpeg for video), fast but with no new detail.
+  - **AI models:** *Photo* for real photos and footage, and *Anime / art* for drawings, cartoons and screenshots (on video, the much faster `realesr-animevideov3`).
+  - **Sizes:** 720p, **1080p by default**, 1440p or 4K (on the short side), or 2×, 3× or 4×. **4K is the most FileX makes.** A size past a method's limit (AI 4×, Standard 8×) is made as large as the method allows, with a note.
+  - **In the app:** **Upscale** on the Tools ring for photos and videos. Its window shows the size it will come out before starting, greys out AI with the reason when Real-ESRGAN is missing, and remembers your choices. The card shows the step, frames done and time left, with Cancel and Skip file.
+  - **`filex upscale`** (alias `up`): `--to`, `--scale`, `--method`, `--model`, with a live progress bar showing the step and time left.
+  - **Interactive menu:** *Upscale Photo or Video*.
+  - **Video:** AI upscales frame by frame in small batches streamed into the encoder, so the disk never holds more than one batch. The sound is kept; the picture is H.264 (HEVC past 4K), upright, in MP4 (or MKV/MOV when it was).
+  - **Photos** keep their format, colour profile and transparency.
+  - **The dedicated graphics card is used:** on a laptop with integrated and dedicated graphics, Real-ESRGAN would pick the integrated one, several times slower; FileX picks the dedicated one.
+  - The photo models always run at 4× and are resized to the size chosen: asked for 2× directly, they run dozens of times slower.
+  - A failed Real-ESRGAN batch is retried once with small tiles, which need far less graphics memory; if it still fails, FileX says the card may be busy or out of memory.
+  - A cancelled or failed upscale leaves nothing behind.
+  - **The installer bundles Real-ESRGAN** with its models (about 45 MB) from `C:\Tools\realesrgan` or the `PATH`; `/DRealesrganDir=""` leaves it out.
+  - Real-ESRGAN is listed in `filex encoders`, `filex config check` (with `filex config set realesrgan-path`) and the app's *External programs*.
+  - The self-test checks Standard upscaling, and AI upscaling when Real-ESRGAN is there.
+
 ## [2.2.0](https://github.com/Madhur-Prakash/FileX/compare/v2.1.0...v2.2.0) - 2026-11-29
 
 Edit a PDF's text in place, in its own font, and PowerPoint presentations to PDF and slide images: in the desktop app, the CLI and the interactive menu.

@@ -11,6 +11,7 @@ FileX works without any of these. Each external tool switches on the features li
 - [Installing ffmpeg](#installing-ffmpeg)
 - [Installing LibreOffice](#installing-libreoffice)
 - [Installing ImageMagick](#installing-imagemagick)
+- [Installing Real-ESRGAN](#installing-real-esrgan)
 - [Optional image encoders](#optional-image-encoders)
   - [Checking that FileX found them](#checking-that-filex-found-them)
   - [Bundling them in the Windows installer](#bundling-them-in-the-windows-installer)
@@ -26,6 +27,7 @@ Some FileX features require external tools to be installed separately.
 | ffmpeg (with ffprobe) | Video compression, GIF compression, and video quality checks |
 | LibreOffice | Word / Excel / PowerPoint to PDF, and slide images (when MS Office is not available) |
 | ImageMagick | Image effects (`magick`), combining images (`montage`), favicon generation (`favicon`); in the desktop app, Magick and Sheet |
+| Real-ESRGAN | AI upscaling of photos and videos (`upscale`); bundled in the Windows installer. See [Installing Real-ESRGAN](#installing-real-esrgan) |
 | cjxl / djxl, jpegtran, pngquant | *Optional.* JPEG XL output, lossless JPEG optimisation, and better PNG palettes. See [Optional image encoders](#optional-image-encoders) |
 
 OxiPNG, used for lossless PNG compression, is installed with FileX (the `pyoxipng` package), so it needs nothing extra.
@@ -310,6 +312,48 @@ sudo pacman -S imagemagick
 ```
 
 </details>
+
+---
+
+## Installing Real-ESRGAN
+
+- **Needed for:** **AI** upscaling, in [`filex upscale`](CLI.md#upscale-photos-and-videos) and the desktop app's [Upscale](DESKTOP_APP.md#upscale-bigger-and-sharper). **Standard** upscaling needs nothing.
+- **Already included** in the Windows installer, so an installed FileX needs nothing extra.
+- **What it is:** `realesrgan-ncnn-vulkan`, the portable build of [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3 licence), with its models. About 45 MB.
+- **It needs a graphics card with Vulkan support:** almost any NVIDIA, AMD or Intel card from the last decade, integrated graphics included. Keep the graphics driver up to date.
+
+<details>
+<summary><strong>Windows</strong></summary>
+
+1. Open the [Real-ESRGAN v0.2.5.0 release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0) and download **`realesrgan-ncnn-vulkan-20220424-windows.zip`**.
+2. Extract it to `C:\Tools\realesrgan`, so that `C:\Tools\realesrgan\realesrgan-ncnn-vulkan.exe` exists, with the `models` folder beside it.
+3. That's all: FileX looks in `C:\Tools\realesrgan` itself. The sample images and the demo video in the zip aren't needed.
+
+Elsewhere is fine too: add the folder to your `PATH`, or point FileX at the program:
+
+```bash
+filex config set realesrgan-path "D:\Apps\realesrgan\realesrgan-ncnn-vulkan.exe"
+```
+
+</details>
+
+<details>
+<summary><strong>macOS / Linux</strong></summary>
+
+Download the `macos` or `ubuntu` zip from the same release, extract it, and put the folder on your `PATH`, or run `filex config set realesrgan-path <path to realesrgan-ncnn-vulkan>`. Keep the `models` folder beside the program.
+
+</details>
+
+Check it:
+
+```bash
+filex encoders        # the "Upscaling" line shows where Real-ESRGAN was found
+filex config check    # so does its last line
+```
+
+In the desktop app, Real-ESRGAN is listed under *External programs* in the settings, with *Locate…*.
+
+FileX finds Real-ESRGAN in this order: the path saved with `filex config set realesrgan-path`, the `REALESRGAN_PATH` environment variable, the installed app's own copy, your `PATH`, then `C:\Tools\realesrgan`.
 
 ---
 

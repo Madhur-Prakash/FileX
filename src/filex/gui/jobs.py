@@ -712,6 +712,52 @@ def _montage(sources: list[Path], options: dict, progress: Progress) -> JobResul
     return JobResult(outputs, f"Combined {_plural(count, 'image')} into {where}")
 
 
+# --- upscaling -------------------------------------------------------------------------
+
+
+def _upscale(sources: list[Path], options: dict, progress: Progress) -> JobResult:
+    """Photos and videos made bigger and sharper, each saved beside it as ``<name> Upscaled``."""
+    from ..services import upscale as up
+    from ..services.compression.models import Cancelled, Skipped
+
+    settings = up.UpscaleSettings.from_dict(options.get("settings"))
+    controls: JobControls | None = options.get("controls")
+    check = controls.cancel.check if controls else None
+    status = controls.status if controls else (lambda text: None)
+    outputs: list[Path] = []
+    lines: list[str] = []
+    total = len(sources)
+    for number, source in enumerate(sources):
+        if controls:
+            controls.cancel.next_file()
+        prefix = f"{number + 1} of {total} · {source.name}" if total > 1 else source.name
+
+        def step(done: int, of: int, number: int = number) -> None:
+            progress(number * 1000 + (done * 1000 // of if of else 0), total * 1000)
+
+        target = out.output_path(source, up.output_suffix(source), "Upscaled")
+        try:
+            result = up.upscale(source, target, settings, step, lambda text, p=prefix: status(f"{p} · {text}"), check)
+        except Skipped:
+            lines.append(f"{source.name}: skipped")
+            continue
+        except Cancelled:
+            done = f" {len(outputs)} finished before that." if outputs else ""
+            return JobResult(outputs, f"Cancelled.{done}")
+        except ConvertXError as exc:
+            if total == 1:
+                raise JobError(str(exc)) from exc
+            lines.append(f"{source.name}: {exc}")
+            continue
+        outputs.append(result.output)
+        lines.append(result.message)
+        progress((number + 1) * 1000, total * 1000)
+    if total == 1:
+        return JobResult(outputs, lines[0] if lines else "Nothing was upscaled")
+    return JobResult(outputs, f"Upscaled {len(outputs)} of {total} files" + "".join(
+        "\n" + line for line in lines))
+
+
 _HANDLERS: dict[str, Callable[[list[Path], dict, Progress], JobResult]] = {
     "compress": _compress,
     "combine:pdf": _combine(".pdf"),
@@ -731,7 +777,8 @@ _HANDLERS: dict[str, Callable[[list[Path], dict, Progress], JobResult]] = {
     "folder:merge": _folder_merge,
     "magick": _magick,
     "montage": _montage,
+    "upscale": _upscale,
 }
 
 # Jobs that can run long and stop cleanly: the card gets a Cancel button for these.
-CANCELLABLE = {"compress", "zip", "zip:each"}
+CANCELLABLE = {"compress", "zip", "zip:each", "upscale"}

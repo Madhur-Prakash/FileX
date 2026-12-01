@@ -58,6 +58,7 @@ See [CHANGELOG.md](CHANGELOG.md) for everything that changed.
 | **Zip** | Pack files and whole folders into one `.zip`, and unpack archives |
 | **PDF tools** | Fix text in place in the PDF's own font, merge, split, lock and unlock (`AES-256`), render pages to images |
 | **Image tools** | Remove or change the background, generate a multi-size `.ico` favicon |
+| **Upscale** | Photos and videos to 1080p (default) or up to 4K: AI with Real-ESRGAN, or standard |
 | **Image effects** | 42 `ImageMagick` effects (blur, sepia, sketch, border, drop shadow...), and contact sheets, strips and GIFs from several images |
 | **OCR** | Extract text from images and scanned PDFs with `Tesseract` |
 | **Desktop app** | The `Ctrl`-drag wheel for files and folders, plus editors to crop, annotate, redact and edit metadata |
@@ -191,6 +192,7 @@ filex compress clip.mp4 -o clip_small.mp4
 | `Tesseract` | OCR: extracting text from images and scans | [Installing Tesseract](docs/DEPENDENCIES.md#installing-tesseract) |
 | `ffmpeg` (with `ffprobe`) | Video compression, GIF compression and video quality checks | [Installing ffmpeg](docs/DEPENDENCIES.md#installing-ffmpeg) |
 | `LibreOffice` | Word / Excel / PowerPoint to PDF, when Microsoft Office is not installed | [Installing LibreOffice](docs/DEPENDENCIES.md#installing-libreoffice) |
+| `Real-ESRGAN` | AI upscaling (`filex upscale`); bundled in the Windows installer | [Installing Real-ESRGAN](docs/DEPENDENCIES.md#installing-real-esrgan) |
 | `ImageMagick` | Image effects (`filex magick`), combining images (`filex montage`) and favicons (`filex favicon`) | [Installing ImageMagick](docs/DEPENDENCIES.md#installing-imagemagick) |
 | `cjxl` / `djxl` | `JPEG XL` output, including lossless JPEG recompression | [Optional image encoders](docs/DEPENDENCIES.md#optional-image-encoders) |
 | `jpegtran` | Lossless mode for JPEGs | [Optional image encoders](docs/DEPENDENCIES.md#optional-image-encoders) |
@@ -217,6 +219,7 @@ The full guide for Windows, macOS and Linux is in [Dependencies](docs/DEPENDENCI
 - **Editors are built in:** `Crop`, `Edit`, `Annotate`, `Redact`, `Metadata`, `Add BG` and `Pages`.
 - **`Edit Text` fixes a PDF in place:** click the line, type the fix, and it's written back in the PDF's own font, size and colour. See [Edit Text](docs/DESKTOP_APP.md#edit-text-fix-a-pdf-in-place).
 - **Presentations too.** Drag a `.pptx`, `.ppt` or `.odp` to get a `PDF`, or every slide as a `JPG` or `PNG`.
+- **`Upscale`** makes photos and videos bigger and sharper, to 1080p or up to 4K, with AI (Real-ESRGAN) or the standard method. See [Upscale](docs/DESKTOP_APP.md#upscale-bigger-and-sharper).
 - **`Magick`** applies ImageMagick effects with a live preview. See [Magick](docs/DESKTOP_APP.md#magick-imagemagick-effects).
 - **Everything runs on your computer.** The app watches only the main mouse button, the pointer and `Ctrl`.
 
@@ -257,6 +260,7 @@ filex <command> --help
 | `filex remove-bg` | `rbg` | Remove a photo's background |
 | `filex change-bg` | `cbg` | Replace the background with a solid colour |
 | `filex favicon` | `fav` | Generate a multi-resolution `.ico` |
+| `filex upscale` | `up` | Make a photo or video bigger and sharper: AI or standard, up to 4K |
 | `filex magick` | `mg` | Apply ImageMagick effects to an image |
 | `filex montage` | `mnt` | Combine images into a contact sheet, row, column or GIF |
 | `filex zip` | `z` | Pack files and whole folders into one `.zip`, or one each with `--each` |

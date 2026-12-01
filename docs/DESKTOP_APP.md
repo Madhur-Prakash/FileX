@@ -12,6 +12,7 @@ The tray app with the **Ctrl-drag wheel**: what it offers, its editors, the Comp
 - [Editors](#editors)
 - [Edit Text: fix a PDF in place](#edit-text-fix-a-pdf-in-place)
 - [Folders](#folders)
+- [Upscale: bigger and sharper](#upscale-bigger-and-sharper)
 - [Magick: ImageMagick effects](#magick-imagemagick-effects)
 - [Compressing images and videos](#compressing-images-and-videos)
 - [Where results go](#where-results-go)
@@ -74,12 +75,12 @@ filex-gui
 | File | Convert | Tools |
 |------|---------|-------|
 | PDF | DOCX (formatting kept), JPG, PNG (every page), TXT | Compress, Edit Text, Pages, Split, Watermark, Redact, Metadata, Lock / Unlock |
-| Image (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, ICO) | PNG, JPG, WEBP, HEIC, AVIF, TIFF, BMP, PDF, DOCX, ICO, TXT (OCR) | Compress, Crop, Edit, Annotate, Add BG, Remove BG, New BG, Redact, Metadata, Magick |
+| Image (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, ICO) | PNG, JPG, WEBP, HEIC, AVIF, TIFF, BMP, PDF, DOCX, ICO, TXT (OCR) | Compress, Crop, Edit, Annotate, Add BG, Remove BG, New BG, Redact, Metadata, Magick, Upscale |
 | SVG | PNG, JPG, WEBP, PDF, ICO | - |
 | Word (DOCX, DOC, RTF, ODT) | PDF, TXT | Compress (DOCX) |
 | Excel (XLSX, XLS, XLSM, ODS) | PDF | - |
 | PowerPoint (PPTX, PPT, PPTM, PPSX, PPS, POTX, ODP) | PDF, JPG, PNG (every slide) | - |
-| Video | MP4, GIF, MP3 | Compress, Mute |
+| Video | MP4, GIF, MP3 | Compress, Upscale, Mute |
 | Audio | MP3, WAV, M4A, OGG | - |
 | ZIP | - | Compress, Extract |
 | Text (TXT, MD, CSV, LOG) | PDF, DOCX | - |
@@ -101,6 +102,7 @@ Some options ask one quick question before they run:
 - **Lock / Unlock:** the password.
 - **Split:** how many pages go in each file.
 - **Magick:** which effects to apply. See [Magick](#magick-imagemagick-effects) below.
+- **Upscale:** AI or standard, and how big. See [Upscale](#upscale-bigger-and-sharper) below.
 - **Sheet:** the layout (contact sheet, row, column or animated GIF) and its size.
 - **Watermark:** the text, and how strong it is.
 - **New BG:** the colour to put behind the cut-out subject.
@@ -195,6 +197,36 @@ The same from the command line:
 | PDF | [`filex image-to-pdf Folder/`](CLI.md#image-to-pdf) |
 | MERGE | [`filex merge Folder/`](CLI.md#merge-pdfs) |
 | SHEET | [`filex montage Folder/`](CLI.md#combine-images) |
+
+## Upscale: bigger and sharper
+
+**Upscale** is on the Tools ring for photos (one or several) and videos. It opens a small window:
+
+- **Method:**
+  - **AI · Real-ESRGAN** rebuilds sharp edges and detail on the graphics card.
+  - **Standard** is fast and smooth, but adds no new detail.
+
+  AI is greyed out, with the reason, when Real-ESRGAN isn't installed.
+- **What is it?** (AI only): **Photo** for real photos and footage, **Anime / art** for drawings, cartoons and screenshots. On video, Anime / art is many times faster.
+- **Size:** **720p**, **1080p** (the default), **1440p** or **4K**, measured on the short side, or **2×**, **3×** or **4×**.
+- **Before you start**, it shows the size it will come out, for example `1280 × 720 → 1920 × 1080`, and explains when that is less than asked. For a video it shows the length and number of frames.
+- **Your choices are remembered.**
+
+| | **AI** (Real-ESRGAN) | **Standard** |
+|---|---|---|
+| What it does | A neural network rebuilds sharp edges, texture and detail | Lanczos resampling with a light sharpen |
+| Result | Visibly crisper; faces and fine textures can look a little smooth or "painted" | Bigger and smooth, but no new detail: a soft picture stays soft |
+| Speed | Photos: seconds. Video: every frame is upscaled, so it takes a while | Photos: instant. Video: about as long as compressing it |
+| Needs | [Real-ESRGAN](DEPENDENCIES.md#installing-real-esrgan) and a graphics card with Vulkan (bundled in the installer) | Nothing extra; `ffmpeg` for video |
+
+While it runs, the card shows the step and, for AI video, the frames done and the time left, with **Cancel** (and **Skip file** for several files). Each result is saved beside the original as `<name> Upscaled`.
+
+- **4K is the most FileX makes.** A scale that would go past it stops at 4K.
+- **AI goes up to 4×, Standard up to 8×.** A size past that is made as large as the method allows, with a note.
+- **Photos keep their format, colour profile and transparency. Videos keep their sound.**
+- **FileX picks the graphics card:** on a laptop with both integrated and dedicated graphics, it uses the dedicated one, which is several times faster.
+
+The same from the command line: [`filex upscale`](CLI.md#upscale-photos-and-videos).
 
 ## Magick: ImageMagick effects
 
@@ -321,6 +353,7 @@ Open `FileX.iss` in Inno Setup 7 and choose **Build → Compile**, or run `ISCC 
    - `ffmpeg` (with `ffprobe`) and Tesseract OCR are bundled when they're installed on the machine, so video, audio and OCR work without installing anything else.
    - So are the JPEG XL tools (`cjxl`, `djxl`) and `jpegtran` when they're on the `PATH`.
    - So is ImageMagick, as its whole folder, when `magick.exe` is on the `PATH`. Magick and Sheet then work without installing anything else. On a computer that already has ImageMagick installed, FileX uses that copy and keeps the bundled one as the fallback.
+   - So is Real-ESRGAN, with its models, from `C:\Tools\realesrgan` or the `PATH`. AI upscaling then works without installing anything else.
    - `pngquant` is GPL, so it is never bundled.
 
 Good to know:
@@ -340,6 +373,8 @@ Compiler options (`ISCC /D<name>=<value> FileX.iss`):
 | `/DJxlDir=""` | Don't bundle the JPEG XL tools. |
 | `/DJpegtranExe=""` | Don't bundle jpegtran. |
 | `/DMagickDir=""` | Don't bundle ImageMagick. |
+| `/DRealesrganDir=""` | Don't bundle Real-ESRGAN (the installed app then offers Standard upscaling only). |
+| `/DRealesrganDir="D:\realesrgan"` | Bundle Real-ESRGAN from this folder (the one holding `realesrgan-ncnn-vulkan.exe` and `models`). |
 | `/DMagickDir="C:\Program Files\ImageMagick-7.1.2-Q16-HDRI"` | Bundle ImageMagick from this folder (the one holding `magick.exe`). |
 | `/DFfmpegExe=…`, `/DTesseractDir=…`, `/DJxlDir=…` or `/DJpegtranExe=…` | Bundle a copy from a different location. `JxlDir` is the folder holding `cjxl.exe` and `djxl.exe`. |
 
@@ -374,6 +409,7 @@ The installer bundles ffmpeg, Tesseract, ImageMagick and the background-removal 
 - **JPEG XL, lossless JPEG and pngquant palettes** need their [optional encoders](DEPENDENCIES.md#optional-image-encoders).
 - **Reading text from images and scans** needs Tesseract ([install](DEPENDENCIES.md#installing-tesseract)).
 - **Magick and Sheet** need ImageMagick ([install](DEPENDENCIES.md#installing-imagemagick)).
+- **AI upscaling** needs Real-ESRGAN ([install](DEPENDENCIES.md#installing-real-esrgan)); Standard upscaling needs nothing, and `ffmpeg` for video.
 - **Remove BG and New BG** download their model, about 176 MB, on first use.
 
 **Word, Excel or PowerPoint to PDF** always needs Microsoft Office or LibreOffice on the computer running FileX. So do slide images, which are rendered from that PDF: a one-slide deck gives one image beside it, and a longer one a `<name> Slides` folder.

@@ -172,7 +172,7 @@ class FileXApp(QObject):
         if action.id in jobs.CANCELLABLE:  # long jobs: a status line, Cancel, and Skip file for a batch
             from ..services.compression.models import CancelToken
 
-            controls = jobs.JobControls(CancelToken(), batch=action.id == "compress" and len(files) > 1)
+            controls = jobs.JobControls(CancelToken(), batch=action.id in ("compress", "upscale") and len(files) > 1)
             options["controls"] = controls
         self.runner.submit(_verb(action, files), lambda progress: jobs.run(action.id, files, options, progress),
                            controls)

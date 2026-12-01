@@ -25,6 +25,7 @@ Every `filex` command with its alias and examples, the tool-path settings, and t
   - [Remove background](#remove-background)
   - [Change background color](#change-background-color)
   - [Generate a favicon](#generate-a-favicon)
+  - [Upscale photos and videos](#upscale-photos-and-videos)
   - [Image effects (ImageMagick)](#image-effects-imagemagick)
   - [Combine images](#combine-images)
   - [Zip files and folders](#zip-files-and-folders)
@@ -452,6 +453,55 @@ filex fav logo.png -o favicon.ico
 Progress is reported in two steps: normalizing the source to PNG, then generating the `.ico` - visible as the progress bar fills in the interactive menu, or via `--verbose` on the CLI.
 
 > Requires ImageMagick - see [Installing ImageMagick](DEPENDENCIES.md#installing-imagemagick). Manage its path the same way as ffmpeg/LibreOffice: `filex imagemagick set-path/check/unset-path`.
+
+### Upscale photos and videos
+
+Make a photo or video bigger, and sharper where possible.
+
+```bash
+filex upscale photo.jpg                                  # AI, to 1080p
+filex upscale clip.mp4 --to 4k --model anime             # AI, to 4K, with the fast model
+filex upscale scan.png --scale 3 --method standard -o big.png
+```
+
+Two methods:
+
+| | **AI** (Real-ESRGAN) | **Standard** |
+|---|---|---|
+| What it does | A neural network rebuilds sharp edges, texture and detail | Lanczos resampling with a light sharpen |
+| Result | Visibly crisper; faces and fine textures can look a little smooth or "painted" | Bigger and smooth, but no new detail: a soft picture stays soft |
+| Speed | Photos: seconds. Video: every frame is upscaled, so it takes a while | Photos: instant. Video: about as long as compressing it |
+| Needs | [Real-ESRGAN](DEPENDENCIES.md#installing-real-esrgan) and a graphics card with Vulkan (bundled in the installer) | Nothing extra; `ffmpeg` for video |
+
+| Flag | What it does |
+|------|--------------|
+| `--to 720p\|1080p\|1440p\|4k` | The size to reach, measured on the short side (1080p is 1920 × 1080 for a widescreen picture). Default: `1080p`. |
+| `--scale 2\|3\|4` | Make it 2, 3 or 4 times larger instead. |
+| `--method ai\|standard` | Default: `ai` when Real-ESRGAN is installed, `standard` otherwise. |
+| `--model photo\|anime` | AI only. `photo` for real photos and footage; `anime` for drawings, cartoons and screenshots. On video, `anime` is many times faster. Default: `photo`. |
+| `-o` | The output. Default: `<stem>_upscaled.<ext>` in your **current working directory**. |
+
+How the size is decided:
+
+- **4K is the most FileX makes.** A scale that would go past 4K stops at 4K, and FileX says so.
+- **Each method has a limit:** AI goes up to 4×, Standard up to 8×. A size past the limit is made as large as the method allows, with a note: a 240p clip asked for 1080p with AI comes out 4× larger, at 960p.
+- **Already big enough?** A picture that is already that size or larger is left alone, with the reason.
+
+What you get:
+
+- **Photos keep their format** (JPG stays JPG, PNG stays PNG), their colour profile and their transparency. GIFs and icons become PNG.
+- **Videos keep their sound.** The picture is re-encoded as H.264 (MP4, or MKV and MOV when they were), rotated upright. HDR video comes out in standard range.
+- **A live progress bar** shows how far it is, the current step and the time left: for AI video, frame by frame.
+- **Nothing half-finished is left behind** if it fails or you press `Ctrl+C`.
+
+```
+Upscaling  62%|██████████████████▋           | [01:20<00:49], AI, frame 97–144 of 144 · about 1 min left
+Upscaled clip.mp4 -> clip_upscaled.mp4: 640×360 → 1920×1080 (AI (photo))
+```
+
+> **AI on video takes a while.** Every frame is upscaled. The *photo* model is the sharpest for real footage and the slowest; *anime* is many times faster. A graphics card busy with other work, such as a game or a training job, makes it much slower, and FileX retries a failed batch with less graphics memory before giving up.
+
+Alias: `filex up`.
 
 ### Image effects (ImageMagick)
 
@@ -979,6 +1029,7 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - Remove Background
 - Change Background Color
 - Generate Favicon
+- Upscale Photo or Video (AI or standard, to 1080p by default, 4K at most)
 - Image Effects (the `filex magick` effects, picked from a checklist)
 - Combine Images (contact sheet, row, column or animated GIF)
 - Zip Files or Folders

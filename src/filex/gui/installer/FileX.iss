@@ -5,7 +5,7 @@
 ;   1. installs FileX's Python requirements and PyInstaller into the Python below,
 ;   2. downloads the background-removal model once, so Remove BG works offline,
 ;   3. builds FileX.exe with PyInstaller (FileX.spec) into build\dist\FileX,
-;   4. packs it, with ffmpeg (and ffprobe), Tesseract OCR, ImageMagick and the JPEG XL and
+;   4. packs it, with ffmpeg (and ffprobe), Tesseract OCR, ImageMagick, Real-ESRGAN and the JPEG XL and
 ;      jpegtran tools when they are found on this machine, into FileX-Setup-<version>.exe here.
 ;      pngquant is never bundled: it is GPL. FileX uses it only if the user installs it.
 ; The first compile takes several minutes. Each step writes its output to a log in
@@ -19,6 +19,7 @@
 ;   JxlDir       folder with cjxl.exe and djxl.exe     default: found on PATH (libjxl, BSD)
 ;   JpegtranExe  jpegtran.exe to bundle                 default: found on PATH (libjpeg-turbo)
 ;   MagickDir    ImageMagick folder to bundle ("" = none) default: found on PATH
+;   RealesrganDir Real-ESRGAN folder to bundle ("" = none) default: C:\Tools\realesrgan, or on PATH
 
 ; Python as registered by its installer (PEP 514): never a virtual environment that
 ; happens to be first on PATH. Per-user installs are checked before all-users ones.
@@ -160,6 +161,25 @@
 #if MagickDir != ""
   #pragma message "FileX: bundling ImageMagick from " + MagickDir
 #endif
+; Real-ESRGAN (for AI upscaling) is bundled with its DLLs and its models folder: from
+; C:\Tools\realesrgan, where the docs put it, or wherever it is on PATH. BSD-3 licensed.
+#ifndef RealesrganDir
+  #if FileExists("C:\Tools\realesrgan\realesrgan-ncnn-vulkan.exe")
+    #define RealesrganDir "C:\Tools\realesrgan"
+  #else
+    #expr PathName = "realesrgan-ncnn-vulkan.exe", PathRest = GetEnv("PATH") + ";", PathHit = ""
+    #for {0; PathHit == "" && Len(PathRest) > 0; 0} PathStep
+    #define RealesrganDir PathHit == "" ? "" : ExtractFileDir(PathHit)
+  #endif
+#endif
+#if RealesrganDir != ""
+  #if !DirExists(AddBackslash(RealesrganDir) + "models")
+    #error Real-ESRGAN was found in RealesrganDir, but without its models folder beside it.
+  #endif
+  #pragma message "FileX: bundling Real-ESRGAN from " + RealesrganDir
+#else
+  #pragma warning "Real-ESRGAN not found: the installed FileX will offer only Standard upscaling."
+#endif
 #if JxlDir != ""
   #pragma message "FileX: bundling the JPEG XL tools from " + JxlDir
 #endif
@@ -237,6 +257,11 @@ Source: "{#ExtractFilePath(JpegtranExe)}*.dll"; DestDir: "{app}\tools\jpegtran";
 #if MagickDir != ""
 ; Without its documentation, uninstaller and the ffmpeg.exe some versions carry.
 Source: "{#MagickDir}\*"; DestDir: "{app}\tools\imagemagick"; Excludes: "\www\*,\images\*,unins*,*.pdb,ffmpeg.exe"; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
+#if RealesrganDir != ""
+Source: "{#RealesrganDir}\realesrgan-ncnn-vulkan.exe"; DestDir: "{app}\tools\realesrgan"; Flags: ignoreversion
+Source: "{#RealesrganDir}\*.dll"; DestDir: "{app}\tools\realesrgan"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#RealesrganDir}\models\*"; DestDir: "{app}\tools\realesrgan\models"; Flags: ignoreversion
 #endif
 #if TesseractDir != ""
 Source: "{#TesseractDir}\tesseract.exe"; DestDir: "{app}\tools\tesseract"; Flags: ignoreversion
