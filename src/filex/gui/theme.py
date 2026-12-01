@@ -210,7 +210,9 @@ QPushButton#Chip {{
     min-width: 24px;
 }}
 QPushButton#Chip:checked {{ background: {ACCENT.name()}; color: {ON_ACCENT.name()}; border-color: {ACCENT.name()}; }}
-QPushButton#Chip:disabled {{ background: {RAISED.name()}; color: {BORDER.name()}; text-decoration: line-through; }}
+QPushButton#Chip:disabled {{ background: {RAISED.name()}; color: {TEXT_FAINT.name()}; }}
+QPushButton#Chip[blocked="true"] {{ background: {RAISED.name()}; color: {TEXT_SOFT.name()}; border: 1px dashed {BORDER_STRONG.name()}; }}
+QPushButton#Chip[blocked="true"]:hover {{ background: {RAISED.name()}; }}
 QToolButton {{
     background: transparent;
     border: 1px solid transparent;

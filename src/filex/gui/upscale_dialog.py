@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import QSettings, Qt, QTimer
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (QButtonGroup, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QRadioButton,
-                               QVBoxLayout, QWidget)
+                               QToolTip, QVBoxLayout, QWidget)
 
 from ..exceptions import ConvertXError
 from ..services import upscale as up
@@ -131,11 +131,18 @@ class UpscaleDialog(QDialog):
         kinds = {up.kind_of(path) for path in paths}
         real = "Video" if self.is_video else "Photo"
         self.model = Chips(list(self._models), "Anime / art" if saved.model == up.ANIME else real)
-        for label, kind, other in (("Photo", "image", "videos"), ("Video", "video", "photos")):
+        # The other one stays readable but can't be chosen. It isn't disabled: Qt shows no
+        # tooltip on a disabled button, and the tooltip says why.
+        for label, kind, what in (("Photo", "image", "a video"), ("Video", "video", "a photo")):
             if kind not in kinds:
-                self.model.buttons[label].setEnabled(False)
-                self.model.buttons[label].setToolTip(f"Not for {other}: these files aren't {label.lower()}s")
-                self.model.buttons[label].setCursor(Qt.CursorShape.ForbiddenCursor)
+                button = self.model.buttons[label]
+                why = f"Not available: this is {what}, not {'a photo' if label == 'Photo' else 'a video'}."
+                button.setCheckable(False)
+                button.setProperty("blocked", "true")
+                button.setToolTip(why)
+                button.setCursor(Qt.CursorShape.ForbiddenCursor)
+                button.clicked.connect(lambda _=False, b=button, w=why: QToolTip.showText(
+                    b.mapToGlobal(b.rect().bottomLeft()), w, b))
         self.model_hint = _subtle()
 
         # --- size -------------------------------------------------------------------------------

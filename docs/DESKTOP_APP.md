@@ -210,7 +210,7 @@ The same from the command line:
 - **What is it?** (AI only): **Photo**, **Video** or **Anime / art**.
   - **Photo** for a real photo, **Video** for real camera footage (the sharpest, but slow).
   - **Anime / art** for drawings, cartoons, anime and screen recordings, photo or video. On video it is many times faster.
-  - Only the one that matches the file can be picked: for a photo, *Video* is greyed out, and for a video, *Photo* is.
+  - Only the one that matches the file can be picked: for a photo, *Video* is greyed out, and for a video, *Photo* is. Point at the greyed one to see why.
 - **Size:** **720p**, **1080p** (the default), **1440p** or **4K**, measured on the short side, or **2×**, **3×** or **4×**.
 - **Before you start**, it shows the size it will come out, for example `1280 × 720 → 1920 × 1080`, and explains when that is less than asked. For a video it shows the length and number of frames.
 - **Your choices are remembered.**
