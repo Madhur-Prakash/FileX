@@ -499,15 +499,23 @@ Upscaling  62%|██████████████████▋        
 Upscaled clip.mp4 -> clip_upscaled.mp4: 640×360 → 1920×1080 (AI (photo))
 ```
 
-**How long it takes.** Measured on a laptop RTX 4060, upscaling a 640×480 video:
+**How long it takes.** Measured on a laptop RTX 4060:
 
-| Method and model | To 1080p | To 4K |
-|------------------|----------|-------|
-| AI, *Anime / art* | about 5 frames a second | about 3 frames a second |
-| AI, *Photo* | about 3 frames a second | slower still |
-| Standard | about 110 frames a second | about 30 frames a second |
+| Method and model | 640×480 to 1080p | 1080p to 4K |
+|------------------|------------------|-------------|
+| AI, *Anime / art* | about 5 frames a second | about 1.5 frames a second |
+| AI, *Photo* | about 3 frames a second | about 4 to 5 seconds a frame |
+| Standard | about 110 frames a second | about 18 frames a second |
 
-So a one-minute clip at 30 frames a second (1,800 frames) takes about **6 minutes** to 1080p with *Anime / art*, about **11 minutes** with *Photo*, and **under half a minute** with Standard. A slower graphics card, a bigger video or a busy card takes longer: the progress bar's time left is measured as it goes.
+For a one-minute clip at 30 frames a second (1,800 frames), that is:
+
+| Method and model | 640×480 to 1080p | 1080p to 4K |
+|------------------|------------------|-------------|
+| AI, *Anime / art* | about 6 minutes | about 20 minutes |
+| AI, *Photo* | about 11 minutes | about 2 hours |
+| Standard | under half a minute | under 2 minutes |
+
+A slower graphics card, or one busy with other work, takes longer: the progress bar's time left is measured as it goes. For long or 4K videos, *Anime / art* or Standard are usually the practical choice.
 
 > **AI on video takes a while.** Every frame is upscaled. The *photo* model is the sharpest for real footage and the slowest; *anime* is many times faster. A graphics card busy with other work, such as a game or a training job, makes it much slower, and FileX retries a failed batch with less graphics memory before giving up.
 

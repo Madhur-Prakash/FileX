@@ -19,10 +19,10 @@ Upscale photos and videos, to 1080p by default or up to 4K: with AI (Real-ESRGAN
   - **`filex upscale`** (alias `up`): `--to`, `--scale`, `--method`, `--model`, with a live progress bar showing the step and time left.
   - **Interactive menu:** *Upscale Photo or Video*.
   - **Video:** AI upscales frame by frame in small batches streamed into the encoder, so the disk never holds more than one batch. Every frame, the length and the sound are kept, even when the soundtrack ends slightly before the picture. The picture is H.264 (HEVC past 4K), in MP4 (or MKV/MOV when it was, with their audio as it was); portrait phone videos come out upright.
-  - **Speed,** on a laptop RTX 4060 for a 640×480 video to 1080p: about 5 frames a second with *Anime / art*, 3 with *Photo*, 110 with Standard. The docs give the numbers, and the progress shows the time left.
+  - **Speed,** on a laptop RTX 4060: from 640×480 to 1080p, about 5 frames a second with *Anime / art*, 3 with *Photo*, 110 with Standard; from 1080p to 4K, about 1.5 frames a second with *Anime / art*, 4 to 5 seconds a frame with *Photo*, 18 frames a second with Standard. The docs give the numbers, and the progress shows the time left.
   - **Photos** keep their format, colour profile and transparency.
   - **The dedicated graphics card is used:** on a laptop with integrated and dedicated graphics, Real-ESRGAN would pick the integrated one, several times slower; FileX picks the dedicated one.
-  - The photo models always run at 4× and are resized to the size chosen: asked for 2× directly, they run dozens of times slower.
+  - The photo models always run at 4× and are resized to the size chosen: asked for 2× directly, they run dozens of times slower. On video, when the size is less than 4×, frames are first shrunk to a quarter of it so the model makes that size itself: 1080p to 4K with *Photo* runs four times faster (403 s instead of 1622 s for 90 frames), with no visible difference.
   - A failed Real-ESRGAN batch is retried once with small tiles, which need far less graphics memory; if it still fails, FileX says the card may be busy or out of memory.
   - A cancelled or failed upscale leaves nothing behind.
   - **The models ship with Real-ESRGAN** in the `models` folder beside it (Photo 33 MB, Anime / art 9 MB, the video model 3 × 1.2 MB) and are never downloaded. In the installed app they are in `tools\realesrgan\models` inside the FileX folder.

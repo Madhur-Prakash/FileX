@@ -219,7 +219,7 @@ The same from the command line:
 | Speed | Photos: seconds. Video: every frame is upscaled, so it takes a while | Photos: instant. Video: about as long as compressing it |
 | Needs | [Real-ESRGAN](DEPENDENCIES.md#installing-real-esrgan) and a graphics card with Vulkan (bundled in the installer) | Nothing extra; `ffmpeg` for video |
 
-AI on video takes a while, because every frame is upscaled: a one-minute clip at 30 frames a second takes about 6 minutes to 1080p with *Anime / art* and about 11 with *Photo* on a laptop RTX 4060, against under half a minute with Standard. See [how long it takes](CLI.md#upscale-photos-and-videos).
+AI on video takes a while, because every frame is upscaled. On a laptop RTX 4060, a one-minute clip at 30 frames a second takes about 6 minutes from 640×480 to 1080p with *Anime / art* and about 11 with *Photo*; from 1080p to 4K, about 20 minutes with *Anime / art* and about 2 hours with *Photo*. Standard takes under 2 minutes either way. See [how long it takes](CLI.md#upscale-photos-and-videos).
 
 While it runs, the card shows the step and, for AI video, the frames done and the time left, with **Cancel** (and **Skip file** for several files). Each result is saved beside the original as `<name> Upscaled`.
 

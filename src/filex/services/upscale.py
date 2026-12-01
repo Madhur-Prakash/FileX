@@ -580,11 +580,19 @@ def _ai_video(source, part, info, size, out_size, factor, fps, total, settings, 
     new_w, new_h = out_size
     model = _model_name(settings.model, True, 4)
     step = ai_scale_for(factor, model)
+    shrink = []
+    if step > factor + 1e-6 and model.startswith("realesrgan-x4plus"):
+        # The photo model only works at 4x. Run on full-size frames for a 2x target, it would
+        # make 8K frames from 1080p and throw three quarters of them away: 18 s a frame on a
+        # laptop RTX 4060. Frames are shrunk to a quarter of the target first, so the model
+        # makes the target itself, about four times faster.
+        width, height = max(16, round(new_w / step)), max(16, round(new_h / step))
+        shrink = ["-vf", f"scale={width}:{height}:flags=lanczos"]
     ai_w, ai_h = width * step, height * step
     suffix = part.suffix.lower()
     frame_bytes = width * height * 3
     decoder = subprocess.Popen(
-        [caps.ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(source), "-map", "0:v:0", "-fps_mode",
+        [caps.ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(source), "-map", "0:v:0", *shrink, "-fps_mode",
          "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
     scale = "" if (ai_w, ai_h) == (new_w, new_h) else f"scale={new_w}:{new_h}:flags=lanczos:out_color_matrix=bt709,"

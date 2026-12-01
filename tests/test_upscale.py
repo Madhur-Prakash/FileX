@@ -176,6 +176,14 @@ class AITests(unittest.TestCase):
         self.assertEqual(list(self.tmp.glob("*.part*")), [])
 
     @unittest.skipUnless(FFMPEG, "ffmpeg is not installed")
+    def test_the_photo_model_makes_the_size_asked_for_directly(self) -> None:
+        # 2x with a 4x-only model: frames are shrunk first, so the model makes 320x180 itself
+        source = _clip(self.tmp / "clip.mp4", "160x90", 1)
+        result = up.upscale(source, self.tmp / "big.mp4", up.UpscaleSettings(method=up.AI, model=up.PHOTO, scale=2,
+                                                                                target=None))
+        self.assertEqual(_frames(result.output), (320, 180, _frames(source)[2]))
+
+    @unittest.skipUnless(FFMPEG, "ffmpeg is not installed")
     def test_a_phone_video_comes_out_upright(self) -> None:
         source = _clip(self.tmp / "phone.mov", "320x180", 1, rotation=90)
         result = up.upscale(source, self.tmp / "big.mov", up.UpscaleSettings(method=up.AI, model=up.ANIME, scale=2,
