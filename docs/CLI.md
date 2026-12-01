@@ -478,7 +478,7 @@ Two methods:
 | `--to 720p\|1080p\|1440p\|4k` | The size to reach, measured on the short side (1080p is 1920 × 1080 for a widescreen picture). Default: `1080p`. |
 | `--scale 2\|3\|4` | Make it 2, 3 or 4 times larger instead. |
 | `--method ai\|standard` | Default: `ai` when Real-ESRGAN is installed, `standard` otherwise. |
-| `--model photo\|anime` | AI only. `photo` for real photos and footage; `anime` for drawings, cartoons and screenshots. On video, `anime` is many times faster. Default: `photo`. |
+| `--model photo\|video\|anime` | AI only: what it is. `photo` for a real photo, `video` for real camera footage (the sharpest, but slow), `anime` for drawings, cartoons, anime and screen recordings, photo or video (many times faster on video). `photo` and `video` must match the file: `--model video` on a photo stops with *is a photo, not a video*. Default: `photo` or `video`, whichever the file is. |
 | `-o` | The output. Default: `<stem>_upscaled.<ext>` in your **current working directory**. |
 
 How the size is decided:
@@ -503,8 +503,8 @@ Upscaled clip.mp4 -> clip_upscaled.mp4: 640×360 → 1920×1080 (AI (photo))
 
 | Method and model | 640×480 to 1080p | 1080p to 4K |
 |------------------|------------------|-------------|
-| AI, *Anime / art* | about 5 frames a second | about 1.5 frames a second |
-| AI, *Photo* | about 3 frames a second | about 4 to 5 seconds a frame |
+| AI, *Anime / art* (`--model anime`) | about 5 frames a second | about 1.5 frames a second |
+| AI, *Video* (`--model video`) | about 3 frames a second | about 4 to 5 seconds a frame |
 | Standard | about 110 frames a second | about 18 frames a second |
 
 For a one-minute clip at 30 frames a second (1,800 frames), that is:
@@ -512,7 +512,7 @@ For a one-minute clip at 30 frames a second (1,800 frames), that is:
 | Method and model | 640×480 to 1080p | 1080p to 4K |
 |------------------|------------------|-------------|
 | AI, *Anime / art* | about 6 minutes | about 20 minutes |
-| AI, *Photo* | about 11 minutes | about 2 hours |
+| AI, *Video* | about 11 minutes | about 2 hours |
 | Standard | under half a minute | under 2 minutes |
 
 A slower graphics card, or one busy with other work, takes longer: the progress bar's time left is measured as it goes. For long or 4K videos, *Anime / art* or Standard are usually the practical choice.

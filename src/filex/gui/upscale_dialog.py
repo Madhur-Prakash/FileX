@@ -20,7 +20,9 @@ from .editors.base import Chips, section
 _KEY = "upscale/settings"
 _SIZES = {"720p": (None, 720), "1080p": (None, 1080), "1440p": (None, 1440), "4K": (None, 2160),
           "2×": (2.0, None), "3×": (3.0, None), "4×": (4.0, None)}
-_MODELS = {"Photo": up.PHOTO, "Anime / art": up.ANIME}
+# What it is. Photo and Video are the same model; only the one matching the files can be
+# chosen, so a photo is never called a video. Anime / art suits both.
+_MODELS = {"Photo": up.PHOTO, "Video": up.PHOTO, "Anime / art": up.ANIME}
 
 _STYLE = f"""
 #Choice {{ background: {theme.SURFACE.name()}; border: 1px solid {theme.BORDER.name()}; border-radius: 12px; }}
@@ -125,8 +127,15 @@ class UpscaleDialog(QDialog):
         methods.addWidget(self.standard, 1)
 
         # --- what it is (AI) ---------------------------------------------------------------------
-        current_model = next((label for label, value in _MODELS.items() if value == saved.model), "Photo")
-        self.model = Chips(list(_MODELS), current_model)
+        self._models = _MODELS
+        kinds = {up.kind_of(path) for path in paths}
+        real = "Video" if self.is_video else "Photo"
+        self.model = Chips(list(self._models), "Anime / art" if saved.model == up.ANIME else real)
+        for label, kind, other in (("Photo", "image", "videos"), ("Video", "video", "photos")):
+            if kind not in kinds:
+                self.model.buttons[label].setEnabled(False)
+                self.model.buttons[label].setToolTip(f"Not for {other}: these files aren't {label.lower()}s")
+                self.model.buttons[label].setCursor(Qt.CursorShape.ForbiddenCursor)
         self.model_hint = _subtle()
 
         # --- size -------------------------------------------------------------------------------
@@ -182,7 +191,7 @@ class UpscaleDialog(QDialog):
     def settings(self) -> up.UpscaleSettings:
         scale, target = _SIZES[self.sizes.value() or "1080p"]
         return up.UpscaleSettings(method=up.AI if self.ai.radio.isChecked() else up.STANDARD,
-                                  model=_MODELS[self.model.value() or "Photo"], scale=scale, target=target)
+                                  model=self._models.get(self.model.value(), up.PHOTO), scale=scale, target=target)
 
     def _refresh(self) -> None:
         settings = self.settings()
@@ -190,8 +199,9 @@ class UpscaleDialog(QDialog):
         for widget in (self.model_title, self.model, self.model_hint):
             widget.setVisible(ai)
         if self.is_video:
-            self.model_hint.setText("Photo suits real footage but is slow: every frame takes seconds. Anime / art "
-                                    "is many times faster, and made for video.")
+            self.model_hint.setText("Video is the sharpest for camera footage, but slow: every frame takes "
+                                    "seconds. Anime / art is for cartoons, anime and screen recordings, and many "
+                                    "times faster.")
         else:
             self.model_hint.setText("Photo for real photos; Anime / art for drawings, cartoons and screenshots.")
         self.note.setStyleSheet("")

@@ -137,6 +137,9 @@ class StandardTests(unittest.TestCase):
                                                method="standard", to="720p", scale=None, model="photo"))
         with Image.open(result.output_paths[0]) as made:
             self.assertEqual(made.size, (1280, 720))
+        with self.assertRaisesRegex(ConvertXError, "is a photo, not a video"):  # what it is must match the file
+            run_operation(SimpleNamespace(command="upscale", input=str(source), output=str(self.tmp / "v.png"),
+                                          method="standard", to="720p", scale=None, model="video"))
         with self.assertRaises(ConvertXError):  # a document can't be upscaled
             (self.tmp / "notes.txt").write_text("hi")
             run_operation(SimpleNamespace(command="upscale", input=str(self.tmp / "notes.txt"), output=None,

@@ -391,9 +391,11 @@ def build_parser() -> argparse.ArgumentParser:
     upscale_parser.add_argument("--method", choices=["ai", "standard"],
                                 help="ai: Real-ESRGAN, sharper, needs a graphics card with Vulkan; standard: fast, "
                                      "no new detail (default: ai when Real-ESRGAN is installed)")
-    upscale_parser.add_argument("--model", choices=["photo", "anime"], default="photo",
-                                help="AI only. photo: real photos and footage (slow on video); anime: drawings, "
-                                     "cartoons, screenshots, and much faster on video (default: photo)")
+    upscale_parser.add_argument("--model", choices=["photo", "video", "anime"],
+                                help="AI only: what it is. photo: a real photo; video: real camera footage, the "
+                                     "sharpest, but slow; anime: drawings, cartoons, anime and screen recordings, "
+                                     "photo or video, many times faster on video. photo and video must match the file "
+                                     "(default: photo or video, whichever the file is)")
     upscale_parser.set_defaults(command="upscale")
 
     zip_parser = subparsers.add_parser(

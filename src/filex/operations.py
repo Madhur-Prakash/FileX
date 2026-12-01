@@ -621,7 +621,12 @@ def _upscale(args: SimpleNamespace, on_progress, on_status) -> OperationResult:
             target = None
     elif getattr(args, "scale", None):
         scale, target = float(args.scale), None
-    settings = up.UpscaleSettings(method=method, model=getattr(args, "model", None) or up.PHOTO, scale=scale,
+    # What it is: photo or video (the same model) must match the file; anime suits both.
+    choice = getattr(args, "model", None)
+    kind = "photo" if up.kind_of(source) == "image" else "video"
+    if choice in ("photo", "video") and choice != kind:
+        raise ConvertXError(f"{source.name} is a {kind}, not a {choice}: use --model {kind} or --model anime")
+    settings = up.UpscaleSettings(method=method, model=up.ANIME if choice == "anime" else up.PHOTO, scale=scale,
                                   target=target)
     suffix = up.output_suffix(source)
     output_path = _resolve_output_path(getattr(args, "output", None), Path.cwd() / f"{source.stem}_upscaled{suffix}")

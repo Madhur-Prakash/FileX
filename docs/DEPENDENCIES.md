@@ -324,9 +324,9 @@ sudo pacman -S imagemagick
 
   | Model | File | Size | Used for |
   |-------|------|------|----------|
-  | Photo | `realesrgan-x4plus` | 33 MB | Real photos and footage |
-  | Anime / art | `realesrgan-x4plus-anime` | 9 MB | Drawings, cartoons and screenshots (photos) |
-  | Anime / art, video | `realesr-animevideov3-x2`, `-x3`, `-x4` | 1.2 MB each | Video, much faster |
+  | *Photo* and *Video* | `realesrgan-x4plus` | 33 MB | Real photos and camera footage |
+  | *Anime / art*, photos | `realesrgan-x4plus-anime` | 9 MB | Drawings, cartoons and screenshots |
+  | *Anime / art*, videos | `realesr-animevideov3-x2`, `-x3`, `-x4` | 1.2 MB each | Cartoons, anime and screen recordings; much faster |
 
   | FileX runs from | Program and models |
   |-----------------|--------------------|

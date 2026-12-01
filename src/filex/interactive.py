@@ -757,12 +757,15 @@ def _upscale_interactive() -> int:
             methods = methods[1:]
         method = dict(methods)[select(message="Method:", choices=[name for name, _ in methods],
                                       keybindings=_ESC).execute()]
-        model = up.PHOTO
+        # Only the real choice that matches the file is offered: a photo can't be called a video.
+        model = "video" if kind == "video" else "photo"
         if method == "ai":
-            video_hint = " (slow on video)" if kind == "video" else ""
-            models = [(f"Photo - real photos and footage{video_hint}", up.PHOTO),
-                      ("Anime / art - drawings, cartoons, screenshots" + (" (much faster)" if kind == "video" else ""),
-                       up.ANIME)]
+            if kind == "video":
+                models = [("Video - real camera footage; the sharpest, but slow", "video"),
+                          ("Anime / art - cartoons, anime, screen recordings; many times faster", "anime")]
+            else:
+                models = [("Photo - a real photo", "photo"),
+                          ("Anime / art - drawings, cartoons, screenshots", "anime")]
             model = dict(models)[select(message="What is it?", choices=[name for name, _ in models],
                                         keybindings=_ESC).execute()]
         sizes = [("1080p (recommended)", "1080p"), ("720p", "720p"), ("1440p", "1440p"), ("4K", "4k"),
@@ -776,7 +779,8 @@ def _upscale_interactive() -> int:
     if current and current[0]:
         try:
             width, height, _factor, note = up.plan_size(current[0], current[1], up.UpscaleSettings(
-                method=method, model=model, scale=scale, target=target), video=kind == "video")
+                method=method, model=up.ANIME if model == "anime" else up.PHOTO, scale=scale, target=target),
+                video=kind == "video")
         except ConvertXError as exc:
             console.print(f"[red]{exc}[/red]")
             return 1

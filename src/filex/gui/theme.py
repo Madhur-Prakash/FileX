@@ -210,6 +210,7 @@ QPushButton#Chip {{
     min-width: 24px;
 }}
 QPushButton#Chip:checked {{ background: {ACCENT.name()}; color: {ON_ACCENT.name()}; border-color: {ACCENT.name()}; }}
+QPushButton#Chip:disabled {{ background: {RAISED.name()}; color: {BORDER.name()}; text-decoration: line-through; }}
 QToolButton {{
     background: transparent;
     border: 1px solid transparent;
