@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.3.1](https://github.com/Madhur-Prakash/FileX/compare/v2.3.0...v2.3.1) - 2026-12-02
+
+A small fix to the desktop app: result cards now have a visible close button, and close sooner.
+
+### Changed
+
+- **Result cards close sooner and have a close button.** A finished job's card now closes after 4 seconds instead of 7 (pointing at it still keeps it open), and the **×** in its corner, which showed blank, is visible.
+
 ## [2.3.0](https://github.com/Madhur-Prakash/FileX/compare/v2.2.0...v2.3.0) - 2026-12-01
 
 Upscale photos and videos, to 1080p by default or up to 4K: with AI (Real-ESRGAN, bundled with its models) or the standard method, in the desktop app, the CLI and the interactive menu.

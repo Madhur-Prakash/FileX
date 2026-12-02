@@ -325,7 +325,7 @@ Results are saved next to the original by default, or in a folder you choose in 
 - `Page 001.pdf` becomes `Page 001.docx`, `Page 001 Compressed.pdf`, and so on.
 - If a name is already taken, FileX adds a number: `Page 001 Cropped (2).jpg`.
 
-Each job shows its progress in a card in the bottom-right corner. When it finishes, the card has *Open* and *Show in folder* buttons.
+Each job shows its progress in a card in the bottom-right corner. When it finishes, the card has *Open* and *Show in folder* buttons and closes by itself after 4 seconds; point at it to keep it open, or close it with the **×** in its corner.
 
 ## Settings
 

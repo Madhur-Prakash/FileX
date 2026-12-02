@@ -5,15 +5,15 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPainterPath
+from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget
 
 from . import shell, theme
 
 _WIDTH = 360
 _MARGIN = 16
-_LINGER_MS = 7000
+_LINGER_MS = 4000  # how long a finished card stays; pointing at it keeps it open
 _ZWSP = "​"  # an invisible chance to break a line
 
 
@@ -28,6 +28,40 @@ def _breakable(text: str) -> str:
                               for piece in word.split(_ZWSP))
         words.append(word)
     return " ".join(words)
+
+
+class _CloseButton(QPushButton):
+    """The × in the card's corner, drawn rather than a font glyph: the app's button style
+    (padding, font) left a glyph no room and it showed blank."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setFixedSize(26, 26)
+        self.setToolTip("Close")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setStyleSheet("QPushButton { border: none; background: transparent; padding: 0; }")
+
+    def enterEvent(self, event) -> None:
+        super().enterEvent(event)
+        self.update()
+
+    def leaveEvent(self, event) -> None:
+        super().leaveEvent(event)
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if self.underMouse():
+            circle = QPainterPath()
+            circle.addEllipse(QRectF(self.rect()).adjusted(1, 1, -1, -1))
+            painter.fillPath(circle, theme.HOVER)
+        pen = QPen(theme.TEXT if self.underMouse() else theme.TEXT_SOFT, 1.6)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        c, r = self.width() / 2, 4.5
+        painter.drawLine(QPointF(c - r, c - r), QPointF(c + r, c + r))
+        painter.drawLine(QPointF(c - r, c + r), QPointF(c + r, c - r))
 
 
 class Toast(QWidget):
@@ -50,11 +84,7 @@ class Toast(QWidget):
         self._title = QLabel(_breakable(title))
         self._title.setFont(theme.text_font(10, QFont.Weight.DemiBold))
         self._title.setWordWrap(True)
-        close = QPushButton("\ue711")
-        close.setFont(theme.icon_font(8))
-        close.setFixedSize(24, 24)
-        close.setStyleSheet("QPushButton { border: none; background: transparent; border-radius: 12px; }"
-                            f"QPushButton:hover {{ background: {theme.HOVER.name()}; }}")
+        close = _CloseButton()
         close.clicked.connect(self.dismiss)
         self._message = QLabel()
         self._message.setObjectName("Subtle")
