@@ -9,6 +9,7 @@ The tray app with the **Ctrl-drag wheel**: what it offers, its editors, the Comp
 - [Install](#install)
 - [Using the wheel](#using-the-wheel)
 - [What the wheel offers](#what-the-wheel-offers)
+- [The same from the command line](#the-same-from-the-command-line)
 - [Editors](#editors)
 - [Edit Text: fix a PDF in place](#edit-text-fix-a-pdf-in-place)
 - [Folders](#folders)
@@ -80,9 +81,9 @@ filex-gui
 | PDF | DOCX (formatting kept), JPG, PNG (every page), TXT | Compress, Edit Text, Pages, Split, Watermark, Redact, Metadata, Lock / Unlock |
 | Image (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, ICO) | PNG, JPG, WEBP, HEIC, AVIF, TIFF, BMP, PDF, DOCX, ICO, TXT (OCR) | Compress, Crop, Edit, Annotate, Add BG, Remove BG, New BG, Redact, Metadata, Magick, Upscale |
 | SVG | PNG, JPG, WEBP, PDF, ICO | - |
-| Word (DOCX, DOC, RTF, ODT) | PDF, TXT | Compress (DOCX) |
+| Word (DOCX, DOC, RTF, ODT) | PDF; TXT (DOCX only) | Compress (DOCX) |
 | Excel (XLSX, XLS, XLSM, ODS) | PDF | - |
-| PowerPoint (PPTX, PPT, PPTM, PPSX, PPS, POTX, ODP) | PDF, JPG, PNG (every slide) | - |
+| PowerPoint (PPTX, PPT, PPTM, PPSX, PPSM, PPS, POTX, POT, ODP) | PDF, JPG, PNG (every slide) | - |
 | Video | MP4, GIF, MP3 | Compress, Upscale, Mute |
 | Audio | MP3, WAV, M4A, OGG | - |
 | ZIP | - | Compress, Extract |
@@ -112,6 +113,36 @@ Some options ask one quick question before they run:
 - **Sheet:** the layout (contact sheet, row, column or animated GIF) and its size.
 - **Watermark:** the text, and how strong it is.
 - **New BG:** the colour to put behind the cut-out subject.
+
+## The same from the command line
+
+Everything on the wheel has a `filex` command that does the same, with the same code, so a file made either way comes out the same. Editors that you draw in take positions instead: pixels or percentages for images, points for PDF pages.
+
+| On the wheel | Command |
+|--------------|---------|
+| Any conversion on the Convert ring | [`filex convert FILE --to FORMAT`](CLI.md#convert-files): the same formats as the ring |
+| PDF or PowerPoint to JPG / PNG (every page) | [`filex pdf-to-image --format jpg`](CLI.md#pdf-to-image), [`filex ppt-to-image`](CLI.md#powerpoint-to-images) |
+| Compress | [`filex compress`](CLI.md#compress-a-file) |
+| Edit Text | [`filex pdf-edit`](CLI.md#edit-pdf-text) |
+| Pages | [`filex pages`](CLI.md#organize-pdf-pages) |
+| Split | [`filex split`](CLI.md#split-a-pdf) |
+| Watermark | [`filex watermark`](CLI.md#watermark-a-pdf) |
+| Redact | [`filex redact`](CLI.md#redact) |
+| Metadata | [`filex metadata`](CLI.md#metadata) |
+| Lock / Unlock | [`filex lock`](CLI.md#lock-a-pdf), [`filex unlock`](CLI.md#unlock-a-pdf) |
+| Merge (PDFs, or a folder's) | [`filex merge`](CLI.md#merge-pdfs) |
+| PDF / DOCX from several images, or a folder's | [`filex image-to-pdf`](CLI.md#image-to-pdf), [`filex image-to-docx`](CLI.md#images-to-word) |
+| Crop | [`filex crop`](CLI.md#crop-an-image) |
+| Edit | [`filex edit`](CLI.md#edit-an-image) |
+| Annotate | [`filex annotate`](CLI.md#annotate-an-image) |
+| Add BG | [`filex add-bg`](CLI.md#frame-an-image-on-a-background) |
+| Remove BG / New BG | [`filex remove-bg`](CLI.md#remove-background), [`filex change-bg`](CLI.md#change-background-color) |
+| Magick | [`filex magick`](CLI.md#image-effects-imagemagick) |
+| Sheet | [`filex montage`](CLI.md#combine-images) |
+| Upscale | [`filex upscale`](CLI.md#upscale-photos-and-videos) |
+| Mute | [`filex mute`](CLI.md#mute-a-video) |
+| ZIP / ZIP EACH | [`filex zip`](CLI.md#zip-files-and-folders), `filex zip --each` |
+| Extract (a ZIP) | [`filex unzip`](CLI.md#unzip-an-archive) |
 
 ## Editors
 

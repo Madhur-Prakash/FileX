@@ -164,6 +164,137 @@ def _add_order_options(parser) -> None:
                              "Default: given")
     parser.add_argument("--reverse", action="store_true", help="Turn the order round")
 
+
+def _add_edit_commands(subparsers) -> None:
+    """The desktop app's tools and editors, from the command line."""
+    mute = subparsers.add_parser("mute", aliases=["mu"], help="Remove the sound from a video",
+                                 description="The same video without its sound. The picture is copied, not re-encoded.")
+    mute.add_argument("input", help="Video file")
+    mute.add_argument("-o", "--output", help="Output path (default: <name>_muted.<ext> in the current folder)")
+    mute.set_defaults(command="mute")
+
+    mark = subparsers.add_parser("watermark", aliases=["wm"], help="Stamp text diagonally across every PDF page")
+    mark.add_argument("input", help="PDF file")
+    mark.add_argument("--text", default="CONFIDENTIAL", help="The text (default: CONFIDENTIAL)")
+    mark.add_argument("--opacity", type=int, default=15, metavar="5-60",
+                      help="How strong, in per cent: 5 is faint, 60 is strong (default: 15)")
+    mark.add_argument("-o", "--output", help="Output PDF (default: <name>_watermarked.pdf in the current folder)")
+    mark.set_defaults(command="watermark")
+
+    pages = subparsers.add_parser(
+        "pages", aliases=["pg"], help="Reorder, rotate, delete or extract a PDF's pages",
+        description="Organize a PDF's pages, as Organize Pages does in the desktop app. Page numbers are those of "
+                    "the original: 1,3-5,last. The original is never changed.",
+        epilog="Examples:  filex pages a.pdf --list   |   filex pages a.pdf --order 3,1,2   |   "
+               "filex pages a.pdf --rotate 2:90 --delete 5   |   filex pages a.pdf --extract 1-3 -o first.pdf")
+    pages.add_argument("input", help="PDF file")
+    pages.add_argument("--list", action="store_true", help="Show the pages, their size and rotation, and stop")
+    pages.add_argument("--order", metavar="PAGES", help="The new order, such as 3,1,2; pages not listed follow as they were")
+    pages.add_argument("--rotate", action="append", metavar="PAGES:DEGREES",
+                       help="Turn pages by 90, 180, 270 or -90 degrees, such as 2:90 or 1-3:-90; repeat for more")
+    pages.add_argument("--delete", metavar="PAGES", help="Pages to leave out, such as 4,7-9")
+    pages.add_argument("--extract", metavar="PAGES",
+                       help="Keep only these pages, in this order, as a new PDF (with --rotate if wanted)")
+    pages.add_argument("-o", "--output", help="Output PDF (default: <name>_organized.pdf, or <name>_extract.pdf)")
+    pages.set_defaults(command="pages")
+
+    meta = subparsers.add_parser(
+        "metadata", aliases=["meta"], help="See or remove an image's EXIF, or see or edit a PDF's properties",
+        description="With no options, shows the details. Images: --strip saves a copy without EXIF, GPS, XMP or "
+                    "comments. PDFs: set --title, --author, --subject, --keywords, --creator or --producer, or "
+                    "--clear them all. The original is never changed.")
+    meta.add_argument("input", help="Image or PDF")
+    meta.add_argument("--strip", action="store_true", help="Image: save a copy without its metadata")
+    for name in ("title", "author", "subject", "keywords", "creator", "producer"):
+        meta.add_argument(f"--{name}", help=f"PDF: set the {name}")
+    meta.add_argument("--clear", action="store_true", help="PDF: empty every property (fields you set are kept)")
+    meta.add_argument("-o", "--output", help="Output path (default: <name>_clean.<ext> or <name>_edited.pdf)")
+    meta.set_defaults(command="metadata")
+
+    redact = subparsers.add_parser(
+        "redact", aliases=["rd"], help="Black out, blur or pixelate areas of an image, or remove them from a PDF",
+        description="Images: cover areas in black, pixelated or blurred. PDFs: the text, pictures and drawings under "
+                    "each box are removed from the file, not just covered; --text finds words to remove on every page. "
+                    "Positions are pixels (images) or points (PDFs), or percentages such as 10%.",
+        epilog='Examples:  filex redact id.jpg --box 40,60,300,80 --style blur   |   '
+               'filex redact form.pdf --text "Account number" --box 1:72,700,200,30')
+    redact.add_argument("input", help="Image or PDF")
+    redact.add_argument("--box", action="append", metavar="BOX",
+                        help="Image: x,y,width,height. PDF: PAGES:x,y,width,height, such as 1:72,72,200,40 or "
+                             "1-3:0,0,100%%,10%%. Repeat for more")
+    redact.add_argument("--text", action="append", metavar="WORDS", help="PDF: remove every place these words appear; repeat for more")
+    redact.add_argument("--style", choices=["black", "pixelate", "blur"], default="black",
+                        help="Images only: how to cover (default: black). PDFs are always black")
+    redact.add_argument("-o", "--output", help="Output path (default: <name>_redacted.<ext>)")
+    redact.set_defaults(command="redact")
+
+    crop = subparsers.add_parser("crop", aliases=["cr"], help="Crop an image to a box or an aspect ratio")
+    crop.add_argument("input", help="Image file")
+    crop.add_argument("--box", metavar="x,y,width,height", help="The area to keep, in pixels or percentages")
+    crop.add_argument("--ratio", choices=["1:1", "16:9", "9:16", "4:3", "3:4"],
+                      help="The largest centred area of this shape")
+    crop.add_argument("-o", "--output", help="Output path (default: <name>_cropped.<ext>)")
+    crop.set_defaults(command="crop")
+
+    edit = subparsers.add_parser(
+        "edit", aliases=["ed"], help="Rotate, flip, black and white, brightness, contrast, saturation, sharpness, resize",
+        description="The desktop app's Edit, applied in this order: rotate, flip, the sliders, black and white, resize.")
+    edit.add_argument("input", help="Image file")
+    edit.add_argument("--rotate", type=int, choices=[90, 180, 270, -90], help="Turn clockwise by this many degrees")
+    edit.add_argument("--flip", action="append", choices=["horizontal", "vertical"], help="Mirror; repeat for both")
+    edit.add_argument("--grayscale", action="store_true", help="Black and white")
+    for name in ("brightness", "contrast", "saturation", "sharpness"):
+        edit.add_argument(f"--{name}", type=int, metavar="-100..100", help=f"{name.capitalize()}, from -100 to 100")
+    size = edit.add_mutually_exclusive_group()
+    size.add_argument("--resize", metavar="WxH", help="New size in pixels, such as 1920x1080")
+    size.add_argument("--width", type=int, help="New width; the height follows")
+    size.add_argument("--height", type=int, help="New height; the width follows")
+    edit.add_argument("-o", "--output", help="Output path (default: <name>_edited.<ext>)")
+    edit.set_defaults(command="edit")
+
+    note = subparsers.add_parser(
+        "annotate", aliases=["an"], help="Draw arrows, boxes, ellipses, highlights, lines and text on an image",
+        description="The desktop app's Annotate marks, at given positions (pixels or percentages). Every option can be "
+                    "repeated; one colour and width are used for all marks of a run.",
+        epilog='Example:  filex annotate shot.png --arrow 10%,10%,40%,35% --rect 400,300,200,120 --text "60,80,Look here"')
+    note.add_argument("input", help="Image file")
+    note.add_argument("--arrow", action="append", metavar="x1,y1,x2,y2", help="An arrow pointing at x2,y2")
+    note.add_argument("--line", action="append", metavar="x1,y1,x2,y2", help="A straight pen line")
+    note.add_argument("--highlight", action="append", metavar="x1,y1,x2,y2", help="A see-through highlighter stroke")
+    note.add_argument("--rect", action="append", metavar="x,y,width,height", help="A box outline")
+    note.add_argument("--ellipse", action="append", metavar="x,y,width,height", help="An ellipse outline")
+    note.add_argument("--text", action="append", metavar="x,y,TEXT", help="Text, its baseline starting at x,y")
+    note.add_argument("--color", default="red",
+                      help="red, orange, yellow, green, blue, purple, black, white, or #rrggbb (default: red)")
+    note.add_argument("--width", type=float, help="Stroke width in pixels; text is 6 times taller (default: sized to the image)")
+    note.add_argument("-o", "--output", help="Output path (default: <name>_annotated.<ext>)")
+    note.set_defaults(command="annotate")
+
+    frame = subparsers.add_parser(
+        "add-bg", aliases=["abg"], help="Frame an image on a gradient, colour or picture, with corners and a shadow",
+        description="The desktop app's Add BG. Defaults follow the image's size: padding a tenth of its longest side, "
+                    "corners a 25th of its shortest, a shadow a 60th of its longest. Saved as PNG.")
+    frame.add_argument("input", help="Image file")
+    frame.add_argument("--gradient", type=int, metavar="1-8", help="One of the app's eight gradients (default: 1)")
+    frame.add_argument("--colors", metavar="C1,C2,...", help="Your own gradient, such as #f6d365,#fda085")
+    frame.add_argument("--angle", type=float, default=135.0, help="Gradient direction in degrees (default: 135)")
+    frame.add_argument("--solid", metavar="COLOR", help="A solid colour instead, such as white or #1b1b1f")
+    frame.add_argument("--picture", metavar="PATH", help="A picture instead, filling the background")
+    frame.add_argument("--padding", type=int, help="Space around the image, in pixels")
+    frame.add_argument("--radius", type=int, help="Rounded corners, in pixels (0 for square)")
+    frame.add_argument("--shadow", type=int, help="Shadow softness, in pixels (0 for none)")
+    frame.add_argument("--ratio", choices=["auto", "1:1", "16:9", "4:5", "9:16"], default="auto",
+                       help="Shape of the result (default: auto, just the padding)")
+    frame.add_argument("-o", "--output", help="Output PNG (default: <name>_with_background.png)")
+    frame.set_defaults(command="add-bg")
+
+    docx = subparsers.add_parser("image-to-docx", aliases=["itd"],
+                                 help="Put images, or the images in a folder, into one Word document")
+    docx.add_argument("inputs", nargs="+", help="Image files, or a folder to use the images inside it")
+    docx.add_argument("-o", "--output", help="Output DOCX path, which names the new file")
+    _add_order_options(docx)
+    docx.set_defaults(command="image-to-docx")
+
 def build_parser() -> argparse.ArgumentParser:
     from .services.compression import explain
     from .services.compression.models import Audio, CompressionSettings, Mode
@@ -173,9 +304,20 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="filex", description="Offline document conversion CLI")
     subparsers = parser.add_subparsers(dest="command")
 
-    convert_parser = subparsers.add_parser("convert", aliases=["c"], help="Convert one file to another format")
+    convert_parser = subparsers.add_parser(
+        "convert", aliases=["c"], help="Convert one file to another format",
+        description="Convert a file to another format: the same conversions as the desktop app's Convert ring. "
+                    "PDF to DOCX or TXT; images to PNG, JPG, WEBP, HEIC, AVIF, TIFF, BMP, ICO, PDF, DOCX or TXT (OCR); "
+                    "SVG to PNG, JPG, WEBP, PDF or ICO; Word to PDF (DOCX also to TXT); Excel and PowerPoint to PDF; "
+                    "video to MP4, GIF or MP3; audio to MP3, WAV, M4A or OGG; text (TXT, MD, CSV, LOG) to PDF or DOCX. "
+                    "The format comes from --to, or from -o's extension.",
+        epilog="Examples:  filex convert report.pdf   |   filex convert clip.mov --to gif   |   "
+               "filex convert song.flac --to mp3   |   filex convert notes.md -o notes.docx")
     convert_parser.add_argument("input", help="File to convert")
-    convert_parser.add_argument("-o", "--output", help="Output file path")
+    convert_parser.add_argument("-o", "--output", help="Output file path (its extension can choose the format)")
+    convert_parser.add_argument("--to", metavar="FORMAT",
+                                help="The format to make, such as pdf, docx, png, gif, mp3 (default: PDF to DOCX, "
+                                     "an image, document, deck or text file to PDF, video to MP4, audio to MP3)")
     convert_parser.set_defaults(command="convert")
 
     merge_parser = subparsers.add_parser(
@@ -343,10 +485,13 @@ def build_parser() -> argparse.ArgumentParser:
     image_to_pdf_parser.add_argument("-o", "--output", help="Output PDF path, which names the new file")
     _add_order_options(image_to_pdf_parser)
     image_to_pdf_parser.set_defaults(command="image-to-pdf")
+    _add_edit_commands(subparsers)
 
     pdf_to_image_parser = subparsers.add_parser("pdf-to-image", aliases=["pti"], help="Convert a PDF to image files")
     pdf_to_image_parser.add_argument("input", help="PDF file to render")
     pdf_to_image_parser.add_argument("-o", "--output-dir", help="Directory to write image files")
+    pdf_to_image_parser.add_argument("--format", choices=["png", "jpg"], default="png",
+                                     help="Image format, one file per page (default: png)")
     pdf_to_image_parser.set_defaults(command="pdf-to-image")
 
     img_convert_parser = subparsers.add_parser(
@@ -354,7 +499,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="Convert between image formats (jpg, png, webp, bmp, tiff) and rasterize SVG",
     )
     img_convert_parser.add_argument("input", help="Image or SVG file to convert")
-    img_convert_parser.add_argument("-o", "--output", required=True, help="Output image file path (extension selects the target format)")
+    img_convert_parser.add_argument("-o", "--output", required=True,
+                                    help="Output image file path; the extension selects the format: jpg, png, webp, "
+                                         "bmp, tiff, heic, avif, ico or gif")
     img_convert_parser.add_argument("--scale", type=float, default=2.0, help="Render scale for SVG sources (default: 2.0); ignored for raster sources")
     img_convert_parser.set_defaults(command="img-convert")
 
@@ -738,6 +885,8 @@ _SUBCOMMANDS = {
     "pdf-to-image", "pti", "img-convert", "imgc", "remove-bg", "rbg", "change-bg", "cbg",
     "favicon", "fav", "upscale", "up", "magick", "mg", "montage", "mnt", "zip", "z", "unzip", "uz",
     "lock", "lk", "unlock", "ul", "ocr", "txt",
+    "mute", "mu", "watermark", "wm", "pages", "pg", "metadata", "meta", "redact", "rd", "crop", "cr",
+    "edit", "ed", "annotate", "an", "add-bg", "abg", "image-to-docx", "itd",
     "config", "cfg", "tesseract", "ffmpeg", "libreoffice", "imagemagick", "encoders", "enc",
 }
 
@@ -928,11 +1077,15 @@ def app(argv: Sequence[str] | None = None) -> int:
     if args.command == "compress":  # the measured result, like the app's results window
         print(result.message)
         print(f"File saved to {result.output_paths[0]}")
-    elif args.command in ("zip", "magick", "montage", "pdf-edit", "upscale", "merge", "image-to-pdf"):
+    elif args.command in ("zip", "magick", "montage", "pdf-edit", "upscale", "merge", "image-to-pdf", "convert",
+                          "mute", "watermark", "pages", "metadata", "redact", "crop", "edit", "annotate", "add-bg",
+                          "image-to-docx") and len(result.output_paths) <= 1:
         # what was done (for merge, the order the files went in), then where it is
         print(result.message)
         if len(result.output_paths) == 1:
             print(f"File saved to {result.output_paths[0]}")
+        elif not result.output_paths:  # shown, not saved: metadata, pages --list
+            pass
         else:  # zip --each
             print(f"Files saved to {result.output_paths[0].parent}")
     elif args.command == "unzip":

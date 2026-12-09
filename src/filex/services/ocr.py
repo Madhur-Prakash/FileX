@@ -1,4 +1,4 @@
-"""OCR helpers for future image-based conversions."""
+"""OCR: reading text from images, and from scanned PDFs page by page."""
 
 from __future__ import annotations
 
@@ -63,3 +63,25 @@ def extract_text_from_image(image_path: Path, tesseract_path: str | None = None)
 
     configure_tesseract(explicit_path=tesseract_path)
     return pytesseract.image_to_string(Image.open(image_path))
+
+
+def ocr_pdf(source: Path, progress=None, tesseract_path: str | None = None) -> str:
+    """Read a scanned PDF, which has no text layer, by OCR on each page's image."""
+    from ..exceptions import ConvertXError
+
+    if resolve_tesseract_path(tesseract_path) is None:
+        raise ConvertXError("This PDF has no text layer, and reading scans needs Tesseract OCR")
+    import pymupdf
+    import pytesseract
+    from PIL import Image
+
+    configure_tesseract(explicit_path=tesseract_path)
+    pages = []
+    with pymupdf.open(source) as doc:
+        for index, page in enumerate(doc):
+            pixmap = page.get_pixmap(dpi=300, alpha=False)
+            image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
+            pages.append(pytesseract.image_to_string(image).strip())
+            if progress:
+                progress(index + 1, len(doc))
+    return "\n\n".join(pages).strip()

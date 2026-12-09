@@ -6,24 +6,18 @@ files (see ``paths``) and returns them with a one-line summary.
 
 from __future__ import annotations
 
-import re
-import subprocess
-import threading
-from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Callable
 
 from ..exceptions import ConvertXError
-from ..utils import NO_WINDOW, human_size
+from ..utils import human_size
 from . import paths as out
-from .catalog import file_kind
+from ..services.kinds import file_kind
 
 Progress = Callable[[int, int], None]
 
-# pdf2docx swaps the root logger while it runs, so conversions must not overlap.
-_PDF_TO_DOCX = threading.Lock()
 
 
 @dataclass(slots=True)
@@ -85,236 +79,19 @@ def _convert_each(sources: list[Path], suffix: str, progress: Progress) -> JobRe
 
 
 def _convert(source: Path, suffix: str, progress: Progress) -> list[Path]:
+    """The Convert ring: the same conversions as ``filex convert`` (services.convert_any),
+    saved beside the original, or in the chosen folder."""
+    from ..services.convert_any import convert_to
+
     kind = file_kind(source)
-    if kind == "pdf":
-        return _from_pdf(source, suffix, progress)
-    if kind == "image":
-        return [_from_image(source, suffix)]
-    if kind == "svg":
-        return [_from_svg(source, suffix)]
-    if kind in ("word", "excel"):
-        return [_from_office(source, suffix)]
-    if kind == "presentation":
-        return _from_presentation(source, suffix, progress)
-    if kind in ("video", "audio"):
-        return [_from_media(source, suffix, progress)]
-    if kind == "text":
-        return [_from_text(source, suffix)]
-    raise JobError(f"Cannot convert {source.name} to {suffix.lstrip('.').upper()}")
-
-
-def _from_pdf(source: Path, suffix: str, progress: Progress) -> list[Path]:
-    from ..services import pdf_edit
-
-    if suffix == ".docx":
-        from ..services.pdf_to_word import pdf_to_docx
-
-        target = out.output_path(source, ".docx")
-        with _PDF_TO_DOCX:
-            pdf_to_docx(source, target, on_progress=progress)
-        return [target]
-    if suffix in (".jpg", ".png"):
-        if pdf_edit.page_count(source) == 1:
-            target = out.output_path(source, suffix)
-            return pdf_edit.pages_to_images(source, target.parent, suffix, on_progress=progress,
-                                            name=lambda index: target.stem)
-        folder = out.output_dir(source, "Pages")
-        return pdf_edit.pages_to_images(source, folder, suffix, on_progress=progress,
-                                        name=lambda index: f"{source.stem} {index + 1:03d}")
-    if suffix == ".txt":
-        text = pdf_edit.extract_text(source)
-        if not text:
-            text = _ocr_pdf(source, progress)
-        target = out.output_path(source, ".txt")
-        target.write_text(text + "\n", encoding="utf-8")
-        return [target]
-    raise JobError(f"Cannot convert a PDF to {suffix}")
-
-
-def _ocr_pdf(source: Path, progress: Progress) -> str:
-    """Scanned PDFs have no text layer: read the page images instead, if Tesseract is there."""
-    from .catalog import has_tesseract
-
-    if not has_tesseract():
-        raise JobError("This PDF has no text layer, and reading scans needs Tesseract OCR")
-    import pymupdf
-    from PIL import Image
-
-    from ..services.ocr import configure_tesseract
-
-    import pytesseract
-
-    configure_tesseract()
-    pages = []
-    with pymupdf.open(source) as doc:
-        for index, page in enumerate(doc):
-            pixmap = page.get_pixmap(dpi=300, alpha=False)
-            image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
-            pages.append(pytesseract.image_to_string(image).strip())
-            progress(index + 1, len(doc))
-    return "\n\n".join(pages).strip()
-
-
-def _from_image(source: Path, suffix: str) -> Path:
-    from ..services.image_edit import convert_file
-
-    target = out.output_path(source, suffix)
-    if suffix == ".pdf":
-        from ..services.image_tools import images_to_pdf
-
-        images_to_pdf([source], target)
-    elif suffix == ".docx":
-        from ..services.image_tools import images_to_docx
-
-        images_to_docx([source], target)
-    elif suffix == ".txt":
-        from ..services.ocr import extract_text_from_image
-
-        target.write_text(extract_text_from_image(source).strip() + "\n", encoding="utf-8")
-    else:
-        convert_file(source, target)
-    return target
-
-
-def _from_svg(source: Path, suffix: str) -> Path:
-    target = out.output_path(source, suffix)
-    if suffix == ".pdf":
-        import pymupdf
-
-        with pymupdf.open(source) as svg:
-            pdf = pymupdf.open("pdf", svg.convert_to_pdf())
-            pdf.save(target)
-            pdf.close()
-        return target
-    from ..services.image_edit import save_image
-    from ..services.image_tools import _rasterize_svg
-
-    save_image(_rasterize_svg(source, 4.0 if suffix == ".ico" else 2.0), target)
-    return target
-
-
-def _from_office(source: Path, suffix: str) -> Path:
-    target = out.output_path(source, suffix)
-    if suffix == ".txt":
-        from docx import Document
-
-        text = "\n".join(paragraph.text for paragraph in Document(str(source)).paragraphs)
-        target.write_text(text + "\n", encoding="utf-8")
-        return target
-    from ..operations import _convert_with_libreoffice
-
-    with _com_apartment():
-        _convert_with_libreoffice(source, target)
-    return target
-
-
-def _from_presentation(source: Path, suffix: str, progress: Progress) -> list[Path]:
-    """A deck to PDF, or every slide to an image. Like a PDF's pages, a one-slide deck gives
-    one image beside it, and a longer one a folder of them."""
-    import tempfile
-
-    from ..services import pdf_edit
-    from ..services.presentation_tools import presentation_to_pdf
-
-    if suffix == ".pdf":
-        target = out.output_path(source, ".pdf")
-        with _com_apartment():
-            presentation_to_pdf(source, target)
-        return [target]
-    if suffix not in (".jpg", ".png"):
-        raise JobError(f"Cannot convert a presentation to {suffix.lstrip('.').upper()}")
-    with tempfile.TemporaryDirectory(prefix="filex-slides-") as scratch:
-        pdf = Path(scratch) / "slides.pdf"
-        progress(0, 1)
-        with _com_apartment():
-            presentation_to_pdf(source, pdf)
-        if pdf_edit.page_count(pdf) == 1:
-            target = out.output_path(source, suffix)
-            return pdf_edit.pages_to_images(pdf, target.parent, suffix, dpi=150, on_progress=progress,
-                                            name=lambda index: target.stem)
-        folder = out.output_dir(source, "Slides")
-        folder.mkdir(parents=True)
-        return pdf_edit.pages_to_images(pdf, folder, suffix, dpi=150, on_progress=progress,
-                                        name=lambda index: f"{source.stem} {index + 1:03d}")
-
-
-@contextmanager
-def _com_apartment():
-    """Word/Excel automation runs on a worker thread, which needs COM set up first."""
-    try:
-        import pythoncom
-    except ImportError:
-        yield
-        return
-    pythoncom.CoInitialize()
-    try:
-        yield
-    finally:
-        pythoncom.CoUninitialize()
-
-
-def _from_text(source: Path, suffix: str) -> Path:
-    target = out.output_path(source, suffix)
-    if suffix == ".pdf":
-        from ..services.pdf_edit import text_to_pdf
-
-        text_to_pdf(source, target)
-    else:
-        from docx import Document
-
-        document = Document()
-        for line in source.read_text(encoding="utf-8", errors="replace").splitlines():
-            document.add_paragraph(line)
-        document.save(str(target))
-    return target
-
-
-# --- audio and video (ffmpeg) -------------------------------------------------------
-
-_MEDIA_ARGS = {
-    ".mp4": ["-c:v", "libx264", "-preset", "medium", "-crf", "23", "-pix_fmt", "yuv420p",
-             "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart"],
-    ".gif": ["-t", "15", "-vf", "fps=12,scale='min(640,iw)':-2:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse",
-             "-loop", "0"],
-    ".mp3": ["-vn", "-c:a", "libmp3lame", "-q:a", "2"],
-    ".wav": ["-vn", "-c:a", "pcm_s16le"],
-    ".m4a": ["-vn", "-c:a", "aac", "-b:a", "192k"],
-    ".ogg": ["-vn", "-c:a", "libvorbis", "-q:a", "5"],
-}
-
-
-def _from_media(source: Path, suffix: str, progress: Progress) -> Path:
-    if suffix not in _MEDIA_ARGS:
-        raise JobError(f"Cannot convert {source.name} to {suffix.lstrip('.').upper()}")
-    target = out.output_path(source, suffix)
-    ffmpeg(source, target, _MEDIA_ARGS[suffix], progress)
-    return target
+    folder = out.output_dir(source, "Slides" if kind == "presentation" else "Pages")         if kind in ("pdf", "presentation") and suffix in (".jpg", ".png") else None
+    return convert_to(source, out.output_path(source, suffix), folder, progress)
 
 
 def ffmpeg(source: Path, target: Path, args: list[str], progress: Progress) -> None:
-    from ..services.video_tools import _find_ffmpeg, _probe_video_info
+    from ..services.media_tools import run_ffmpeg
 
-    try:
-        binary = _find_ffmpeg()
-    except FileNotFoundError as exc:
-        raise JobError(str(exc)) from exc
-    duration_ms = _probe_video_info(source, binary)[0]
-    command = [binary, "-y", "-i", str(source), *args, "-progress", "pipe:1", "-nostats", str(target)]
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                               creationflags=NO_WINDOW)
-    errors: list[str] = []
-    reader = threading.Thread(target=lambda: errors.extend(process.stderr), daemon=True)
-    reader.start()
-    for line in process.stdout:
-        match = re.match(r"out_time_ms=(\d+)", line)
-        if match and duration_ms:
-            progress(min(int(match.group(1)) // 1000, duration_ms), duration_ms)
-    process.wait()
-    reader.join(timeout=2)
-    if process.returncode:
-        target.unlink(missing_ok=True)
-        detail = next((e.strip() for e in reversed(errors) if e.strip()), "ffmpeg failed")
-        raise JobError(f"ffmpeg could not convert {source.name}: {detail}")
+    run_ffmpeg(source, target, args, progress)
 
 
 # --- tools -----------------------------------------------------------------------
@@ -550,8 +327,10 @@ def _readable_image(source: Path) -> Path:
 
 def _mute(sources: list[Path], options: dict, progress: Progress) -> JobResult:
     def work(source: Path, step: Progress) -> list[Path]:
+        from ..services.media_tools import mute
+
         target = out.output_path(source, source.suffix, "Muted")
-        ffmpeg(source, target, ["-c:v", "copy", "-an"], step)
+        mute(source, target, step)
         return [target]
 
     outputs = _each(sources, progress, work)

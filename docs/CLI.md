@@ -21,6 +21,7 @@ Every `filex` command with its alias and examples, the tool-path settings, and t
   - [PowerPoint to PDF](#powerpoint-to-pdf)
   - [PowerPoint to images](#powerpoint-to-images)
   - [Image to PDF](#image-to-pdf)
+  - [Images to Word](#images-to-word)
   - [Image format conversion](#image-format-conversion)
   - [Remove background](#remove-background)
   - [Change background color](#change-background-color)
@@ -34,6 +35,15 @@ Every `filex` command with its alias and examples, the tool-path settings, and t
   - [Lock a PDF](#lock-a-pdf)
   - [Unlock a PDF](#unlock-a-pdf)
   - [OCR text extraction](#ocr-text-extraction)
+  - [Organize PDF pages](#organize-pdf-pages)
+  - [Watermark a PDF](#watermark-a-pdf)
+  - [Redact](#redact)
+  - [Metadata](#metadata)
+  - [Crop an image](#crop-an-image)
+  - [Edit an image](#edit-an-image)
+  - [Annotate an image](#annotate-an-image)
+  - [Frame an image on a background](#frame-an-image-on-a-background)
+  - [Mute a video](#mute-a-video)
   - [Tesseract path configuration](#tesseract-path-configuration)
   - [ffmpeg path configuration](#ffmpeg-path-configuration)
   - [LibreOffice path configuration](#libreoffice-path-configuration)
@@ -72,16 +82,20 @@ filex --verbose convert report.pdf
 | Format | Extensions |
 |--------|------------|
 | PDF | `.pdf` |
-| Word | `.docx` |
-| Excel | `.xlsx` `.xls` `.xlsm` |
+| Word | `.docx` `.doc` `.rtf` `.odt` |
+| Excel | `.xlsx` `.xls` `.xlsm` `.ods` |
 | PowerPoint | `.pptx` `.ppt` `.pptm` `.ppsx` `.pps` `.ppsm` `.potx` `.pot` `.odp` (to PDF or slide images) |
-| Image | `.jpg` `.jpeg` `.png` `.bmp` `.tiff` `.tif` `.webp` |
-| SVG | `.svg` (rasterizes to an image format only) |
+| Image | `.jpg` `.jpeg` `.png` `.webp` `.heic` `.heif` `.avif` `.bmp` `.tiff` `.tif` `.gif` `.ico` |
+| SVG | `.svg` (rasterizes to an image format, or to PDF) |
 | Video | `.mp4` `.mov` `.avi` `.mkv` `.webm` `.m4v` `.flv` `.wmv` |
+| Audio | `.mp3` `.wav` `.m4a` `.aac` `.flac` `.ogg` `.wma` |
+| Text | `.txt` `.md` `.csv` `.log` |
 | Archive | `.zip` (compress, unzip) |
-| Folder | any folder (`filex zip`, `filex montage`) |
+| Folder | any folder (`filex zip`, `filex merge`, `filex image-to-pdf`, `filex image-to-docx`, `filex montage`) |
 
-`filex compress` also takes `.gif`, `.ico`, `.avif`, and `.heic` / `.heif` images. HEIC needs `pillow-heif`, which the `gui` extra installs.
+HEIC needs `pillow-heif`, which the `gui` extra installs. Video and audio need [ffmpeg](DEPENDENCIES.md#installing-ffmpeg).
+
+**The command line and the desktop app offer the same things.** Every option on the app's wheel has a command, and `filex convert` offers exactly the formats of the wheel's Convert ring: see [the same from the command line](DESKTOP_APP.md#the-same-from-the-command-line).
 
 ## Command Reference
 
@@ -90,9 +104,17 @@ filex --verbose convert report.pdf
 ```bash
 filex convert input.pdf -o output.docx
 filex convert image.png -o image.pdf
+filex convert clip.mov --to gif
+filex convert song.flac --to mp3
+filex convert notes.md --to docx
 ```
 
-If `-o` is omitted, the output file is saved in your **current working directory** with the same stem as the input (e.g. `input.docx`).
+**`filex convert` makes the same files as the desktop app's Convert ring:** the same formats, through the same code.
+
+- **The format** comes from `--to` (`pdf`, `docx`, `png`, `gif`, `mp3`…) or from the extension of `-o`. If both are given they must agree.
+- **Without either,** a PDF becomes DOCX; an image, Word or Excel file, presentation or text file becomes PDF; a video becomes MP4; audio becomes MP3. A file already in that format (an MP4, an MP3) or an SVG must be told which format to become.
+- **If `-o` is omitted,** the output is saved in your **current working directory** with the same stem as the input (e.g. `input.docx`).
+- **A format the file doesn't convert to** stops with the list of those it does.
 
 Alias:
 
@@ -104,11 +126,17 @@ Supported conversions:
 
 | Input | Output |
 |-------|--------|
-| PDF | DOCX, Image (PNG per page) |
-| Image (JPG, PNG, BMP, TIFF, WebP) | PDF, DOCX, another image format |
-| SVG (`.svg`) | Image (JPG, PNG, WebP, BMP, TIFF) - rasterized |
-| DOCX (`.docx`) | PDF |
-| Excel (`.xlsx` `.xls` `.xlsm`) | PDF |
+| PDF | DOCX (formatting kept), TXT (the text layer, or OCR for a scan). JPG or PNG pages: [`filex pdf-to-image`](#pdf-to-image) |
+| Image (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, ICO) | PNG, JPG, WEBP, HEIC, AVIF, TIFF, BMP, ICO, PDF, DOCX, TXT (OCR) |
+| SVG | PNG, JPG, WEBP, ICO (rasterized), PDF (vector) |
+| Word (DOCX, DOC, RTF, ODT) | PDF; TXT (DOCX only) |
+| Excel (XLSX, XLS, XLSM, ODS) | PDF |
+| PowerPoint | PDF. Slide images: [`filex ppt-to-image`](#powerpoint-to-images) |
+| Video (MP4, MOV, MKV, WEBM, AVI…) | MP4 (H.264), GIF (the first 15 seconds, 12 frames a second, up to 640 px wide), MP3 |
+| Audio (MP3, WAV, M4A, AAC, FLAC, OGG, WMA) | MP3, WAV, M4A, OGG |
+| Text (TXT, MD, CSV, LOG) | PDF (A4 pages), DOCX (a paragraph per line) |
+
+Word, Excel and PowerPoint need Microsoft Office or [LibreOffice](DEPENDENCIES.md#installing-libreoffice); video and audio need [ffmpeg](DEPENDENCIES.md#installing-ffmpeg); TXT from an image or scan needs [Tesseract](DEPENDENCIES.md#installing-tesseract).
 
 **PDF → DOCX keeps the PDF's formatting.** Each page is rebuilt as editable Word content:
 
@@ -125,14 +153,21 @@ What to expect:
 - **Scanned PDFs** have no text layer, so their pages come across as images. Use `filex ocr` if you need their text.
 - **Lines drawn on a form** (blanks to write on) are not carried over; the labels are.
 
-In the interactive menu the format is detected automatically and you choose the target from a list. On the CLI the output format is inferred from the `-o` extension:
+In the interactive menu the format is detected automatically and you choose the target from a list of the formats above. More examples:
 
 ```bash
 # PDF → DOCX
 filex convert report.pdf -o report.docx
 
-# PDF → TXT  (use the ocr command, not convert)
-filex ocr report.pdf --mode pdf -o report.txt
+# PDF → TXT  (a scan is read with OCR)
+filex convert report.pdf --to txt
+
+# Video → GIF, audio → WAV
+filex convert clip.mp4 --to gif
+filex convert voice.m4a -o voice.wav
+
+# Markdown → Word
+filex convert notes.md --to docx
 
 # Image → PDF
 filex convert scan.png -o scan.pdf
@@ -383,9 +418,23 @@ Alias:
 filex itp page1.png page2.jpg -o images.pdf
 ```
 
+### Images to Word
+
+```bash
+filex image-to-docx page1.png page2.jpg -o pages.docx
+filex image-to-docx Scans/ --sort name -o scans.docx
+```
+
+- **One Word document, one image per page,** like the desktop app's DOCX for several images.
+- **The order** is as written, or `--sort name|date|size` and `--reverse`, as for [merge](#merge-pdfs). FileX prints the order it used.
+- **A folder** stands for the images directly inside it, in natural name order.
+- **`-o` names the file.** Without it, `<first image>.docx` (or `<folder>.docx`) in your **current working directory**.
+
+Alias: `filex itd`.
+
 ### Image format conversion
 
-Convert between image formats (JPG, PNG, WebP, BMP, TIFF) and rasterize SVG files to any of those formats.
+Convert between image formats (JPG, PNG, WEBP, BMP, TIFF, HEIC, AVIF, ICO, GIF) and rasterize SVG files to any of those formats. HEIC, AVIF, ICO and GIF are written the way the desktop app writes them (an ICO with every size from 16 to 256 px).
 
 ```bash
 filex img-convert photo.jpg -o photo.png
@@ -736,9 +785,10 @@ Alias: `filex uz`.
 
 ```bash
 filex pdf-to-image report.pdf -o report_images/
+filex pdf-to-image report.pdf --format jpg
 ```
 
-If `-o` is omitted, a folder named `<stem>_images/` is created in your **current working directory**. Files inside are named `<stem>_page_001.png`, `<stem>_page_002.png`, …. The CLI prints the summary and the output directory:
+If `-o` is omitted, a folder named `<stem>_images/` is created in your **current working directory**. Files inside are named `<stem>_page_001.png`, `<stem>_page_002.png`, …. **`--format png|jpg`** chooses the image format (default `png`). The CLI prints the summary and the output directory:
 
 ```
 Rendered 3 image(s)
@@ -786,6 +836,8 @@ filex ul report_locked.pdf --password secret -o report_unlocked.pdf
 Extract text from an image or PDF and save it to a `.txt` file.
 
 If `-o` is omitted, the `.txt` file is saved as `<stem>.txt` in your **current working directory**.
+
+**A scanned PDF**, which has no text layer, is read page by page with OCR, as the desktop app does (it needs Tesseract).
 
 **Basic usage** - auto-detects whether the input is an image or PDF:
 
@@ -835,6 +887,175 @@ filex ocr <input> --tesseract-path <path> -o <output>
 # eg: filex ocr scan.png --tesseract-path "C:\Program Files\Tesseract-OCR\tesseract.exe" -o scan.txt
 # eg: filex ocr scan.png --tesseract-path "D:\tools\tesseract\tesseract.exe" -o scan.txt
 ```
+
+### Organize PDF pages
+
+The desktop app's **Organize Pages**, from the command line: reorder, rotate, delete or extract pages.
+
+```bash
+filex pages report.pdf --list                          # the pages, their size and rotation
+filex pages report.pdf --order 3,1,2                   # 3, 1, 2, then the rest as they were
+filex pages report.pdf --rotate 2:90 --rotate 5-6:-90  # turn pages
+filex pages report.pdf --delete 4,7-9
+filex pages report.pdf --extract 1-3,last -o first.pdf # a new PDF of just these pages
+```
+
+| Option | What it does |
+|--------|--------------|
+| `--list` | Shows each page's size (points and millimetres) and rotation, and changes nothing. |
+| `--order PAGES` | The new order. Pages not listed follow, in their old order. |
+| `--rotate PAGES:DEGREES` | Turns pages by `90`, `180`, `270` or `-90`. Repeat for different pages; `:90` alone turns every page. |
+| `--delete PAGES` | Leaves pages out. At least one page must stay. |
+| `--extract PAGES` | Keeps only these pages, in this order (with `--rotate` if you like). Not with `--order` or `--delete`. |
+| `-o` | The new PDF. Default: `<name>_organized.pdf`, or `<name>_extract.pdf`, in your **current working directory**. |
+
+- **Page numbers are those of the original PDF**, from 1. Ranges (`3-5`, or `5-3` for backwards) and `last` work everywhere.
+- **The original is never changed.** FileX prints the new order, such as `Saved 3 of 4 pages, in this order: 3, 1, 2`.
+
+Alias: `filex pg`.
+
+### Watermark a PDF
+
+```bash
+filex watermark report.pdf                       # CONFIDENTIAL, 15% strength
+filex watermark report.pdf --text DRAFT --opacity 30
+```
+
+- **The text is stamped diagonally across every page**, in grey, as the desktop app's Watermark does.
+- **`--opacity 5-60`** is the strength in per cent (default `15`); **`--text`** defaults to `CONFIDENTIAL`.
+- **`-o`** names the result; default `<name>_watermarked.pdf` in your **current working directory**.
+
+Alias: `filex wm`.
+
+### Redact
+
+Hide parts of an image, or remove parts of a PDF for good, as the desktop app's **Redact** does.
+
+```bash
+filex redact id-card.jpg --box 40,60,300,80 --style blur
+filex redact photo.png --box 10%,80%,30%,15% --box 600,40,120,120
+filex redact statement.pdf --text "Account number" --text 12345678
+filex redact form.pdf --box 1:72,700,200,30 --box 2-3:0,0,100%,10%
+```
+
+| Option | Images | PDFs |
+|--------|--------|------|
+| `--box` | `x,y,width,height` in pixels | `PAGES:x,y,width,height` in points (72 to an inch), on those pages |
+| `--text WORDS` | - | Every place the words appear, on every page |
+| `--style` | `black` (default), `pixelate` or `blur` | Always black |
+
+- **Any number can be a percentage** of the picture or page: `0,0,100%,10%` is the top tenth. Repeat `--box` and `--text` for more.
+- **On a PDF, what is under each box is removed from the file**, the text, pictures and drawings, not just covered. FileX says how many places matched `--text`, and stops if nothing did.
+- **`-o`** names the result; default `<name>_redacted.<ext>` in your **current working directory**.
+
+Alias: `filex rd`.
+
+### Metadata
+
+See what a file says about itself, remove it from an image, or edit a PDF's properties.
+
+```bash
+filex metadata photo.jpg                       # format, size, EXIF and GPS
+filex metadata photo.jpg --strip               # a copy without EXIF, GPS, XMP or comments
+filex metadata report.pdf                      # title, author, subject, keywords, creator, producer
+filex metadata report.pdf --title "Q3 report" --author "Finance"
+filex metadata report.pdf --clear              # empty every property
+```
+
+- **With no options it only shows** the details, and saves nothing.
+- **Images:** `--strip` saves a copy with only the pixels, as the desktop app's Metadata does. Default name `<name>_clean.<ext>`.
+- **PDFs:** `--title`, `--author`, `--subject`, `--keywords`, `--creator` and `--producer` set those fields and keep the others; `--clear` empties them all first. Default name `<name>_edited.pdf`.
+
+Alias: `filex meta`.
+
+### Crop an image
+
+```bash
+filex crop photo.jpg --ratio 16:9            # the largest centred 16:9 area
+filex crop photo.jpg --box 120,80,800,600    # x,y,width,height in pixels
+filex crop photo.jpg --box 10%,10%,80%,80%
+```
+
+- **`--ratio`** is `1:1`, `16:9`, `9:16`, `4:3` or `3:4`, the desktop app's choices; **`--box`** is any area. Give one of them.
+- **The format is kept** (PNG when Pillow can't write the original's). Default name `<name>_cropped.<ext>`.
+
+Alias: `filex cr`.
+
+### Edit an image
+
+The desktop app's **Edit**, applied in this order: rotate, flip, the sliders, black and white, resize.
+
+```bash
+filex edit photo.jpg --rotate 90 --flip horizontal
+filex edit photo.jpg --brightness 20 --contrast 10 --saturation -30 --sharpness 40
+filex edit photo.jpg --grayscale --width 1200
+filex edit photo.jpg --resize 1920x1080
+```
+
+| Option | What it does |
+|--------|--------------|
+| `--rotate 90\|180\|270\|-90` | Turns clockwise (`-90` anticlockwise). |
+| `--flip horizontal\|vertical` | Mirrors; repeat for both. |
+| `--grayscale` | Black and white. |
+| `--brightness`, `--contrast`, `--saturation`, `--sharpness` | `-100` to `100`, like the sliders. |
+| `--resize WxH`, `--width W`, `--height H` | A new size; with only a width or a height, the other follows. |
+
+Default name `<name>_edited.<ext>` in your **current working directory**. Alias: `filex ed`.
+
+### Annotate an image
+
+The desktop app's **Annotate** marks, drawn at the positions you give.
+
+```bash
+filex annotate screenshot.png --arrow 10%,10%,40%,35% --rect 400,300,200,120 --color red
+filex annotate screenshot.png --highlight 100,220,600,220 --text "60,80,Look here" --color yellow
+```
+
+| Option | Draws |
+|--------|-------|
+| `--arrow x1,y1,x2,y2` | An arrow pointing at `x2,y2` |
+| `--line x1,y1,x2,y2` | A straight pen line |
+| `--highlight x1,y1,x2,y2` | A see-through highlighter stroke |
+| `--rect x,y,width,height` | A box outline |
+| `--ellipse x,y,width,height` | An ellipse outline |
+| `--text x,y,TEXT` | Text, its baseline starting at `x,y` |
+
+- **Repeat any option** for more marks; positions are pixels or percentages.
+- **`--color`** is one of the editor's colours (`red`, `orange`, `yellow`, `green`, `blue`, `purple`, `black`, `white`) or `#rrggbb`; one colour per run. Default `red`.
+- **`--width`** is the stroke in pixels (text is six times taller). Default: sized to the picture, as in the editor.
+- Default name `<name>_annotated.<ext>`. Alias: `filex an`.
+
+### Frame an image on a background
+
+The desktop app's **Add BG**: the image on a gradient, colour or picture, with padding, rounded corners and a soft shadow.
+
+```bash
+filex add-bg screenshot.png                          # the first gradient
+filex add-bg screenshot.png --gradient 5 --ratio 16:9
+filex add-bg screenshot.png --colors "#f6d365,#fda085" --angle 90
+filex add-bg screenshot.png --solid white --radius 0 --shadow 0
+filex add-bg screenshot.png --picture wallpaper.jpg --padding 120
+```
+
+| Option | What it does |
+|--------|--------------|
+| `--gradient 1-8` | One of the app's eight gradients (default `1`). |
+| `--colors C1,C2,...` and `--angle` | Your own gradient, and its direction in degrees (default `135`). |
+| `--solid COLOR` | A plain colour instead. |
+| `--picture PATH` | A picture instead, filling the background. |
+| `--padding`, `--radius`, `--shadow` | In pixels. Defaults follow the image: padding a tenth of its longest side, corners a 25th of its shortest, shadow a 60th of its longest. `0` turns corners or shadow off. |
+| `--ratio auto\|1:1\|16:9\|4:5\|9:16` | The shape of the result; `auto` (default) is just the padding. |
+
+Saved as PNG, default `<name>_with_background.png`. Alias: `filex abg`.
+
+### Mute a video
+
+```bash
+filex mute clip.mp4
+filex mute clip.mov -o silent.mov
+```
+
+The same video without its sound, as the desktop app's **Mute**. The picture is copied, not re-encoded, so it is quick and loses nothing. Needs [ffmpeg](DEPENDENCIES.md#installing-ffmpeg). Default name `<name>_muted.<ext>`. Alias: `filex mu`.
 
 ### Tesseract path configuration
 
@@ -1079,6 +1300,16 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - Lock PDF
 - Unlock PDF
 - OCR / Extract Text
+- Images to Word (asks for the order, like Merge PDFs)
+- Organize PDF Pages (reorder, rotate, delete or extract)
+- Watermark PDF
+- Redact (boxes on images or PDFs, or words in a PDF)
+- Metadata (see it; strip an image's, or edit a PDF's)
+- Crop Image (to a ratio or a box)
+- Edit Image (pick the changes from a checklist)
+- Annotate Image (add marks one by one, then save)
+- Frame on a Background (gradient, colour or picture)
+- Mute Video
 - Exit
 
 ### Choosing a folder

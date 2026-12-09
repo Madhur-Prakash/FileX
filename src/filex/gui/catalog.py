@@ -19,21 +19,12 @@ from ..services.image_edit import READ_SUFFIXES, avif_supported, heif_supported
 from ..services.image_tools import COMPRESSIBLE_EXTS
 from ..services.presentation_tools import PRESENTATION_EXTS
 from ..services.video_tools import VIDEO_EXTS
+from ..services.kinds import AUDIO_EXTS, EXCEL_EXTS, KIND_NAMES, TEXT_EXTS, WORD_EXTS, file_kind  # noqa: F401
 
 CONVERT, TOOLS = "convert", "tools"
 JOB, EDITOR, PROMPT = "job", "editor", "prompt"
 
-AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".wma"}
-WORD_EXTS = {".docx", ".doc", ".rtf", ".odt"}
-EXCEL_EXTS = {".xlsx", ".xls", ".xlsm", ".ods"}
-TEXT_EXTS = {".txt", ".md", ".log", ".csv"}
 
-KIND_NAMES = {
-    "pdf": "PDF", "image": "Image", "svg": "SVG", "word": "Document", "excel": "Spreadsheet",
-    "presentation": "Presentation",
-    "video": "Video", "audio": "Audio", "archive": "ZIP archive", "text": "Text", "folder": "Folder",
-    "other": "File",
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,33 +38,6 @@ class Action:
     multi: bool = True          # can run on several files at once
     available: bool = True
     reason: str = ""
-
-
-def file_kind(path: Path) -> str:
-    suffix = path.suffix.lower()
-    if path.is_dir():
-        return "folder"
-    if suffix == ".pdf":
-        return "pdf"
-    if suffix in READ_SUFFIXES:
-        return "image"
-    if suffix == ".svg":
-        return "svg"
-    if suffix in WORD_EXTS:
-        return "word"
-    if suffix in EXCEL_EXTS:
-        return "excel"
-    if suffix in PRESENTATION_EXTS:
-        return "presentation"
-    if suffix in VIDEO_EXTS:
-        return "video"
-    if suffix in AUDIO_EXTS:
-        return "audio"
-    if suffix in ARCHIVE_EXTS:
-        return "archive"
-    if suffix in TEXT_EXTS:
-        return "text"
-    return "other"
 
 
 # --- external programs ------------------------------------------------------------

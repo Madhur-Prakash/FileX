@@ -60,9 +60,11 @@ class ConvertImageTests(unittest.TestCase):
             base = Path(tmpdir)
             src = base / "photo.jpg"
             self._make_image(src)
-            dst = base / "photo.gif"
             with self.assertRaises(UnsupportedFormatError):
-                convert_image(src, dst)
+                convert_image(src, base / "photo.xyz")
+            convert_image(src, base / "photo.gif")  # GIF, ICO, AVIF and HEIC are written as the app writes them
+            with Image.open(base / "photo.gif") as made:
+                self.assertEqual(made.format, "GIF")
 
     def test_svg_to_png_default_scale(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

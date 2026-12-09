@@ -74,6 +74,46 @@ def _expand_folders(values: list[str], suffixes: set[str], noun: str) -> tuple[l
     return files, first
 
 
+_EDIT_COMMANDS = {"mute", "watermark", "pages", "metadata", "redact", "crop", "edit", "annotate", "add-bg",
+                  "image-to-docx"}
+
+# What a file converts to when neither -o nor --to says
+_DEFAULT_TARGET = {"pdf": ".docx", "image": ".pdf", "word": ".pdf", "excel": ".pdf", "presentation": ".pdf",
+                   "video": ".mp4", "audio": ".mp3", "text": ".pdf"}
+
+
+def _convert_any(args: SimpleNamespace, on_progress) -> OperationResult:
+    """``filex convert``: the conversions of the desktop app's Convert ring (services.convert_any)."""
+    from .services.convert_any import convert_to
+    from .services.kinds import file_kind, targets_for
+
+    source = _resolve_source(args.input)
+    kind = file_kind(source)
+    offered = targets_for(source)
+    if not offered:
+        raise UnsupportedFormatError(f"Unsupported convert source: {source.suffix or source.name}")
+    to = getattr(args, "to", None)
+    to = "." + to.lower().lstrip(".") if to else None
+    from_output = Path(args.output).suffix.lower() if getattr(args, "output", None) else ""
+    if to and from_output and {".jpeg": ".jpg", ".tif": ".tiff"}.get(from_output, from_output) !=             {".jpeg": ".jpg", ".tif": ".tiff"}.get(to, to):
+        raise UnsupportedFormatError(f"--to {to.lstrip('.')} and -o {Path(args.output).name} disagree")
+    suffix = to or from_output or _DEFAULT_TARGET.get(kind, "")
+    if suffix and suffix == source.suffix.lower() and not to and not from_output:
+        suffix = ""  # an MP4 doesn't convert to MP4: ask which format
+    if not suffix:
+        what = ", ".join(t.lstrip(".") for t in offered)
+        raise UnsupportedFormatError(f"Say which format {source.name} should become: --to {what.split(', ')[0]} "
+                                     f"(it converts to {what}), or -o with that extension")
+    if kind in ("pdf", "presentation") and suffix in (".jpg", ".jpeg", ".png"):
+        command = "pdf-to-image" if kind == "pdf" else "ppt-to-image"
+        raise UnsupportedFormatError(f"Pages become one image each, which needs a folder - use: filex {command} "
+                                     f"{source.name} --format {suffix.lstrip('.').replace('jpeg', 'jpg')}")
+    output_path = _resolve_output_path(getattr(args, "output", None), default_output_path(source, suffix))
+    prepare_output_path(output_path)
+    outputs = convert_to(source, output_path, None, on_progress)
+    return OperationResult(outputs, f"Converted {source.name} to {suffix.lstrip('.').upper()}")
+
+
 def _zip_each(args: SimpleNamespace, sources: list[Path], on_progress: Callable[[int, int], None] | None) -> OperationResult:
     """``filex zip --each``: one ZIP per file or folder given, in the current folder or in -o."""
     output = getattr(args, "output", None)
@@ -263,52 +303,13 @@ def run_operation(
     command = getattr(args, "command", None)
 
     if command == "convert":
-        discovered = discover_input(args.input)
-        src_fmt = discovered.input_format
+        return _convert_any(args, on_progress)
 
-        if src_fmt == "pdf":
-            output_path = _resolve_output_path(args.output, default_output_path(discovered.path, ".docx"))
-            prepare_output_path(output_path)
-            convert(discovered.path, output_path, src_fmt, "docx", on_progress=on_progress)
-        elif src_fmt == "image":
-            dst_suffix = Path(args.output).suffix.lower() if args.output else ".pdf"
-            if dst_suffix in _IMAGE_EXTS:
-                output_path = _resolve_output_path(args.output, default_output_path(discovered.path, dst_suffix))
-                prepare_output_path(output_path)
-                convert_image(discovered.path, output_path)
-            else:
-                default_suffix = ".docx" if dst_suffix == ".docx" else ".pdf"
-                output_path = _resolve_output_path(args.output, default_output_path(discovered.path, default_suffix))
-                prepare_output_path(output_path)
-                if output_path.suffix.lower() == ".docx":
-                    images_to_docx([discovered.path], output_path)
-                else:
-                    images_to_pdf([discovered.path], output_path)
-        elif src_fmt == "svg":
-            if not args.output:
-                raise UnsupportedFormatError("SVG conversion requires -o/--output with a target image extension (e.g. .png)")
-            dst_suffix = Path(args.output).suffix.lower()
-            if dst_suffix not in _IMAGE_EXTS:
-                raise UnsupportedFormatError(
-                    f"Unsupported SVG conversion target: {dst_suffix or '<none>'} - use jpg, png, webp, bmp, or tiff"
-                )
-            output_path = _resolve_output_path(args.output, default_output_path(discovered.path, dst_suffix))
-            prepare_output_path(output_path)
-            convert_image(discovered.path, output_path)
-        elif src_fmt == "pptx":
-            # A presentation becomes a PDF here; slide images have their own command, which
-            # writes a folder rather than one file.
-            dst_suffix = Path(args.output).suffix.lower() if args.output else ".pdf"
-            if dst_suffix != ".pdf":
-                raise UnsupportedFormatError(
-                    f"A presentation converts to PDF here - for slide images use: filex ppt-to-image {discovered.path.name}")
-            from .services.presentation_tools import presentation_to_pdf
+    if command in _EDIT_COMMANDS:
+        from .edit_operations import HANDLERS
 
-            output_path = _resolve_output_path(args.output, default_output_path(discovered.path, ".pdf"))
-            presentation_to_pdf(discovered.path, output_path)
-        else:
-            raise UnsupportedFormatError(f"Unsupported convert source: {discovered.path.suffix}")
-        return OperationResult([output_path], f"Converted {discovered.path.name}")
+        outputs, message = HANDLERS[command](args, on_progress)
+        return OperationResult(outputs, message)
 
     if command == "merge":
         # A folder stands for the PDFs directly inside it, in name order.
@@ -496,7 +497,7 @@ def run_operation(
     if command == "pdf-to-image":
         discovered = discover_input(args.input)
         output_dir = Path(args.output_dir).expanduser().resolve() if args.output_dir else Path.cwd() / f"{discovered.path.stem}_images"
-        output_paths = _pdf_to_images(discovered.path, output_dir)
+        output_paths = _pdf_to_images(discovered.path, output_dir, getattr(args, "format", None) or "png")
         return OperationResult(output_paths, f"Rendered {len(output_paths)} image(s)")
 
     if command == "lock":
@@ -649,6 +650,10 @@ def _run_ocr(args: SimpleNamespace) -> OperationResult:
 
     if args.mode == "pdf" or (args.mode == "auto" and suffix == ".pdf"):
         text = extract_pdf_text(source)
+        if not text.strip():  # a scan has no text layer: read the page images, as the app does
+            from .services.ocr import ocr_pdf
+
+            text = ocr_pdf(source, tesseract_path=tesseract_path)
     elif args.mode == "image" or args.mode == "auto":
         text = extract_text_from_image(source, tesseract_path=tesseract_path)
     else:
@@ -737,7 +742,7 @@ def _convert_with_windows_office(source: Path, output_path: Path) -> bool:
     return False
 
 
-def _pdf_to_images(source: Path, output_dir: Path) -> list[Path]:
+def _pdf_to_images(source: Path, output_dir: Path, image_format: str = "png") -> list[Path]:
     try:
         import pymupdf
     except Exception as exc:  # pragma: no cover - optional dependency
@@ -748,8 +753,11 @@ def _pdf_to_images(source: Path, output_dir: Path) -> list[Path]:
     output_paths: list[Path] = []
     for index, page in enumerate(doc, start=1):
         pixmap = page.get_pixmap(matrix=pymupdf.Matrix(2, 2), alpha=False)
-        output_path = output_dir / f"{source.stem}_page_{index:03d}.png"
-        pixmap.save(str(output_path))
+        output_path = output_dir / f"{source.stem}_page_{index:03d}.{image_format}"
+        if image_format == "jpg":
+            pixmap.save(str(output_path), jpg_quality=92)
+        else:
+            pixmap.save(str(output_path))
         output_paths.append(output_path)
     doc.close()
     return output_paths

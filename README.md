@@ -6,7 +6,7 @@
 ![CLI](https://img.shields.io/badge/CLI-Interactive-0F766E?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![FileX](https://img.shields.io/badge/FileX-Document%20Suite-111827?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-2.5.0-E11D48?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-2.6.0-E11D48?style=for-the-badge)
 
 **Convert, compress, merge, split, lock and OCR your files, fully offline.**
 
@@ -26,7 +26,7 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 
 ## Table of contents
 
-- [What's new in 2.5](#whats-new-in-25)
+- [What's new in 2.6](#whats-new-in-26)
 - [Features](#features)
 - [Documentation](#documentation)
 - [Installation](#installation)
@@ -41,7 +41,12 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 - [Security](#security)
 - [License](#license)
 
-## What's new in 2.5
+## What's new in 2.6
+
+- **Everything in the app is now on the command line too.** New commands: [`filex pages`](docs/CLI.md#organize-pdf-pages), [`watermark`](docs/CLI.md#watermark-a-pdf), [`redact`](docs/CLI.md#redact), [`metadata`](docs/CLI.md#metadata), [`crop`](docs/CLI.md#crop-an-image), [`edit`](docs/CLI.md#edit-an-image), [`annotate`](docs/CLI.md#annotate-an-image), [`add-bg`](docs/CLI.md#frame-an-image-on-a-background), [`mute`](docs/CLI.md#mute-a-video) and [`image-to-docx`](docs/CLI.md#images-to-word), each with an interactive-menu entry.
+- **`filex convert` does every conversion the app does,** with `--to`: video to MP4, GIF or MP3, audio to MP3, WAV, M4A or OGG, text and Markdown to PDF or DOCX, images to HEIC, AVIF or ICO, and more. The app and the CLI now share the same code, so they make the same files. See [the same from the command line](docs/DESKTOP_APP.md#the-same-from-the-command-line).
+
+### In 2.5
 
 - **You choose the order and the name.** Merging PDFs, or making one PDF, DOCX or ZIP from several files, first shows them in order: drag them, sort by name, date or size, or reverse, and name the new file. Windows doesn't tell an app the order you clicked files in, so FileX asks. On the CLI, `filex merge --sort name|date|size --reverse -o "Name.pdf"`. See [Order and name](docs/DESKTOP_APP.md#order-and-name-several-files-into-one).
 - **Organize Pages, rebuilt:** the PDF large on the left, page after page as it will be saved, with zoom from 25% to 400%, and the pages small on the right to drag, rotate, delete or extract. Name the new file before you save. See [Organize Pages](docs/DESKTOP_APP.md#organize-pages).
@@ -64,15 +69,16 @@ See [CHANGELOG.md](CHANGELOG.md) for everything that changed.
 
 | Area | What FileX does |
 |------|-----------------|
-| **Convert** | `PDF` ↔ `DOCX`, images ↔ `PDF`, image formats, `SVG` to image, Word and Excel to `PDF`, PowerPoint to `PDF` or slide images |
+| **Convert** | `PDF` ↔ `DOCX`, images ↔ `PDF`, image formats (incl. `HEIC`, `AVIF`, `ICO`), `SVG`, Word, Excel and PowerPoint to `PDF`, slide images, video to `MP4` / `GIF` / `MP3`, audio formats, text and Markdown to `PDF` / `DOCX` |
 | **Compress** | `PDF`, images, `DOCX`, video and `ZIP`, by mode, by quality, or to fit under a size |
 | **Zip** | Pack files and whole folders into one `.zip`, and unpack archives |
-| **PDF tools** | Fix text in place in the PDF's own font, merge, split, lock and unlock (`AES-256`), render pages to images |
-| **Image tools** | Remove or change the background, generate a multi-size `.ico` favicon |
+| **PDF tools** | Fix text in place in the PDF's own font, merge, split, organize pages, watermark, redact, edit properties, lock and unlock (`AES-256`), render pages to images |
+| **Image tools** | Crop, edit, annotate, redact, strip EXIF, frame on a background, remove or change the background, generate a multi-size `.ico` favicon |
 | **Upscale** | Photos and videos to 1080p (default) or up to 4K: AI with Real-ESRGAN, or standard |
 | **Image effects** | 42 `ImageMagick` effects (blur, sepia, sketch, border, drop shadow...), and contact sheets, strips and GIFs from several images |
 | **OCR** | Extract text from images and scanned PDFs with `Tesseract` |
-| **Desktop app** | The `Ctrl`-drag wheel for files and folders, plus editors to crop, annotate, redact and edit metadata |
+| **Video and audio** | Convert, mute, compress and upscale video; convert audio (needs `ffmpeg`) |
+| **Desktop app** | The `Ctrl`-drag wheel for files and folders, with visual editors for all of the above, and a Progress window for every job. Everything it does is also a `filex` command |
 
 ## Documentation
 
@@ -201,7 +207,7 @@ filex compress clip.mp4 -o clip_small.mp4
 | Tool | Needed for | Install guide |
 |------|------------|---------------|
 | `Tesseract` | OCR: extracting text from images and scans | [Installing Tesseract](docs/DEPENDENCIES.md#installing-tesseract) |
-| `ffmpeg` (with `ffprobe`) | Video compression, GIF compression and video quality checks | [Installing ffmpeg](docs/DEPENDENCIES.md#installing-ffmpeg) |
+| `ffmpeg` (with `ffprobe`) | Video and audio conversion, Mute, video compression, GIF compression and quality checks, and upscaling video | [Installing ffmpeg](docs/DEPENDENCIES.md#installing-ffmpeg) |
 | `LibreOffice` | Word / Excel / PowerPoint to PDF, when Microsoft Office is not installed | [Installing LibreOffice](docs/DEPENDENCIES.md#installing-libreoffice) |
 | `Real-ESRGAN` | AI upscaling (`filex upscale`); bundled in the Windows installer | [Installing Real-ESRGAN](docs/DEPENDENCIES.md#installing-real-esrgan) |
 | `ImageMagick` | Image effects (`filex magick`), combining images (`filex montage`) and favicons (`filex favicon`) | [Installing ImageMagick](docs/DEPENDENCIES.md#installing-imagemagick) |
@@ -256,13 +262,14 @@ filex <command> --help
 
 | Command | Alias | What it does |
 |---------|-------|--------------|
-| `filex convert` | `c` | Convert between `PDF`, `DOCX` and image formats |
+| `filex convert` | `c` | Convert any file to another format: documents, images, video, audio and text (`--to`) |
 | `filex merge` | `m` | Merge several PDFs, or the PDFs in a folder, into one |
 | `filex split` | `sp` | Split a PDF into pages or chunks |
 | `filex compress` | `cmp` | Compress a `PDF`, image, `DOCX`, video or `ZIP` |
 | `filex encoders` | `enc` | List the encoders this computer has |
 | `filex image-to-pdf` | `itp` | Combine images, or the images in a folder, into one PDF |
-| `filex pdf-to-image` | `pti` | Render every PDF page as a `PNG` |
+| `filex image-to-docx` | `itd` | Combine images, or the images in a folder, into one Word document |
+| `filex pdf-to-image` | `pti` | Render every PDF page as a `PNG` or `JPG` |
 | `filex img-convert` | `imgc` | Convert between image formats, or rasterize an `SVG` |
 | `filex pdf-edit` | `pe` | Fix text inside a `PDF`, in its own font and place |
 | `filex word-to-pdf` | `wtp` | Convert `DOCX` to `PDF` |
@@ -278,8 +285,17 @@ filex <command> --help
 | `filex zip` | `z` | Pack files and whole folders into one `.zip`, or one each with `--each` |
 | `filex unzip` | `uz` | Unpack a `.zip` into a folder |
 | `filex lock` / `filex unlock` | `lk` / `ul` | Add or remove a PDF password |
+| `filex pages` | `pg` | Reorder, rotate, delete or extract a PDF's pages |
+| `filex watermark` | `wm` | Stamp text across every page of a PDF |
+| `filex redact` | `rd` | Hide areas of an image, or remove areas or words from a PDF |
+| `filex metadata` | `meta` | See or strip an image's EXIF, or see or edit a PDF's properties |
+| `filex crop` | `cr` | Crop an image to a box or an aspect ratio |
+| `filex edit` | `ed` | Rotate, flip, black and white, brightness, contrast, saturation, sharpness, resize |
+| `filex annotate` | `an` | Draw arrows, boxes, ellipses, highlights, lines and text on an image |
+| `filex add-bg` | `abg` | Frame an image on a gradient, colour or picture |
+| `filex mute` | `mu` | Remove the sound from a video |
 | `filex ocr` | `txt` | Extract text from an image or PDF |
-| `filex config` | - | Save, show and check tool paths |
+| `filex config` | `cfg` | Save, show and check tool paths |
 
 - **No `-o`?** The result is saved in your **current working directory**, named after the input.
 - **Examples and options for every command:** [CLI reference](docs/CLI.md).
@@ -290,18 +306,19 @@ filex <command> --help
 | Format | Extensions |
 |--------|------------|
 | PDF | `.pdf` |
-| Word | `.docx` |
-| Excel | `.xlsx` `.xls` `.xlsm` |
-| PowerPoint | `.pptx` `.ppt` `.pptm` `.ppsx` `.pps` `.potx` `.odp` |
-| Image | `.jpg` `.jpeg` `.png` `.bmp` `.tiff` `.tif` `.webp` |
-| SVG | `.svg` (rasterizes to an image format only) |
+| Word | `.docx` `.doc` `.rtf` `.odt` |
+| Excel | `.xlsx` `.xls` `.xlsm` `.ods` |
+| PowerPoint | `.pptx` `.ppt` `.pptm` `.ppsx` `.ppsm` `.pps` `.potx` `.pot` `.odp` |
+| Image | `.jpg` `.jpeg` `.png` `.webp` `.heic` `.heif` `.avif` `.bmp` `.tiff` `.tif` `.gif` `.ico` |
+| SVG | `.svg` (to an image format, or to PDF) |
 | Video | `.mp4` `.mov` `.avi` `.mkv` `.webm` `.m4v` `.flv` `.wmv` |
+| Audio | `.mp3` `.wav` `.m4a` `.aac` `.flac` `.ogg` `.wma` |
+| Text | `.txt` `.md` `.csv` `.log` |
 | Archive | `.zip` (compress, unzip) |
-| Folder | any folder (`filex zip`, `filex montage`, and the desktop app's wheel) |
+| Folder | any folder (`filex zip`, `filex merge`, `filex image-to-pdf`, `filex image-to-docx`, `filex montage`, and the desktop app's wheel) |
 
-- `filex compress` also takes `.gif`, `.ico`, `.avif`, and `.heic` / `.heif` images.
-- `HEIC` needs `pillow-heif`, which the `gui` extra installs.
-- The [desktop app's wheel](docs/DESKTOP_APP.md#what-the-wheel-offers) handles more kinds of file, including audio and text.
+- The command line and the [desktop app's wheel](docs/DESKTOP_APP.md#what-the-wheel-offers) take the same files.
+- `HEIC` needs `pillow-heif`, which the `gui` extra installs. Video and audio need `ffmpeg`.
 
 ## Notes
 

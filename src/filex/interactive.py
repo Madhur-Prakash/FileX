@@ -172,6 +172,16 @@ def interactive_mode() -> int:
         ("[*] Lock PDF",         "lock",          "Encrypt PDF with password"),
         ("[*] Unlock PDF",       "unlock",        "Decrypt password-protected PDF"),
         ("[*] OCR/Extract Text", "ocr",           "Extract text from images or PDFs"),
+        ("[*] Images to Word",   "image-to-docx", "Put images into one Word document"),
+        ("[*] Organize PDF Pages", "pages",       "Reorder, rotate, delete or extract pages"),
+        ("[*] Watermark PDF",    "watermark",     "Stamp text diagonally across every page"),
+        ("[*] Redact",           "redact",        "Hide areas of an image, or remove them from a PDF"),
+        ("[*] Metadata",         "metadata",      "See or remove EXIF, or edit a PDF's properties"),
+        ("[*] Crop Image",       "crop",          "To a box or an aspect ratio"),
+        ("[*] Edit Image",       "edit",          "Rotate, flip, black and white, brightness, resize..."),
+        ("[*] Annotate Image",   "annotate",      "Arrows, boxes, highlights and text"),
+        ("[*] Frame on a Background", "add-bg",   "Gradient, colour or picture, with corners and a shadow"),
+        ("[*] Mute Video",       "mute",          "Remove the sound from a video"),
         ("[x] Exit",             "exit",          "Quit FileX"),
     ]
     choices = [f"{op[0]:30} {op[2]}" for op in operations]
@@ -232,6 +242,16 @@ def _handle_operation(operation: str) -> int:
         "lock": _lock_interactive,
         "unlock": _unlock_interactive,
         "ocr": _ocr_interactive,
+        "image-to-docx": _image_to_docx_interactive,
+        "pages": _pages_interactive,
+        "watermark": _watermark_interactive,
+        "redact": _redact_interactive,
+        "metadata": _metadata_interactive,
+        "crop": _crop_interactive,
+        "edit": _edit_interactive,
+        "annotate": _annotate_interactive,
+        "add-bg": _add_bg_interactive,
+        "mute": _mute_interactive,
     }
 
     handler = handlers.get(operation)
@@ -250,49 +270,49 @@ def _handle_operation(operation: str) -> int:
 
 
 _CONVERT_SUMMARY = """\
-  [bold green]PDF[/bold green]      →  [bold #eb8034]DOCX, TXT, Image (PNG per page)[/bold #eb8034]
-  [bold green]Image[/bold green]    →  [bold #eb8034]PDF, DOCX, JPG · PNG · WEBP · BMP · TIFF[/bold #eb8034]
-  [bold green]SVG[/bold green]      →  [bold #eb8034]JPG · PNG · WEBP · BMP · TIFF (rasterized)[/bold #eb8034]
-  [bold green]DOCX[/bold green]     →  [bold #eb8034]PDF[/bold #eb8034]
-  [bold green]XLSX[/bold green]     →  [bold #eb8034]PDF[/bold #eb8034]  [bold #eb8034](also XLS · XLSM)[/bold #eb8034]
-  [bold green]PPTX[/bold green]     →  [bold #eb8034]PDF, Images (one per slide)[/bold #eb8034]  [bold #eb8034](also PPT · ODP)[/bold #eb8034]"""
+  [bold green]PDF[/bold green]          →  [bold #eb8034]DOCX, TXT, JPG or PNG (one per page)[/bold #eb8034]
+  [bold green]Image[/bold green]        →  [bold #eb8034]PNG · JPG · WEBP · HEIC · AVIF · TIFF · BMP · ICO, PDF, DOCX, TXT (OCR)[/bold #eb8034]
+  [bold green]SVG[/bold green]          →  [bold #eb8034]PNG · JPG · WEBP · ICO, PDF[/bold #eb8034]
+  [bold green]Word[/bold green]         →  [bold #eb8034]PDF, TXT (DOCX)[/bold #eb8034]     [bold green]Excel[/bold green] →  [bold #eb8034]PDF[/bold #eb8034]
+  [bold green]PowerPoint[/bold green]   →  [bold #eb8034]PDF, JPG or PNG (one per slide)[/bold #eb8034]
+  [bold green]Video[/bold green]        →  [bold #eb8034]MP4 · GIF · MP3[/bold #eb8034]      [bold green]Audio[/bold green] →  [bold #eb8034]MP3 · WAV · M4A · OGG[/bold #eb8034]
+  [bold green]Text[/bold green]         →  [bold #eb8034]PDF · DOCX[/bold #eb8034]  (TXT, MD, CSV, LOG)"""
 
 
 def _convert_interactive() -> int:
-    """Convert a file to another format."""
-    console.print(Panel(f"[bold]Convert Format[/bold]\n\n{_CONVERT_SUMMARY}"))
+    """Convert a file to another format: the formats the desktop app offers for it."""
+    from .services.kinds import KIND_NAMES, file_kind, targets_for
 
+    console.print(Panel(f"[bold]Convert Format[/bold]\n\n{_CONVERT_SUMMARY}"))
     file_path = _filepath_input("Enter file path to convert:")
     if not file_path:
         return 1
+    source = Path(file_path).expanduser().resolve()
+    if not source.is_file():
+        console.print(f"[red]File not found: {source}[/red]")
+        return 1
+    kind = file_kind(source)
+    targets = targets_for(source)
+    if not targets:
+        console.print(f"[red]FileX can't convert {source.suffix or source.name} files[/red]")
+        return 1
+    console.print(f"[green][OK][/green] Detected: [cyan]{source.name}[/cyan] ([yellow]{KIND_NAMES.get(kind, kind)}[/yellow])")
 
+    _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
     try:
-        discovered = discover_input(file_path)
-    except Exception as exc:
-        console.print(f"[red]Error: {exc}[/red]")
-        return 1
+        suffix = select(message="Convert to:", choices=[t.lstrip(".").upper() for t in targets],
+                        keybindings=_ESC).execute()
+    except KeyboardInterrupt:
+        raise _GoBack
+    suffix = "." + suffix.lower()
 
-    console.print(f"[green][OK][/green] Detected: [cyan]{discovered.path.name}[/cyan] ([yellow]{discovered.input_format}[/yellow])")
-
-    conversions = _get_conversions(discovered.input_format, discovered.path.suffix.lower().lstrip("."))
-    if not conversions:
-        console.print(f"[red]No converters for {discovered.input_format}[/red]")
-        return 1
-
-    choices = [f"{src} → {dst}" for src, dst in conversions]
-    conversion = select(message="Convert to:", choices=choices).execute()
-    _, dst_fmt = conversion.split(" → ")
-
-    if dst_fmt == "image":
-        slides = discovered.input_format == "pptx"
-        default_dir = str(Path.cwd() / f"{Path(file_path).stem}_{'slides' if slides else 'images'}")
+    if kind in ("pdf", "presentation") and suffix in (".jpg", ".png"):
+        slides = kind == "presentation"
+        default_dir = str(Path.cwd() / f"{source.stem}_{'slides' if slides else 'images'}")
         output_dir = _filepath_input("Output directory:", default=default_dir, only_directories=True)
-        if slides:
-            args = SimpleNamespace(command="ppt-to-image", input=str(discovered.path), output_dir=output_dir or default_dir,
-                                   format="png", dpi=None, verbose=False)
-        else:
-            args = SimpleNamespace(command="pdf-to-image", input=str(discovered.path), output_dir=output_dir or default_dir,
-                                   verbose=False)
+        command = "ppt-to-image" if slides else "pdf-to-image"
+        args = SimpleNamespace(command=command, input=str(source), output_dir=output_dir or default_dir,
+                               format=suffix.lstrip("."), dpi=None, verbose=False)
         result = _run(args, "Rendering slides to images…" if slides else "Rendering pages to images…")
         console.print()
         console.print(Panel(f"[bold green]Rendering Complete: {len(result.output_paths)} images[/bold green]"))
@@ -300,30 +320,16 @@ def _convert_interactive() -> int:
             console.print(f"  [cyan]>[/cyan] {path}")
         return 0
 
-    output_default = discovered.path.parent / f"{discovered.path.stem}.{dst_fmt}"
+    output_default = source.parent / f"{source.stem}{suffix}"
     output_path = _filepath_input("Output file path:", default=str(output_default))
-    out = output_path or str(output_default)
-
-    src_fmt = discovered.input_format
-    if src_fmt == "docx" and dst_fmt == "pdf":
-        args = SimpleNamespace(command="word-to-pdf", input=str(discovered.path), output=out, verbose=False)
-    elif src_fmt == "xlsx" and dst_fmt == "pdf":
-        args = SimpleNamespace(command="excel-to-pdf", input=str(discovered.path), output=out, verbose=False)
-    elif src_fmt == "pptx" and dst_fmt == "pdf":
-        args = SimpleNamespace(command="ppt-to-pdf", input=str(discovered.path), output=out, verbose=False)
-    elif dst_fmt == "txt":
-        args = SimpleNamespace(command="ocr", input=str(discovered.path), output=out, mode="pdf", verbose=False)
-    else:
-        args = SimpleNamespace(command="convert", input=str(discovered.path), output=out, verbose=False)
-
-    result = _run(args, f"Converting to {dst_fmt.upper()}…")
-
+    args = SimpleNamespace(command="convert", input=str(source), output=output_path or str(output_default),
+                           to=suffix, verbose=False)
+    result = _run(args, f"Converting to {suffix.lstrip('.').upper()}…")
     console.print()
     console.print(Panel("[bold green]Conversion Complete[/bold green]"))
     for path in result.output_paths:
         console.print(f"  [cyan]>[/cyan] {path}")
     return 0
-
 
 
 def _ask_order(files: list[str], suffixes: set[str], noun: str) -> tuple[str, bool]:
@@ -1272,14 +1278,272 @@ def _ocr_interactive() -> int:
 
 
 def _get_conversions(input_format: str, source_ext: str = "") -> list[tuple[str, str]]:
-    """Get available conversions for a format."""
-    conversions: dict[str, list[str]] = {
-        "pdf": ["docx", "txt", "image"],
-        "image": ["pdf", "docx", "jpg", "png", "webp", "bmp", "tiff"],
-        "svg": ["png", "jpg", "webp", "bmp", "tiff"],
-        "docx": ["pdf"],
-        "xlsx": ["pdf"],
-        "pptx": ["pdf", "image"],
-    }
-    targets = [dst for dst in conversions.get(input_format, []) if dst != source_ext]
+    """The formats a kind of file converts to (from services.kinds, like the desktop app)."""
+    from .services.kinds import TARGETS
+
+    kind = {"docx": "word", "xlsx": "excel", "pptx": "presentation"}.get(input_format, input_format)
+    targets = [t.lstrip(".") for t in TARGETS.get(kind, ()) if t.lstrip(".") != source_ext]
     return [(input_format, dst) for dst in targets]
+
+
+# --- the desktop app's tools and editors -------------------------------------------------------
+
+_KEYS = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
+
+
+def _ask(message: str, default: str = "") -> str:
+    try:
+        return text(message=message, default=default, keybindings=_KEYS).execute().strip()
+    except KeyboardInterrupt:
+        raise _GoBack
+
+
+def _pick(message: str, options: list[tuple[str, object]]):
+    try:
+        label = select(message=message, choices=[name for name, _ in options], keybindings=_KEYS).execute()
+    except KeyboardInterrupt:
+        raise _GoBack
+    return dict(options)[label]
+
+
+def _source_of(noun: str, kinds: tuple[str, ...]) -> Path | None:
+    from .services.kinds import file_kind
+
+    value = _filepath_input(f"Enter {noun} path:")
+    if not value:
+        return None
+    source = Path(value).expanduser().resolve()
+    if not source.is_file() or file_kind(source) not in kinds:
+        console.print(f"[red]That isn't {noun if noun[0] not in 'aeiou' else noun}[/red]")
+        return None
+    return source
+
+
+def _finish(args: SimpleNamespace, status: str, title: str) -> int:
+    result = _run(args, status)
+    console.print()
+    console.print(Panel(f"[bold green]{title}[/bold green]\n{result.message}"))
+    for path in result.output_paths:
+        console.print(f"  [cyan]>[/cyan] {path}")
+    return 0
+
+
+def _out(source: Path, tag: str, suffix: str | None = None) -> str:
+    default = source.parent / f"{source.stem}_{tag}{suffix or source.suffix.lower()}"
+    return _filepath_input("Output path:", default=str(default)) or str(default)
+
+
+def _image_to_docx_interactive() -> int:
+    from .services.image_edit import READ_SUFFIXES
+
+    console.print(Panel("[bold]Images to Word[/bold]\n\n  Enter image files one at a time, or a folder to use every "
+                        "image inside it.\n  To choose a folder, select it and press Enter again."))
+    files = _collect_filepaths("image file or folder")
+    if not files:
+        console.print("[red]At least one image file or folder is required[/red]")
+        return 1
+    sort, reverse = _ask_order(files, READ_SUFFIXES, "images") if len(files) > 1 or Path(files[0]).is_dir() \
+        else ("given", False)
+    output = _filepath_input("Output DOCX path (this names the new file):", default=str(Path.cwd() / "images.docx"))
+    args = SimpleNamespace(command="image-to-docx", inputs=files, output=output or str(Path.cwd() / "images.docx"),
+                           sort=sort, reverse=reverse, verbose=False)
+    return _finish(args, "Making the Word document…", "Done")
+
+
+def _pages_interactive() -> int:
+    console.print(Panel("[bold]Organize PDF Pages[/bold]\n\n  Page numbers are those of the original: 1,3-5,last."))
+    source = _source_of("PDF", ("pdf",))
+    if source is None:
+        return 1
+    listing = run_operation(SimpleNamespace(command="pages", input=str(source), list=True, order=None, rotate=None,
+                                            delete=None, extract=None, output=None))
+    console.print(listing.message)
+    action = _pick("What to do:", [("Reorder pages", "order"), ("Rotate pages", "rotate"), ("Delete pages", "delete"),
+                                   ("Extract pages into a new PDF", "extract")])
+    args = SimpleNamespace(command="pages", input=str(source), list=False, order=None, rotate=None, delete=None,
+                           extract=None, verbose=False)
+    if action == "order":
+        args.order = _ask("New order (pages not listed follow as they were):")
+    elif action == "rotate":
+        pages = _ask("Which pages (blank for all):")
+        degrees = _pick("Turn:", [("90° clockwise", "90"), ("180°", "180"), ("90° anticlockwise", "-90")])
+        args.rotate = [f"{pages}:{degrees}" if pages else f":{degrees}"]
+    elif action == "delete":
+        args.delete = _ask("Pages to delete:")
+    else:
+        args.extract = _ask("Pages to keep, in this order:")
+    args.output = _out(source, "extract" if action == "extract" else "organized", ".pdf")
+    return _finish(args, "Saving pages…", "Pages saved")
+
+
+def _watermark_interactive() -> int:
+    console.print(Panel("[bold]Watermark PDF[/bold]\n\n  The text is stamped diagonally across every page."))
+    source = _source_of("PDF", ("pdf",))
+    if source is None:
+        return 1
+    words = _ask("Text:", "CONFIDENTIAL") or "CONFIDENTIAL"
+    opacity = _ask("Opacity, 5 (faint) to 60 (strong) per cent:", "15")
+    args = SimpleNamespace(command="watermark", input=str(source), text=words, opacity=int(opacity or 15),
+                           output=_out(source, "watermarked", ".pdf"), verbose=False)
+    return _finish(args, "Stamping…", "Watermarked")
+
+
+def _redact_interactive() -> int:
+    console.print(Panel("[bold]Redact[/bold]\n\n  Images: cover areas in black, pixelated or blurred.\n"
+                        "  PDFs: what's under each box is removed from the file for good.\n"
+                        "  Positions are pixels (images) or points (PDFs), or percentages such as 10%."))
+    source = _source_of("image or PDF", ("image", "pdf"))
+    if source is None:
+        return 1
+    is_pdf = source.suffix.lower() == ".pdf"
+    args = SimpleNamespace(command="redact", input=str(source), box=[], text=[], style="black", verbose=False)
+    if is_pdf:
+        words = _ask("Words to remove wherever they appear (blank for none):")
+        if words:
+            args.text.append(words)
+        while True:
+            box = _ask("A box as PAGES:x,y,width,height, such as 1:72,72,200,40 (blank to finish):")
+            if not box:
+                break
+            args.box.append(box)
+    else:
+        while True:
+            box = _ask("A box as x,y,width,height (blank to finish):")
+            if not box:
+                break
+            args.box.append(box)
+        args.style = _pick("Cover with:", [("Black", "black"), ("Pixelate", "pixelate"), ("Blur", "blur")])
+    args.output = _out(source, "redacted", None if is_pdf else None)
+    return _finish(args, "Redacting…", "Redacted")
+
+
+def _metadata_interactive() -> int:
+    console.print(Panel("[bold]Metadata[/bold]\n\n  Images: see the EXIF details and save a copy without them.\n"
+                        "  PDFs: see and edit the title, author, subject and keywords."))
+    source = _source_of("image or PDF", ("image", "pdf"))
+    if source is None:
+        return 1
+    blank = {key: None for key in ("title", "author", "subject", "keywords", "creator", "producer")}
+    shown = run_operation(SimpleNamespace(command="metadata", input=str(source), strip=False, clear=False, output=None,
+                                          **blank))
+    console.print(shown.message)
+    if source.suffix.lower() != ".pdf":
+        if not _pick("Next:", [("Save a copy without the metadata", True), ("Done", False)]):
+            return 0
+        args = SimpleNamespace(command="metadata", input=str(source), strip=True, clear=False,
+                               output=_out(source, "clean"), verbose=False, **blank)
+        return _finish(args, "Removing metadata…", "Metadata removed")
+    action = _pick("Next:", [("Edit the properties", "edit"), ("Clear them all", "clear"), ("Done", "done")])
+    if action == "done":
+        return 0
+    from .services import pdf_edit
+
+    values = dict(blank)
+    if action == "edit":
+        current = pdf_edit.read_metadata(source)
+        for key in ("title", "author", "subject", "keywords"):
+            values[key] = _ask(f"{key.capitalize()}:", current.get(key, ""))
+    args = SimpleNamespace(command="metadata", input=str(source), strip=False, clear=action == "clear",
+                           output=_out(source, "edited", ".pdf"), verbose=False, **values)
+    return _finish(args, "Saving properties…", "Properties saved")
+
+
+def _crop_interactive() -> int:
+    console.print(Panel("[bold]Crop Image[/bold]"))
+    source = _source_of("image", ("image",))
+    if source is None:
+        return 1
+    how = _pick("Crop to:", [("An aspect ratio, centred", "ratio"), ("A box", "box")])
+    args = SimpleNamespace(command="crop", input=str(source), box=None, ratio=None, verbose=False)
+    if how == "ratio":
+        args.ratio = _pick("Ratio:", [(r, r) for r in ("1:1", "16:9", "9:16", "4:3", "3:4")])
+    else:
+        args.box = _ask("The area to keep, x,y,width,height (pixels or percentages):")
+    args.output = _out(source, "cropped")
+    return _finish(args, "Cropping…", "Cropped")
+
+
+def _edit_interactive() -> int:
+    console.print(Panel("[bold]Edit Image[/bold]"))
+    source = _source_of("image", ("image",))
+    if source is None:
+        return 1
+    try:
+        picked = checkbox(message="Changes (Space to pick, Enter to go on):", keybindings=_KEYS, choices=[
+            Choice("rotate", "Rotate"), Choice("flip", "Flip"), Choice("grayscale", "Black and white"),
+            Choice("brightness", "Brightness"), Choice("contrast", "Contrast"), Choice("saturation", "Saturation"),
+            Choice("sharpness", "Sharpness"), Choice("resize", "Resize")]).execute()
+    except KeyboardInterrupt:
+        raise _GoBack
+    args = SimpleNamespace(command="edit", input=str(source), rotate=None, flip=None, grayscale="grayscale" in picked,
+                           brightness=None, contrast=None, saturation=None, sharpness=None, resize=None, width=None,
+                           height=None, verbose=False)
+    if "rotate" in picked:
+        args.rotate = _pick("Rotate:", [("90° clockwise", 90), ("180°", 180), ("90° anticlockwise", -90)])
+    if "flip" in picked:
+        args.flip = [_pick("Flip:", [("Horizontally", "horizontal"), ("Vertically", "vertical")])]
+    for name in ("brightness", "contrast", "saturation", "sharpness"):
+        if name in picked:
+            setattr(args, name, int(_ask(f"{name.capitalize()}, -100 to 100:", "20") or 0))
+    if "resize" in picked:
+        size = _ask("New width, or WIDTHxHEIGHT:")
+        if "x" in size.lower():
+            args.resize = size
+        elif size:
+            args.width = int(size)
+    args.output = _out(source, "edited")
+    return _finish(args, "Saving edits…", "Edited")
+
+
+def _annotate_interactive() -> int:
+    from .services.annotate_tools import COLORS
+
+    console.print(Panel("[bold]Annotate Image[/bold]\n\n  Positions are pixels or percentages, such as 10%,20%."))
+    source = _source_of("image", ("image",))
+    if source is None:
+        return 1
+    color = _pick("Colour:", [(name.capitalize(), name) for name in COLORS])
+    args = SimpleNamespace(command="annotate", input=str(source), arrow=[], line=[], highlight=[], rect=[], ellipse=[],
+                           text=[], color=color, width=None, verbose=False)
+    prompts = {"arrow": "From and to, x1,y1,x2,y2:", "line": "From and to, x1,y1,x2,y2:",
+               "highlight": "From and to, x1,y1,x2,y2:", "rect": "Box, x,y,width,height:",
+               "ellipse": "Box, x,y,width,height:", "text": "Where and what, x,y,TEXT:"}
+    while True:
+        tool = _pick("Add:", [("Arrow", "arrow"), ("Box", "rect"), ("Ellipse", "ellipse"), ("Highlight", "highlight"),
+                              ("Line", "line"), ("Text", "text"), ("Done: save", None)])
+        if tool is None:
+            break
+        value = _ask(prompts[tool])
+        if value:
+            getattr(args, tool).append(value)
+    args.output = _out(source, "annotated")
+    return _finish(args, "Drawing…", "Annotated")
+
+
+def _add_bg_interactive() -> int:
+    console.print(Panel("[bold]Frame on a Background[/bold]\n\n  Padding, rounded corners and a soft shadow follow the "
+                        "image's size. Saved as PNG."))
+    source = _source_of("image", ("image",))
+    if source is None:
+        return 1
+    args = SimpleNamespace(command="add-bg", input=str(source), gradient=None, colors=None, angle=135.0, solid=None,
+                           picture=None, padding=None, radius=None, shadow=None, verbose=False)
+    kind = _pick("Background:", [("Gradient", "gradient"), ("Solid colour", "solid"), ("A picture", "picture")])
+    if kind == "gradient":
+        args.gradient = int(_ask("Gradient 1 to 8:", "1") or 1)
+    elif kind == "solid":
+        args.solid = _ask("Colour (a name or #rrggbb):", "white")
+    else:
+        args.picture = _filepath_input("Picture path:")
+    args.ratio = _pick("Shape:", [("Auto", "auto"), ("1:1", "1:1"), ("16:9", "16:9"), ("4:5", "4:5"), ("9:16", "9:16")])
+    args.output = _out(source, "with_background", ".png")
+    return _finish(args, "Framing…", "Framed")
+
+
+def _mute_interactive() -> int:
+    console.print(Panel("[bold]Mute Video[/bold]\n\n  The picture is copied as it is; only the sound is removed."))
+    source = _source_of("video", ("video",))
+    if source is None:
+        return 1
+    args = SimpleNamespace(command="mute", input=str(source), output=_out(source, "muted"), verbose=False)
+    return _finish(args, "Removing the sound…", "Muted")

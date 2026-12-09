@@ -24,7 +24,7 @@ Some FileX features require external tools to be installed separately.
 | Tool | Required for |
 |------|-------------|
 | Tesseract | OCR / text extraction from images |
-| ffmpeg (with ffprobe) | Video compression, GIF compression, and video quality checks |
+| ffmpeg (with ffprobe) | Video and audio conversion (`convert`), muting (`mute`), video and GIF compression and quality checks, and upscaling video |
 | LibreOffice | Word / Excel / PowerPoint to PDF, and slide images (when MS Office is not available) |
 | ImageMagick | Image effects (`magick`), combining images (`montage`), favicon generation (`favicon`); in the desktop app, Magick and Sheet |
 | Real-ESRGAN | AI upscaling of photos and videos (`upscale`); bundled in the Windows installer. See [Installing Real-ESRGAN](#installing-real-esrgan) |
@@ -124,7 +124,7 @@ sudo pacman -S tesseract
 
 ## Installing ffmpeg
 
-- **Needed for:** video and GIF compression.
+- **Needed for:** converting video (to MP4, GIF or MP3) and audio (`filex convert`, and the app's Convert ring), removing the sound (`filex mute`, the app's **Mute**), video and GIF compression, and upscaling video (`filex upscale`, both methods). Without it these options are greyed out on the wheel, and the commands say ffmpeg is missing.
 - **Not found automatically?** Use `filex ffmpeg set-path` to point FileX at the binary.
 - **`ffprobe` is used too.** Every ffmpeg build ships it beside `ffmpeg`. FileX looks for it in the same folder, then on `PATH`.
 

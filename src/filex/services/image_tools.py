@@ -49,9 +49,20 @@ def convert_image(
 ) -> None:
     dst_suffix = output_path.suffix.lower()
     if dst_suffix not in _IMAGE_EXTS:
-        raise UnsupportedFormatError(
-            f"Unsupported image conversion target: {output_path.suffix or '<none>'}"
-        )
+        from .image_edit import SAVE_FORMATS, open_image, save_image
+
+        if dst_suffix not in SAVE_FORMATS:
+            raise UnsupportedFormatError(
+                f"Unsupported image conversion target: {output_path.suffix or '<none>'}"
+            )
+        # HEIC, AVIF, ICO, GIF: written the way the desktop app writes them
+        ensure_parent(output_path)
+        if input_path.suffix.lower() == ".svg":
+            image = _rasterize_svg(input_path, max(svg_scale, 4.0) if dst_suffix == ".ico" else svg_scale)
+        else:
+            image = open_image(input_path)
+        save_image(image, output_path)
+        return
 
     ensure_parent(output_path)
 

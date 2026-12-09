@@ -5,6 +5,36 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.6.0](https://github.com/Madhur-Prakash/FileX/compare/v2.5.0...v2.6.0) - 2026-12-09
+
+The command line now does everything the desktop app does: every option on the wheel has a `filex` command, and both run the same code, so they make the same files.
+
+### Added
+
+- **New commands**, each with an entry in the interactive menu:
+  - **`filex pages`** (`pg`): reorder (`--order`), rotate (`--rotate PAGES:DEGREES`), delete (`--delete`) or extract (`--extract`) a PDF's pages, or `--list` them. Page numbers are the original's, with ranges and `last`.
+  - **`filex watermark`** (`wm`): text stamped diagonally across every page, `--text` and `--opacity 5-60`.
+  - **`filex redact`** (`rd`): on images, `--box` areas in black, pixelated or blurred (`--style`); on PDFs, `--box PAGES:x,y,w,h` areas and `--text` words are removed from the file for good.
+  - **`filex metadata`** (`meta`): shows an image's EXIF and GPS or a PDF's properties; `--strip` saves an image without them; `--title`, `--author`, `--subject`, `--keywords`, `--creator`, `--producer` and `--clear` edit a PDF's.
+  - **`filex crop`** (`cr`): `--box` or `--ratio 1:1|16:9|9:16|4:3|3:4`.
+  - **`filex edit`** (`ed`): `--rotate`, `--flip`, `--grayscale`, `--brightness`, `--contrast`, `--saturation`, `--sharpness`, `--resize` / `--width` / `--height`.
+  - **`filex annotate`** (`an`): `--arrow`, `--line`, `--highlight`, `--rect`, `--ellipse` and `--text`, in the editor's colours and proportions (`src/filex/services/annotate_tools.py`).
+  - **`filex add-bg`** (`abg`): the app's Add BG, with `--gradient 1-8`, `--colors`, `--solid` or `--picture`, `--padding`, `--radius`, `--shadow` and `--ratio`.
+  - **`filex mute`** (`mu`): the video without its sound, the picture copied as it is.
+  - **`filex image-to-docx`** (`itd`): images, or a folder's, into one Word document, with `--sort` and `--reverse`.
+- Positions in these commands are pixels (images) or points (PDF pages), or percentages of the picture or page, such as `10%,10%,50%,20%`.
+- **`filex convert --to FORMAT`**, and every conversion of the app's Convert ring: video to MP4, GIF or MP3; audio to MP3, WAV, M4A or OGG; text and Markdown to PDF or DOCX; DOCX to TXT; DOC, RTF, ODT and ODS to PDF; images (now also HEIC, AVIF, GIF and ICO) to HEIC, AVIF or ICO; SVG to PDF or ICO; PDF to TXT. A format a file doesn't convert to stops with the list of those it does.
+- **`filex pdf-to-image --format png|jpg`**, as the app's JPG and PNG.
+- **`filex img-convert`** writes HEIC, AVIF, ICO and GIF too.
+- **The same from the command line:** a table in the desktop app guide of every wheel option and its command.
+
+### Changed
+
+- **The app and the CLI share their code.** Conversions (`src/filex/services/convert_any.py`), file kinds and formats (`services/kinds.py`), and ffmpeg for video and audio (`services/media_tools.py`) moved out of the desktop app, which now calls them like the CLI does.
+- **`filex ocr` reads a scanned PDF** page by page with OCR when it has no text layer, as the app's PDF to TXT does.
+- **Interactive Convert** offers the same formats as the app for every kind of file, video, audio and text included.
+- **Tests** check that every wheel option has a command, that both offer the same conversions and make the same files, and that every command and flag is documented.
+
 ## [2.5.0](https://github.com/Madhur-Prakash/FileX/compare/v2.4.0...v2.5.0) - 2026-12-09
 
 Choose the order files are combined in and the name of the new file, in the app and on the command line; and Organize Pages rebuilt around a large view of the PDF.
