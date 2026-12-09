@@ -455,7 +455,7 @@ Alias:
 filex imgc photo.jpg -o photo.png
 ```
 
-> This is also available through the generic `convert` command (`filex convert photo.jpg -o photo.png`) and as its own **Convert Image Format** entry in the interactive menu. The interactive flow accepts either a raster image (JPG, PNG, WebP, BMP, TIFF) or an SVG file - it only asks for a render scale when the input is SVG.
+> This is also available through the generic `convert` command (`filex convert photo.jpg -o photo.png`) and as its own **Convert Image Format** entry in the interactive menu. The interactive flow accepts an image (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, ICO) or an SVG file, offers every format above, and only asks for a render scale when the input is SVG.
 
 ### Remove background
 
@@ -1282,8 +1282,8 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - Split PDF
 - Compress File (PDF, image, DOCX, video, or ZIP)
 - Image to PDF (asks for the order, like Merge PDFs)
-- PDF to Image
-- Convert Image Format
+- PDF to Image (PNG or JPG)
+- Convert Image Format (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF or ICO)
 - Remove Background
 - Change Background Color
 - Generate Favicon

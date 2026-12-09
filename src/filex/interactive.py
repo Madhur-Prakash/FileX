@@ -153,9 +153,9 @@ def interactive_mode() -> int:
         ("[*] Merge PDFs",       "merge",         "Combine multiple PDF files into one"),
         ("[*] Split PDF",        "split",         "Split a PDF into pages or chunks"),
         ("[*] Compress File",    "compress",      "Reduce size of PDF, image, DOCX, video, or ZIP"),
-        ("[*] Image to PDF",     "image-to-pdf",  "Convert JPG, PNG to PDF"),
-        ("[*] PDF to Image",     "pdf-to-image",  "Render PDF pages as PNG images"),
-        ("[*] Convert Image Format", "img-convert", "Convert JPG, PNG, WebP, BMP, TIFF, or rasterize SVG"),
+        ("[*] Image to PDF",     "image-to-pdf",  "Put images, or a folder's, into one PDF"),
+        ("[*] PDF to Image",     "pdf-to-image",  "Every PDF page as a PNG or JPG"),
+        ("[*] Convert Image Format", "img-convert", "JPG, PNG, WEBP, HEIC, AVIF, ICO and more, or rasterize SVG"),
         ("[*] Remove Background", "remove-bg",    "Remove the background from a photo"),
         ("[*] Change Background Color", "change-bg", "Replace a photo's background with a solid color"),
         ("[*] Generate Favicon", "favicon", "Create a multi-resolution .ico from any image"),
@@ -570,10 +570,16 @@ def _pdf_to_image_interactive() -> int:
     if not file_path:
         return 1
 
+    try:
+        image_format = select(message="Image format:", choices=["png", "jpg"],
+                              keybindings={"interrupt": [{"key": "c-c"}, {"key": "escape"}]}).execute()
+    except KeyboardInterrupt:
+        raise _GoBack
     default_dir = str(Path.cwd() / f"{Path(file_path).stem}_images")
     output_dir = _filepath_input("Output directory:", default=default_dir, only_directories=True)
 
-    args = SimpleNamespace(command="pdf-to-image", input=file_path, output_dir=output_dir or default_dir, verbose=False)
+    args = SimpleNamespace(command="pdf-to-image", input=file_path, output_dir=output_dir or default_dir,
+                           format=image_format, verbose=False)
     result = _run(args, "Rendering PDF pages to images…")
 
     console.print()
@@ -586,18 +592,19 @@ def _img_convert_interactive() -> int:
     console.print(Panel(
         "[bold]Convert Image Format[/bold]\n\n"
         "  Accepts either:\n"
-        "  • A JPG, PNG, WEBP, BMP, or TIFF image  →  converts to any other of those\n"
-        "  • An SVG file  →  rasterized into JPG, PNG, WEBP, BMP, or TIFF"
+        "  • An image (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, ICO)  →  any other of those formats\n"
+        "  • An SVG file  →  rasterized into any of them"
     ))
 
-    file_path = _filepath_input("Enter file path (.jpg, .png, .webp, .bmp, .tiff, or .svg):")
+    file_path = _filepath_input("Enter image or SVG path:")
     if not file_path:
         return 1
 
     source_ext = Path(file_path).suffix.lower().lstrip(".")
     is_svg = source_ext == "svg"
 
-    target_choices = [ext for ext in ("jpg", "png", "webp", "bmp", "tiff") if ext != source_ext]
+    target_choices = [ext for ext in ("jpg", "png", "webp", "heic", "avif", "bmp", "tiff", "gif", "ico")
+                      if ext != source_ext and not (ext == "jpg" and source_ext == "jpeg")]
     try:
         target_ext = select(message="Convert to format:", choices=target_choices).execute()
     except KeyboardInterrupt:
