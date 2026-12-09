@@ -92,6 +92,8 @@ Ignored for other files.
 | `--no-keep-transparency` | Keep transparency | Puts transparent areas on white, for example to make a JPEG. |
 | `--no-keep-orientation` | Keep orientation | Doesn't keep the rotation flag. |
 
+All four are kept by default. `--keep-exif`, `--keep-color-profile`, `--keep-transparency` and `--keep-orientation` say so explicitly, for example to override a script's earlier flag.
+
 ### Video flags
 
 Ignored for other files.

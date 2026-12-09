@@ -198,6 +198,7 @@ filex split report.pdf -o report_split/
 filex split report.pdf -o report_split/ --pages-per-file 3
 ```
 
+- **`--pages-per-file N`** (or its short form **`--chunk N`**) puts N pages in each file; the default is one page per file.
 - **No `-o`?** A folder named `<stem>_split/` is created in your **current working directory**.
 - **Per-page splits** are named `<stem>_page_001.pdf`, `<stem>_page_002.pdf`, …
 - **Chunks** are named `<stem>_part_001_p1-3.pdf`, `<stem>_part_002_p4-6.pdf`, …
@@ -985,7 +986,7 @@ filex imagemagick unset-path
 
 #### `filex config` commands
 
-The `config` subcommand manages all saved settings:
+The `config` subcommand (alias `filex cfg`) manages all saved settings:
 
 **Set a value**:
 
@@ -1056,10 +1057,10 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 ### Available operations
 
 - Convert Format
-- Merge PDFs
+- Merge PDFs (asks for the order: as entered, by name, date or size, and shows it)
 - Split PDF
 - Compress File (PDF, image, DOCX, video, or ZIP)
-- Image to PDF
+- Image to PDF (asks for the order, like Merge PDFs)
 - PDF to Image
 - Convert Image Format
 - Remove Background
