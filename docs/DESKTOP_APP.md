@@ -237,12 +237,13 @@ It opens for:
 **Pages** is on the Tools ring for a PDF.
 
 <p align="center">
-  <img src="images/desktop-pages.png" width="860" alt="Organize Pages: page 2 of a six-page PDF shown large on the left with Fit page and Fit width below, and on the right the pages as thumbnails two to a row with number badges, Rotate left, Rotate right, Delete, Extract and Select all, and Save as with the new file's name.">
+  <img src="images/desktop-pages.png" width="860" alt="Organize Pages: page 2 of a six-page PDF shown large on the left with Fit page, Fit width and the zoom buttons below, and on the right the pages as thumbnails two to a row with number badges, Rotate left, Rotate right, Delete, Extract and Select all, and Save as with the new file's name.">
 </p>
 
 **On the left, the PDF itself**, large, page after page, exactly as it will be saved: in the new order and turned the new way. Scroll through it like any PDF viewer.
 
 - **Fit page** shows each whole page; **Fit width** makes pages as wide as the window, for reading small print.
+- **Zoom:** **−** and **+** below the page, or **Ctrl + mouse wheel**, from 25% to 400%. The percentage between them is of the page's actual size. A page zoomed wider than the view scrolls sideways; **Fit page** or **Fit width** goes back to fitting.
 - **Click a page** to select it (Ctrl + click adds to the selection). It is outlined in the accent colour, here and on the right.
 - Below, *Page 2 of 6* says where you are.
 - A page that moved shows where it came from: *3 · page 5 of the original*.

@@ -137,6 +137,20 @@ class OrderingTests(unittest.TestCase):
         doc.save(source)
         runner = Runner(ToastStack())
         dialog = PagesDialog(source, runner)
+        dialog.resize(1100, 760)
+        dialog.show()
+        QApplication.processEvents()
+        fitted = dialog.view.current_zoom()
+        dialog.zoom_in.click()  # zoom: one step up, and neither Fit option stays on
+        self.assertGreater(dialog.view.current_zoom(), fitted)
+        self.assertEqual(dialog.fit.value(), "")
+        self.assertEqual(dialog.zoom_label.text(), f"{dialog.view.current_zoom():.0%}")
+        for _ in range(20):
+            dialog.zoom_in.click()
+        self.assertAlmostEqual(dialog.view.current_zoom(), 4.0, places=2)  # 400 % at most
+        self.assertGreater(dialog.view.horizontalScrollBar().maximum(), 0)  # wider than the view: scrolls across
+        dialog.fit.buttons["Fit page"].click()
+        self.assertAlmostEqual(dialog.view.current_zoom(), fitted, places=2)
         item = dialog.grid.takeItem(2)  # three to the front
         dialog.grid.insertItem(0, item)
         dialog._moved()

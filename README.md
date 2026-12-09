@@ -44,7 +44,7 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 ## What's new in 2.5
 
 - **You choose the order and the name.** Merging PDFs, or making one PDF, DOCX or ZIP from several files, first shows them in order: drag them, sort by name, date or size, or reverse, and name the new file. Windows doesn't tell an app the order you clicked files in, so FileX asks. On the CLI, `filex merge --sort name|date|size --reverse -o "Name.pdf"`. See [Order and name](docs/DESKTOP_APP.md#order-and-name-several-files-into-one).
-- **Organize Pages, rebuilt:** the PDF large on the left, page after page as it will be saved, and the pages small on the right to drag, rotate, delete or extract. Name the new file before you save. See [Organize Pages](docs/DESKTOP_APP.md#organize-pages).
+- **Organize Pages, rebuilt:** the PDF large on the left, page after page as it will be saved, with zoom from 25% to 400%, and the pages small on the right to drag, rotate, delete or extract. Name the new file before you save. See [Organize Pages](docs/DESKTOP_APP.md#organize-pages).
 
 ### In 2.4
 

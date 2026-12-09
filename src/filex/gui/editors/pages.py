@@ -25,6 +25,8 @@ _GAP = 18           # between pages in the large view
 _MARGIN = 22        # around them
 _MAX_WIDTH = 980    # pages never get wider than this, however wide the window
 _CACHE = 24         # large pages kept rendered
+_SCREEN = 96 / 72   # PDF points to screen pixels at 100 %
+_ZOOMS = (0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0)
 
 
 class DocumentView(QAbstractScrollArea):
@@ -33,6 +35,8 @@ class DocumentView(QAbstractScrollArea):
 
     page_clicked = Signal(int, object)  # row, Qt.KeyboardModifiers
     page_shown = Signal(int)            # the row mostly in view
+    zoom_changed = Signal(float)        # the zoom of the page in view, 1.0 = actual size
+    zoomed_by_hand = Signal()           # Ctrl + wheel
 
     def __init__(self, doc: pymupdf.Document) -> None:
         super().__init__()
@@ -40,6 +44,8 @@ class DocumentView(QAbstractScrollArea):
         self.pages: list[tuple[int, int]] = []  # (page index in the PDF, rotation), in order
         self.selected: set[int] = set()         # rows
         self.fit_page = True                    # the whole page in view; False: as wide as the view
+        self.zoom: float | None = None          # a chosen zoom, 1.0 = actual size; None: fit
+        self._content_width = 0.0
         self._cache: dict[tuple[int, int, int], QPixmap] = {}
         self._tops: list[float] = []
         self._sizes: list[tuple[float, float]] = []
@@ -47,6 +53,8 @@ class DocumentView(QAbstractScrollArea):
         self.setFrameShape(QAbstractScrollArea.Shape.NoFrame)
         self.verticalScrollBar().setSingleStep(40)
         self.verticalScrollBar().valueChanged.connect(self._scrolled)
+        self.horizontalScrollBar().setSingleStep(40)
+        self.horizontalScrollBar().valueChanged.connect(lambda _: self.viewport().update())
         self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
 
     # --- layout -----------------------------------------------------------------------------
@@ -61,10 +69,43 @@ class DocumentView(QAbstractScrollArea):
 
     def set_fit_page(self, on: bool) -> None:
         row = self.current_row()
-        self.fit_page = on
+        self.fit_page, self.zoom = on, None
         self._layout()
         self.scroll_to(row)
         self.viewport().update()
+
+    def current_zoom(self) -> float:
+        """The zoom of the page in view, as a share of its actual size."""
+        if not self.pages:
+            return 1.0
+        row = min(self.current_row(), len(self.pages) - 1)
+        index, rotation = self.pages[row]
+        rect = self.doc[index].rect
+        w = rect.height if rotation % 180 else rect.width
+        return self._sizes[row][0] / (w * _SCREEN) if w and self._sizes else 1.0
+
+    def set_zoom(self, zoom: float) -> None:
+        row = self.current_row()
+        self.zoom = max(_ZOOMS[0], min(_ZOOMS[-1], zoom))
+        self._layout()
+        self.scroll_to(row)
+        self.viewport().update()
+
+    def zoom_in(self) -> None:
+        now = self.current_zoom()
+        self.set_zoom(next((z for z in _ZOOMS if z > now + 0.005), _ZOOMS[-1]))
+
+    def zoom_out(self) -> None:
+        now = self.current_zoom()
+        self.set_zoom(next((z for z in reversed(_ZOOMS) if z < now - 0.005), _ZOOMS[0]))
+
+    def wheelEvent(self, event) -> None:
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:  # Ctrl + wheel zooms
+            (self.zoom_in if event.angleDelta().y() > 0 else self.zoom_out)()
+            self.zoomed_by_hand.emit()
+            event.accept()
+            return
+        super().wheelEvent(event)
 
     def current_row(self) -> int:
         middle = self.verticalScrollBar().value() + self.viewport().height() / 3
@@ -81,7 +122,10 @@ class DocumentView(QAbstractScrollArea):
         for index, rotation in self.pages:
             rect = self.doc[index].rect
             w, h = (rect.height, rect.width) if rotation % 180 else (rect.width, rect.height)
-            width = min(widest, tallest * w / h) if self.fit_page and h else widest
+            if self.zoom is not None:
+                width = w * _SCREEN * self.zoom
+            else:
+                width = min(widest, tallest * w / h) if self.fit_page and h else widest
             height = width * h / w if w else width
             self._tops.append(y)
             self._sizes.append((width, height))
@@ -90,6 +134,11 @@ class DocumentView(QAbstractScrollArea):
         bar = self.verticalScrollBar()
         bar.setPageStep(self.viewport().height())
         bar.setRange(0, max(0, total - self.viewport().height()))
+        self._content_width = max((width for width, _ in self._sizes), default=0.0) + 2 * _MARGIN
+        across = self.horizontalScrollBar()
+        across.setPageStep(self.viewport().width())
+        across.setRange(0, max(0, int(self._content_width - self.viewport().width())))
+        self.zoom_changed.emit(self.current_zoom())
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -99,10 +148,15 @@ class DocumentView(QAbstractScrollArea):
         if 0 <= row < len(self._tops):
             self.verticalScrollBar().setValue(int(self._tops[row] - _MARGIN))
 
+    def _left(self, width: float) -> float:
+        """Where a page starts across: centred, and scrolled sideways when zoomed past the view."""
+        span = max(float(self.viewport().width()), self._content_width)
+        return (span - width) / 2 - self.horizontalScrollBar().value()
+
     def row_at(self, point: QPoint) -> int | None:
         y = point.y() + self.verticalScrollBar().value()
         for row, (top, (width, height)) in enumerate(zip(self._tops, self._sizes)):
-            left = (self.viewport().width() - width) / 2
+            left = self._left(width)
             if top <= y <= top + height and left <= point.x() <= left + width:
                 return row
         return None
@@ -110,6 +164,7 @@ class DocumentView(QAbstractScrollArea):
     def _scrolled(self, value: int) -> None:
         if self._tops:
             self.page_shown.emit(self.current_row())
+            self.zoom_changed.emit(self.current_zoom())
 
     # --- drawing ---------------------------------------------------------------------------
 
@@ -138,7 +193,7 @@ class DocumentView(QAbstractScrollArea):
         for row, ((index, rotation), top, (width, height)) in enumerate(zip(self.pages, self._tops, self._sizes)):
             if top > visible.bottom() or top + height + 18 < visible.top():
                 continue
-            rect = QRectF((self.viewport().width() - width) / 2, top - offset, width, height)
+            rect = QRectF(self._left(width), top - offset, width, height)
             painter.fillRect(rect.translated(2, 3), QColor(0, 0, 0, 40))
             painter.drawPixmap(rect.toRect(), self._render(index, rotation, width))
             if row in self.selected:
@@ -171,8 +226,28 @@ class PagesDialog(EditorDialog):
         self.where.setObjectName("Subtle")
         self.fit = Chips(["Fit page", "Fit width"], "Fit page")
         self.fit.selected.connect(lambda label: self.view.set_fit_page(label == "Fit page"))
+        self.zoom_out = QPushButton("\u2212")
+        self.zoom_out.setToolTip("Zoom out (Ctrl + mouse wheel)")
+        self.zoom_out.clicked.connect(self._zoom_out)
+        self.zoom_in = QPushButton("+")
+        self.zoom_in.setToolTip("Zoom in (Ctrl + mouse wheel)")
+        self.zoom_in.clicked.connect(self._zoom_in)
+        self.zoom_label = QLabel("100%")
+        self.zoom_label.setMinimumWidth(44)
+        self.zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.zoom_label.setToolTip("Zoom, as a share of the page's actual size")
+        for button in (self.zoom_out, self.zoom_in):
+            button.setObjectName("Chip")
+            button.setFixedWidth(34)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.view.zoom_changed.connect(lambda zoom: self.zoom_label.setText(f"{zoom:.0%}"))
+        self.view.zoomed_by_hand.connect(self._clear_fit)
         bar = QHBoxLayout()
         bar.addWidget(self.fit)
+        bar.addSpacing(10)
+        bar.addWidget(self.zoom_out)
+        bar.addWidget(self.zoom_label)
+        bar.addWidget(self.zoom_in)
         bar.addStretch()
         bar.addWidget(self.where)
         canvas = QWidget()
@@ -345,6 +420,22 @@ class PagesDialog(EditorDialog):
         finally:
             self._from_view = False
         self.grid.scrollToItem(item)
+
+    def _zoom_in(self) -> None:
+        self._clear_fit()
+        self.view.zoom_in()
+
+    def _zoom_out(self) -> None:
+        self._clear_fit()
+        self.view.zoom_out()
+
+    def _clear_fit(self) -> None:
+        """A chosen zoom: neither Fit option is on any more."""
+        group = self.fit._group
+        group.setExclusive(False)
+        for button in self.fit.buttons.values():
+            button.setChecked(False)
+        group.setExclusive(True)
 
     def _page_shown(self, row: int) -> None:
         self.where.setText(f"Page {row + 1} of {self.grid.count()}")

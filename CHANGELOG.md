@@ -24,6 +24,7 @@ Choose the order files are combined in and the name of the new file, in the app 
 
 - **Organize Pages, rebuilt** (`src/filex/gui/editors/pages.py`):
   - **The PDF large on the left,** page after page in the new order and rotation, rendered as it scrolls into view, with **Fit page** (the default) and **Fit width**, and *Page 2 of 6* below. Click a page to select it; a moved page shows where it came from.
+  - **Zoom:** **−** and **+** below the large view, or **Ctrl + mouse wheel**, from 25% to 400% of the page's actual size, with the percentage shown. A page zoomed wider than the view scrolls sideways; **Fit page** and **Fit width** go back to fitting.
   - **The pages small on the right,** two to a row with number badges, to drag, rotate, delete, extract or select all. Clicking one brings it into view on the left.
   - **Save as:** name the new file (`<name> Organized` to start with). **Extract…** asks for the name of the extracted PDF.
 - Merge and the combine options on the wheel use the order and name chosen; with several folders, folder PDF and MERGE still make one result per folder without asking.
