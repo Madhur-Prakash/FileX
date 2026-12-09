@@ -64,6 +64,8 @@ class FileXApp(QObject):
         self.settings = QSettings("FileX", "FileX")
         self.toasts = ToastStack()
         self.runner = Runner(self.toasts)
+        self.runner.show_progress = self.show_progress
+        self._progress = None  # the Progress window, made the first time it's asked for
         self._windows: list[QWidget] = []
 
         self.wheel = WheelWindow()
@@ -73,6 +75,8 @@ class FileXApp(QObject):
         self.main = MainWindow(self.settings, tray_available=self.tray is not None)
         self.main.settings_changed.connect(self.apply_settings)
         self.main.quit_requested.connect(self.quit)
+        self.main.progress_requested.connect(self.show_progress)
+        self.runner.jobs_changed.connect(self._jobs_changed)
         self.runner.completed.connect(lambda result: self.main.add_results(result.outputs))
 
         self.watcher = DragWatcher(self._own_windows, self)
@@ -115,6 +119,7 @@ class FileXApp(QObject):
         if self.tray is None:
             return
         menu = QMenu()
+        self._progress_action = menu.addAction("Progress", self.show_progress)
         menu.addAction("Settings and recent files", self.main.bring_forward)
         menu.addSeparator()
         self._ctrl_action = QAction("Ctrl-drag wheel", menu, checkable=True)
@@ -127,6 +132,25 @@ class FileXApp(QObject):
         self.tray.activated.connect(self._tray_clicked)
         self.tray.show()
         self._tray_menu = menu
+
+    # --- progress ----------------------------------------------------------------------
+
+    def show_progress(self) -> None:
+        if self._progress is None:
+            from .progress_window import ProgressWindow
+
+            self._progress = ProgressWindow(self.runner)
+        self._progress.bring_forward()
+
+    def _jobs_changed(self) -> None:
+        """Say how many jobs are running in the tray menu, its tooltip and the main window."""
+        running = self.runner.running_count()
+        self.main.set_running(running)
+        if self.tray is None:
+            return
+        self._progress_action.setText(f"Progress · {running} running" if running else "Progress")
+        jobs = f"{running} job{'s' if running != 1 else ''} running" if running else "hold Ctrl while dragging a file"
+        self.tray.setToolTip(f"FileX - {jobs}")
 
     def _tray_clicked(self, reason) -> None:
         if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):

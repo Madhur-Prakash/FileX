@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRectF, Qt, QTimer
+from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget
 
@@ -65,7 +65,10 @@ class _CloseButton(QPushButton):
 
 
 class Toast(QWidget):
-    """One card. Starts as 'working', then becomes 'done' or 'failed'."""
+    """One card. Starts as 'working', then becomes 'done' or 'failed'. Closing it while the
+    job runs only hides it: the job goes on, and the Progress window shows it."""
+
+    dismissed = Signal()
 
     def __init__(self, stack: "ToastStack", title: str) -> None:
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
@@ -85,7 +88,9 @@ class Toast(QWidget):
         self._title.setFont(theme.text_font(10, QFont.Weight.DemiBold))
         self._title.setWordWrap(True)
         close = _CloseButton()
+        close.setToolTip("Hide this card. The job keeps running: see it in Progress.")
         close.clicked.connect(self.dismiss)
+        self._close = close
         self._message = QLabel()
         self._message.setObjectName("Subtle")
         self._message.setWordWrap(True)
@@ -110,10 +115,18 @@ class Toast(QWidget):
         self._buttons.setLayout(buttons)
         buttons.setContentsMargins(0, 4, 0, 0)
         self._buttons.hide()
-        # while working: stop the job, or skip the file it is on
+        # while working: open the Progress window, stop the job, or skip the file it is on
+        self._page = QPushButton("Show progress")
+        self._page.setObjectName("Link")
+        self._page.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._page.setToolTip("Every job, running and finished, in one window")
+        self._page.hide()
         self._skip = QPushButton("Skip file")
+        self._skip.hide()
         self._stop = QPushButton("Cancel")
+        self._stop.hide()
         controls = QHBoxLayout()
+        controls.addWidget(self._page)
         controls.addStretch()
         controls.addWidget(self._skip)
         controls.addWidget(self._stop)
@@ -159,13 +172,31 @@ class Toast(QWidget):
 
     def allow_cancel(self, cancel, skip=None) -> None:
         """Offer Cancel (and Skip file, for a batch) while the job runs."""
-        self._stop.clicked.connect(lambda: (cancel(), self._stop.setEnabled(False), self._stop.setText("Cancelling…")))
-        if skip is None:
-            self._skip.hide()
-        else:
+        self._stop.clicked.connect(cancel)
+        self._stop.show()
+        if skip is not None:
             self._skip.clicked.connect(skip)
+            self._skip.show()
         self._controls.show()
         self._relayout()
+
+    def allow_progress_page(self, show) -> None:
+        """A link to the Progress window while the job runs."""
+        self._page.clicked.connect(show)
+        self._page.show()
+        if self._state == "working":
+            self._controls.show()
+            self._relayout()
+
+    def show_cancelling(self) -> None:
+        self._stop.setEnabled(False)
+        self._stop.setText("Cancelling…")
+        self._skip.setEnabled(False)
+
+    def _finished(self) -> None:
+        """Out of the working state: no more Cancel or Progress link, and × now closes."""
+        self._controls.hide()
+        self._close.setToolTip("Close")
 
     def set_details(self, show) -> None:
         """A Details button that opens the full results."""
@@ -174,7 +205,7 @@ class Toast(QWidget):
 
     def succeed(self, message: str, outputs: list[Path]) -> None:
         self._state = "done"
-        self._controls.hide()
+        self._finished()
         self._outputs = [p for p in outputs if p.exists()]
         self._badge.setText("\ue73e")  # check
         self._badge.setStyleSheet(f"color: {theme.SUCCESS.name()};")
@@ -198,7 +229,7 @@ class Toast(QWidget):
 
     def fail(self, message: str) -> None:
         self._state = "failed"
-        self._controls.hide()
+        self._finished()
         self._badge.setText("\ue783")  # error
         self._badge.setStyleSheet(f"color: {theme.DANGER.name()};")
         self._title.setText("That didn't work")
@@ -213,7 +244,7 @@ class Toast(QWidget):
 
     def note(self, title: str, message: str = "") -> None:
         self._state = "done"
-        self._controls.hide()
+        self._finished()
         self._badge.setText("\ue946")
         self._title.setText(_breakable(title))
         if message:
@@ -231,6 +262,7 @@ class Toast(QWidget):
 
     def dismiss(self) -> None:
         self._stack.remove(self)
+        self.dismissed.emit()
         self.close()
 
     def fit(self) -> None:

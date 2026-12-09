@@ -16,6 +16,7 @@ The tray app with the **Ctrl-drag wheel**: what it offers, its editors, the Comp
 - [Magick: ImageMagick effects](#magick-imagemagick-effects)
 - [Compressing images and videos](#compressing-images-and-videos)
 - [Where results go](#where-results-go)
+- [Progress: every job in one place](#progress-every-job-in-one-place)
 - [Settings](#settings)
 - [Building the installer](#building-the-installer)
 - [Checking an installation](#checking-an-installation)
@@ -325,17 +326,55 @@ Results are saved next to the original by default, or in a folder you choose in 
 - `Page 001.pdf` becomes `Page 001.docx`, `Page 001 Compressed.pdf`, and so on.
 - If a name is already taken, FileX adds a number: `Page 001 Cropped (2).jpg`.
 
-Each job shows its progress in a card in the bottom-right corner. When it finishes, the card has *Open* and *Show in folder* buttons and closes by itself after 4 seconds; point at it to keep it open, or close it with the **×** in its corner.
+Each job shows its progress in a card in the bottom-right corner. When it finishes, the card has *Open* and *Show in folder* buttons. Every job, running or finished, is also in the [Progress](#progress-every-job-in-one-place) window.
+
+## Progress: every job in one place
+
+Each job shows its progress in a card in the bottom-right corner. The **Progress** window keeps every job of this session, so closing a card never loses track of one.
+
+<p align="center">
+  <img src="images/desktop-progress.png" width="520" alt="The Progress window: an upscale of three videos at 62 percent with Skip file and Cancel, a compression at 41 percent, a ZIP waiting its turn, and finished jobs below with Open and Show in folder, one cancelled and one that failed with its reason.">
+</p>
+
+**Open it from:**
+
+- **The tray menu:** **Progress** (it reads *Progress · 2 running* while jobs run). The tray icon's tooltip also says how many jobs are running.
+- **The settings window:** the **Progress** button at the top right, in the accent colour while anything runs.
+- **A working card:** its **Show progress** link.
+
+<p align="center">
+  <img src="images/desktop-progress-card.png" width="420" alt="A working card for an upscale of three videos, with its status line, progress bar, a Show progress link, Skip file and Cancel.">
+</p>
+
+**Running** jobs come first, oldest first. Each shows:
+
+- **What it is doing**, the same line as its card: the file, the step and, for AI upscaling, the frames done and the time left.
+- **A progress bar** with the percentage, when the job reports one; otherwise a moving bar.
+- **How long it has been running.**
+- **Cancel**, and **Skip file** for a batch, for the jobs that can be stopped: compress, zip and upscale. Cancel here or on the card does the same; nothing half-finished is kept.
+- **Waiting:** two jobs run at a time. A third waits its turn and says so, and can be cancelled before it starts.
+
+**Finished** jobs follow, newest first, with the time they finished and how long they took:
+
+- **Done:** the result, its folder, and **Open** and **Show in folder**.
+- **Didn't work:** the reason, the same message the card showed.
+- **Cancelled**, or nothing to do (for example a file already as small as it gets).
+- **Details**, for a compression of several files: the per-file results.
+
+**Clear finished** empties the finished list; running jobs stay. The list keeps the last 50 finished jobs and starts empty each time FileX starts. Files you made are also kept in **Recent results** in the settings window.
+
+**Closing a card while its job runs only hides the card.** The job goes on, and when it finishes a result card appears again, so you don't miss it. A finished card closes by itself after 4 seconds; point at it to keep it open, or close it with the **×**.
 
 ## Settings
 
 Click the FileX icon in the tray, or open FileX from the Start menu, to see:
 
+- **Progress**, at the top right: opens the [Progress](#progress-every-job-in-one-place) window, and says how many jobs are running.
 - **Recent results:** click one to open it, or click the folder button at the end of its row to show it in File Explorer. Right-click for both, or to remove it from the list.
 - **Settings:** turn the Ctrl-drag wheel on or off (this is also in the tray menu), start FileX with Windows, and choose where results are saved.
 - **External programs:** whether ffmpeg, Tesseract OCR, Microsoft Office or LibreOffice, and ImageMagick were found. Use *Locate…* to point FileX at a copy in an unusual place. FileX uses the same setting as `filex config set`.
 
-Closing the window keeps FileX running in the tray. To stop it, use **Quit FileX** in the tray menu.
+Closing the window keeps FileX running in the tray. To stop it, use **Quit FileX** in the tray menu. The tray menu also has **Progress** and **Settings and recent files**.
 
 ## Building the installer
 

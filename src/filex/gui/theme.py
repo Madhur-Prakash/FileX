@@ -204,6 +204,8 @@ QPushButton#Primary:hover {{
 }}
 QPushButton#Primary:pressed {{ background: {ACCENT_DEEP.name()}; }}
 QPushButton#Primary:disabled {{ background: #f4c7d0; color: #ffffff; }}
+QPushButton#Link {{ background: transparent; border: none; color: {ACCENT.name()}; padding: 6px 2px; font-weight: 600; }}
+QPushButton#Link:hover {{ color: {ACCENT_DEEP.name()}; text-decoration: underline; }}
 QPushButton#Chip {{
     border-radius: 13px;
     padding: 4px 8px;

@@ -6,7 +6,7 @@
 ![CLI](https://img.shields.io/badge/CLI-Interactive-0F766E?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![FileX](https://img.shields.io/badge/FileX-Document%20Suite-111827?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-2.3.1-E11D48?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-2.4.0-E11D48?style=for-the-badge)
 
 **Convert, compress, merge, split, lock and OCR your files, fully offline.**
 
@@ -26,7 +26,7 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 
 ## Table of contents
 
-- [What's new in 2.3](#whats-new-in-23)
+- [What's new in 2.4](#whats-new-in-24)
 - [Features](#features)
 - [Documentation](#documentation)
 - [Installation](#installation)
@@ -41,7 +41,12 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 - [Security](#security)
 - [License](#license)
 
-## What's new in 2.3
+## What's new in 2.4
+
+- **A Progress window for every job.** Long jobs, such as upscaling, compressing or converting, show in a card in the corner. Close the card and the job is still in **Progress**, with its bar, status line, time taken, *Cancel* and *Skip file*, and the result once it finishes. Open it from the tray menu, the settings window, or *Show progress* on a card. See [Progress](docs/DESKTOP_APP.md#progress-every-job-in-one-place).
+- **A closed card comes back when its job finishes**, so you never miss a result.
+
+### In 2.3
 
 - **Upscale photos and videos:** make them bigger and sharper, to 1080p by default or up to 4K. **AI** with Real-ESRGAN rebuilds sharp edges and detail on the graphics card; **Standard** is fast but adds no detail. `Upscale` in the app, [`filex upscale`](docs/CLI.md#upscale-photos-and-videos) on the command line, with a live progress bar. See [Upscale](docs/DESKTOP_APP.md#upscale-bigger-and-sharper).
 - **Real-ESRGAN and its models come with the installer**, so AI upscaling works offline from the first run.
@@ -222,6 +227,7 @@ The full guide for Windows, macOS and Linux is in [Dependencies](docs/DEPENDENCI
 - **Presentations too.** Drag a `.pptx`, `.ppt` or `.odp` to get a `PDF`, or every slide as a `JPG` or `PNG`.
 - **`Upscale`** makes photos and videos bigger and sharper, to 1080p or up to 4K, with AI (Real-ESRGAN) or the standard method. See [Upscale](docs/DESKTOP_APP.md#upscale-bigger-and-sharper).
 - **`Magick`** applies ImageMagick effects with a live preview. See [Magick](docs/DESKTOP_APP.md#magick-imagemagick-effects).
+- **`Progress`** shows every job, running and finished, even after you close its card. See [Progress](docs/DESKTOP_APP.md#progress-every-job-in-one-place).
 - **Everything runs on your computer.** The app watches only the main mouse button, the pointer and `Ctrl`.
 
 Run it from the repository:

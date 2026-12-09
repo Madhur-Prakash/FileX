@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.4.0](https://github.com/Madhur-Prakash/FileX/compare/v2.3.1...v2.4.0) - 2026-12-09
+
+A Progress window in the desktop app: every job, running and finished, stays in one place, even after you close its card.
+
+### Added
+
+- **Progress window** (`src/filex/gui/progress_window.py`): every job of this session.
+  - **Running** jobs: what each is doing (the same status line as its card), a progress bar with the percentage, the time it has been running, and **Cancel** and **Skip file** for the jobs that can be stopped (compress, zip, upscale).
+  - **Waiting** jobs: two jobs run at a time; a third says it is waiting its turn and can be cancelled before it starts.
+  - **Finished** jobs, newest first, with the time they finished and how long they took: the result with **Open** and **Show in folder**, the reason a job didn't work, *Cancelled*, and **Details** for a compression of several files.
+  - **Clear finished**, and a summary such as *2 running · 5 finished · 1 didn't work*. The last 50 finished jobs are kept for the session.
+- **Ways to open it:** **Progress** in the tray menu (*Progress · 2 running* while jobs run), a **Progress** button at the top of the settings window (in the accent colour while anything runs), and a **Show progress** link on every working card. The tray icon's tooltip says how many jobs are running.
+
+### Changed
+
+- **Closing a working card only hides it.** The job goes on, its × says so, and when it finishes a result card appears again, so the result isn't missed.
+- **Cancel reads as cancelled,** on the card and in Progress, not as a failure; Cancel on the card and in Progress are the same button.
+- Jobs are tracked in one place (`Job` in `src/filex/gui/runner.py`), which the card and the Progress window both show.
+
 ## [2.3.1](https://github.com/Madhur-Prakash/FileX/compare/v2.3.0...v2.3.1) - 2026-12-02
 
 A small fix to the desktop app: result cards now have a visible close button, and close sooner.

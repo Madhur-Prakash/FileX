@@ -208,6 +208,7 @@ class MainWindow(QMainWindow):
 
     settings_changed = Signal()
     quit_requested = Signal()
+    progress_requested = Signal()
 
     def __init__(self, settings, tray_available: bool) -> None:
         super().__init__()
@@ -240,10 +241,15 @@ class MainWindow(QMainWindow):
         heading.setSpacing(0)
         heading.addWidget(title)
         heading.addWidget(subtitle)
+        self.progress_button = QPushButton("Progress")
+        self.progress_button.setToolTip("Every job, running and finished, with its progress")
+        self.progress_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.progress_button.clicked.connect(self.progress_requested)
         header = QHBoxLayout()
         header.addWidget(logo)
         header.addSpacing(6)
         header.addLayout(heading, 1)
+        header.addWidget(self.progress_button, 0, Qt.AlignmentFlag.AlignVCenter)
         layout.addLayout(header)
         layout.addWidget(HowToCard())
 
@@ -304,6 +310,13 @@ class MainWindow(QMainWindow):
             return version("filex")
         except Exception:
             return ""
+
+    def set_running(self, count: int) -> None:
+        """The Progress button says how many jobs are running, in the accent when any are."""
+        self.progress_button.setText(f"Progress · {count} running" if count else "Progress")
+        self.progress_button.setObjectName("Primary" if count else "")
+        self.progress_button.style().unpolish(self.progress_button)
+        self.progress_button.style().polish(self.progress_button)
 
     # --- settings -------------------------------------------------------------------
 
