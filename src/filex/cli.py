@@ -155,6 +155,15 @@ def _print_effects() -> None:
     print("Anything else ImageMagick can do: --raw \"<its own arguments>\"")
 
 
+
+def _add_order_options(parser) -> None:
+    """--sort and --reverse, for the commands that put several files into one."""
+    parser.add_argument("--sort", choices=["given", "name", "date", "size"], default="given",
+                        help="The order the files go in: given (as typed; a folder's files in name order), name "
+                             "(natural: 2 before 10), date (oldest modified first) or size (smallest first). "
+                             "Default: given")
+    parser.add_argument("--reverse", action="store_true", help="Turn the order round")
+
 def build_parser() -> argparse.ArgumentParser:
     from .services.compression import explain
     from .services.compression.models import Audio, CompressionSettings, Mode
@@ -169,9 +178,14 @@ def build_parser() -> argparse.ArgumentParser:
     convert_parser.add_argument("-o", "--output", help="Output file path")
     convert_parser.set_defaults(command="convert")
 
-    merge_parser = subparsers.add_parser("merge", aliases=["m"], help="Merge PDF files")
+    merge_parser = subparsers.add_parser(
+        "merge", aliases=["m"], help="Merge PDF files",
+        description="Merge PDFs into one, in the order given (a folder's PDFs in name order), or sorted with --sort.",
+        epilog="Examples:  filex merge b.pdf a.pdf c.pdf   |   filex merge *.pdf --sort name -o Report.pdf   |   "
+               "filex merge scans --sort date --reverse")
     merge_parser.add_argument("inputs", nargs="+", help="PDF files to merge, or a folder to merge the PDFs inside it")
-    merge_parser.add_argument("-o", "--output", help="Output PDF path")
+    merge_parser.add_argument("-o", "--output", help="Output PDF path, which names the new file")
+    _add_order_options(merge_parser)
     merge_parser.set_defaults(command="merge")
 
     split_parser = subparsers.add_parser("split", aliases=["sp"], help="Split a PDF into pages or page chunks")
@@ -326,7 +340,8 @@ def build_parser() -> argparse.ArgumentParser:
     image_to_pdf_parser = subparsers.add_parser("image-to-pdf", aliases=["itp"], help="Convert images to PDF")
     image_to_pdf_parser.add_argument("inputs", nargs="+",
                                      help="Image files to combine into a PDF, or a folder to use the images inside it")
-    image_to_pdf_parser.add_argument("-o", "--output", help="Output PDF path")
+    image_to_pdf_parser.add_argument("-o", "--output", help="Output PDF path, which names the new file")
+    _add_order_options(image_to_pdf_parser)
     image_to_pdf_parser.set_defaults(command="image-to-pdf")
 
     pdf_to_image_parser = subparsers.add_parser("pdf-to-image", aliases=["pti"], help="Convert a PDF to image files")
@@ -913,7 +928,8 @@ def app(argv: Sequence[str] | None = None) -> int:
     if args.command == "compress":  # the measured result, like the app's results window
         print(result.message)
         print(f"File saved to {result.output_paths[0]}")
-    elif args.command in ("zip", "magick", "montage", "pdf-edit", "upscale"):  # what was done, then where it is
+    elif args.command in ("zip", "magick", "montage", "pdf-edit", "upscale", "merge", "image-to-pdf"):
+        # what was done (for merge, the order the files went in), then where it is
         print(result.message)
         if len(result.output_paths) == 1:
             print(f"File saved to {result.output_paths[0]}")

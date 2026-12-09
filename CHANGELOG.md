@@ -5,6 +5,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.5.0](https://github.com/Madhur-Prakash/FileX/compare/v2.4.0...v2.5.0) - 2026-12-09
+
+Choose the order files are combined in and the name of the new file, in the app and on the command line; and Organize Pages rebuilt around a large view of the PDF.
+
+### Added
+
+- **Order and name window** (`src/filex/gui/combine_dialog.py`), before several files become one: Merge with several PDFs, PDF or DOCX from several images, ZIP of several files (the name only), and MERGE or PDF on one folder.
+  - The files in order, each with a picture (a PDF's first page, or the image), its size and its date.
+  - Drag to reorder, **Move up** / **Move down**, **Sort by** *As dropped*, *Name* (natural), *Date modified* or *Size*, **Reverse**, and **Leave out**.
+  - **The new file's name**, with where it will be saved; a name that is taken shows the name FileX will use instead, and names Windows refuses are pointed out before starting.
+  - Why: Windows doesn't tell an app the order files were clicked in. A drag from Explorer lists them in the folder's order with the grabbed file first, which is what Merge used until now.
+- **`--sort given|name|date|size` and `--reverse`** for `filex merge` and `filex image-to-pdf`, applied after folders are opened up. Both commands now print the order they used, such as `Merged 3 PDFs, in this order: intro.pdf, page 2.pdf, page 10.pdf`.
+- **Interactive menu:** *Merge PDFs* and *Images to PDF* ask for the order (as entered, by name, by date either way, or by size) and show the resulting list before asking for the output name.
+- `src/filex/services/ordering.py`: the sorts and the file-name check, shared by the app and the CLI.
+
+### Changed
+
+- **Organize Pages, rebuilt** (`src/filex/gui/editors/pages.py`):
+  - **The PDF large on the left,** page after page in the new order and rotation, rendered as it scrolls into view, with **Fit page** (the default) and **Fit width**, and *Page 2 of 6* below. Click a page to select it; a moved page shows where it came from.
+  - **The pages small on the right,** two to a row with number badges, to drag, rotate, delete, extract or select all. Clicking one brings it into view on the left.
+  - **Save as:** name the new file (`<name> Organized` to start with). **Extract…** asks for the name of the extracted PDF.
+- Merge and the combine options on the wheel use the order and name chosen; with several folders, folder PDF and MERGE still make one result per folder without asking.
+
 ## [2.4.0](https://github.com/Madhur-Prakash/FileX/compare/v2.3.1...v2.4.0) - 2026-12-09
 
 A Progress window in the desktop app: every job, running and finished, stays in one place, even after you close its card.

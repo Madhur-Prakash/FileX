@@ -10,6 +10,7 @@ from typing import Callable
 
 from .discovery import discover_input
 from .exceptions import ConvertXError, UnsupportedFormatError
+from .services.ordering import GIVEN, describe_order, order_paths
 from .output import default_output_path, prepare_output_path
 from .utils import NO_WINDOW
 from .converter import convert
@@ -312,13 +313,15 @@ def run_operation(
     if command == "merge":
         # A folder stands for the PDFs directly inside it, in name order.
         input_paths, first = _expand_folders(list(args.inputs), {".pdf"}, "PDFs")
+        input_paths = order_paths(input_paths, getattr(args, "sort", None) or GIVEN, getattr(args, "reverse", False))
         for path in input_paths:
             discover_input(path)  # the same checks a file given by name gets
         default = Path.cwd() / f"{first.name}_merged.pdf" if first.is_dir() else default_output_path(input_paths[0], ".pdf")
         output_path = _resolve_output_path(args.output, default)
         prepare_output_path(output_path)
         merge_pdfs(input_paths, output_path)
-        return OperationResult([output_path], f"Merged {len(input_paths)} PDFs")
+        return OperationResult([output_path], f"Merged {len(input_paths)} PDFs, in this order: "
+                                              f"{describe_order(input_paths)}")
 
     if command == "split":
         discovered = discover_input(args.input)
@@ -451,13 +454,15 @@ def run_operation(
         from .services.image_edit import READ_SUFFIXES, heif_supported
 
         image_paths, first = _expand_folders(list(args.inputs), READ_SUFFIXES, "images")
+        image_paths = order_paths(image_paths, getattr(args, "sort", None) or GIVEN, getattr(args, "reverse", False))
         if any(path.suffix.lower() in (".heic", ".heif") for path in image_paths):
             heif_supported()  # lets Pillow open HEIC, when the plugin is installed
         default = Path.cwd() / f"{first.name}.pdf" if first.is_dir() else default_output_path(image_paths[0], ".pdf")
         output_path = _resolve_output_path(args.output, default)
         prepare_output_path(output_path)
         images_to_pdf(image_paths, output_path)
-        return OperationResult([output_path], f"Created PDF from {len(image_paths)} image(s)")
+        return OperationResult([output_path], f"Created PDF from {len(image_paths)} image(s), in this order: "
+                                              f"{describe_order(image_paths)}")
 
     if command == "img-convert":
         source = _resolve_source(args.input)

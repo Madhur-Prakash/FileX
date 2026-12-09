@@ -6,7 +6,7 @@
 ![CLI](https://img.shields.io/badge/CLI-Interactive-0F766E?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![FileX](https://img.shields.io/badge/FileX-Document%20Suite-111827?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-2.4.0-E11D48?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-2.5.0-E11D48?style=for-the-badge)
 
 **Convert, compress, merge, split, lock and OCR your files, fully offline.**
 
@@ -26,7 +26,7 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 
 ## Table of contents
 
-- [What's new in 2.4](#whats-new-in-24)
+- [What's new in 2.5](#whats-new-in-25)
 - [Features](#features)
 - [Documentation](#documentation)
 - [Installation](#installation)
@@ -41,7 +41,12 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 - [Security](#security)
 - [License](#license)
 
-## What's new in 2.4
+## What's new in 2.5
+
+- **You choose the order and the name.** Merging PDFs, or making one PDF, DOCX or ZIP from several files, first shows them in order: drag them, sort by name, date or size, or reverse, and name the new file. Windows doesn't tell an app the order you clicked files in, so FileX asks. On the CLI, `filex merge --sort name|date|size --reverse -o "Name.pdf"`. See [Order and name](docs/DESKTOP_APP.md#order-and-name-several-files-into-one).
+- **Organize Pages, rebuilt:** the PDF large on the left, page after page as it will be saved, and the pages small on the right to drag, rotate, delete or extract. Name the new file before you save. See [Organize Pages](docs/DESKTOP_APP.md#organize-pages).
+
+### In 2.4
 
 - **A Progress window for every job.** Long jobs, such as upscaling, compressing or converting, show in a card in the corner. Close the card and the job is still in **Progress**, with its bar, status line, time taken, *Cancel* and *Skip file*, and the result once it finishes. Open it from the tray menu, the settings window, or *Show progress* on a card. See [Progress](docs/DESKTOP_APP.md#progress-every-job-in-one-place).
 - **A closed card comes back when its job finishes**, so you never miss a result.

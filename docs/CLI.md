@@ -160,11 +160,28 @@ filex excel-to-pdf workbook.xlsx -o workbook.pdf
 ```bash
 filex merge one.pdf two.pdf -o merged.pdf
 filex merge Invoices/ -o invoices.pdf          # every PDF directly inside the folder
+filex merge *.pdf --sort name -o Report.pdf    # in name order, whatever order the shell gives
+filex merge scans/ --sort date --reverse       # newest first
 ```
 
-- **A folder stands for the PDFs directly inside it**, in natural name order (`2.pdf` before `10.pdf`). Sub-folders are not searched.
-- **Files and folders can be mixed**, and are merged in the order you write them.
-- **No `-o`?** The output is saved in your **current working directory**, named after the first input file (e.g. `one.pdf`), or `<folder>_merged.pdf` when the first input is a folder.
+**The order the PDFs go in:**
+
+- **By default, the order you write them.** `filex merge c.pdf a.pdf b.pdf` gives c, then a, then b.
+- **A folder stands for the PDFs directly inside it**, in natural name order (`2.pdf` before `10.pdf`). Sub-folders are not searched. Files and folders can be mixed.
+- **`--sort` puts them in another order,** after folders are opened up:
+
+  | `--sort` | Order |
+  |----------|-------|
+  | `given` | As written (the default) |
+  | `name` | Natural name order: `page 2` before `page 10`, case ignored |
+  | `date` | Date modified, oldest first |
+  | `size` | Smallest first |
+
+- **`--reverse`** turns any of them round: `--sort date --reverse` is newest first.
+- **FileX prints the order it used**, for example `Merged 3 PDFs, in this order: intro.pdf, page 2.pdf, page 10.pdf`.
+- Every page of each PDF goes in, one PDF after another.
+
+**The name of the new file:** `-o` names it, for example `-o "Semester 3.pdf"`. Without `-o`, the output is saved in your **current working directory**, named after the first input file (e.g. `one.pdf`), or `<folder>_merged.pdf` when the first input is a folder.
 
 Alias:
 
@@ -356,7 +373,8 @@ filex image-to-pdf Scans/ -o scans.pdf         # every image directly inside the
 
 - **A folder stands for the images directly inside it**, in natural name order (`page 2` before `page 10`). Sub-folders are not searched.
 - **Files and folders can be mixed**, and become pages in the order you write them.
-- **No `-o`?** The PDF is saved in your **current working directory** as `<first_image_stem>.pdf` (e.g. `page1.pdf` for the first example), or `<folder>.pdf` when the first input is a folder.
+- **`--sort name|date|size` and `--reverse`** choose another order, as for [merge](#merge-pdfs), and FileX prints the order it used.
+- **`-o` names the PDF.** Without it, the PDF is saved in your **current working directory** as `<first_image_stem>.pdf` (e.g. `page1.pdf` for the first example), or `<folder>.pdf` when the first input is a folder.
 
 Alias:
 

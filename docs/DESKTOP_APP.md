@@ -12,6 +12,8 @@ The tray app with the **Ctrl-drag wheel**: what it offers, its editors, the Comp
 - [Editors](#editors)
 - [Edit Text: fix a PDF in place](#edit-text-fix-a-pdf-in-place)
 - [Folders](#folders)
+- [Order and name: several files into one](#order-and-name-several-files-into-one)
+- [Organize Pages](#organize-pages)
 - [Upscale: bigger and sharper](#upscale-bigger-and-sharper)
 - [Magick: ImageMagick effects](#magick-imagemagick-effects)
 - [Compressing images and videos](#compressing-images-and-videos)
@@ -93,6 +95,8 @@ filex-gui
 - **PDFs:** merge into one.
 - **Any group:** ZIP.
 
+Before several files become one, you choose their order and the new file's name: see [Order and name](#order-and-name-several-files-into-one).
+
 **Mixed files** can be zipped, or compressed when every file supports it.
 
 **Folders** have options of their own: see [Folders](#folders) below. A folder dragged together with files can be zipped with them.
@@ -104,6 +108,7 @@ Some options ask one quick question before they run:
 - **Split:** how many pages go in each file.
 - **Magick:** which effects to apply. See [Magick](#magick-imagemagick-effects) below.
 - **Upscale:** AI or standard, and how big. See [Upscale](#upscale-bigger-and-sharper) below.
+- **Merge, and one PDF, DOCX or ZIP from several files:** the order and the new file's name. See [Order and name](#order-and-name-several-files-into-one) below.
 - **Sheet:** the layout (contact sheet, row, column or animated GIF) and its size.
 - **Watermark:** the text, and how strong it is.
 - **New BG:** the colour to put behind the cut-out subject.
@@ -123,7 +128,7 @@ These tools open a window instead of running straight away:
   - On images, see the EXIF details (camera, date, GPS) and save a copy without them.
   - On PDFs, edit the title, author, subject and keywords.
 - **Edit Text:** click a line of a PDF and type the fix; it is written back in the PDF's own font. See [Edit Text](#edit-text-fix-a-pdf-in-place).
-- **Pages:** reorder a PDF's pages by dragging, rotate or delete them, or extract the selected ones into a new PDF.
+- **Pages:** the PDF large on the left, its pages small on the right to reorder by dragging, rotate, delete or extract, and a name for the new file. See [Organize Pages](#organize-pages).
 
 ## Edit Text: fix a PDF in place
 
@@ -170,8 +175,8 @@ Hold `Ctrl` and drag a folder, and the wheel shows what FileX can do with the fo
 |--------|---------------|--------------|
 | **ZIP** | Always | Packs the whole folder into `<folder>.zip`, beside it. |
 | **ZIP EACH** | Several folders dragged | One `.zip` per folder, each beside its folder. |
-| **PDF** | The folder holds images | Every image directly inside it becomes one page of `<folder>.pdf`, in name order. |
-| **MERGE** | The folder holds two or more PDFs | Merges them, in name order, into `<folder> Merged.pdf`. |
+| **PDF** | The folder holds images | Every image directly inside it becomes one page of `<folder>.pdf`. You choose the order (name order to start with) and the name first. |
+| **MERGE** | The folder holds two or more PDFs | Merges them into `<folder> Merged.pdf`. You choose the order (name order to start with) and the name first. |
 | **SHEET** | The folder holds two or more images | A contact sheet, row, column or animated GIF of them. Needs ImageMagick. |
 
 How zipping a folder works:
@@ -186,7 +191,7 @@ Good to know:
 
 - **PDF, MERGE and SHEET use the files directly inside the folder**, not those in its sub-folders. ZIP takes everything.
 - **Name order is natural:** `page 2` comes before `page 10`.
-- **With several folders,** PDF, MERGE and SHEET make one result per folder.
+- **With several folders,** PDF, MERGE and SHEET make one result per folder, in name order and named after each folder, without asking.
 - **A very large folder never holds the wheel back.** FileX measures it for a moment only; past that, the centre shows a count such as `20,000+ files`.
 
 The same from the command line:
@@ -198,6 +203,59 @@ The same from the command line:
 | PDF | [`filex image-to-pdf Folder/`](CLI.md#image-to-pdf) |
 | MERGE | [`filex merge Folder/`](CLI.md#merge-pdfs) |
 | SHEET | [`filex montage Folder/`](CLI.md#combine-images) |
+
+## Order and name: several files into one
+
+When several files become one, FileX first shows them in a small window, so you choose **the order they go in** and **the name of the new file**:
+
+<p align="center">
+  <img src="images/desktop-order-and-name.png" width="460" alt="The Merge PDFs window: four PDFs listed in order with thumbnails, size and date, Sort by As dropped, Name, Date modified or Size, Reverse, Move up, Move down and Leave out, and the new file's name with where it will be saved.">
+</p>
+
+It opens for:
+
+- **Merge** with several PDFs.
+- **PDF** or **DOCX** with several images (one document from all of them).
+- **ZIP** with several files or folders (the name only: order doesn't matter in a ZIP).
+- **MERGE** or **PDF** on one folder: the PDFs or images inside it, in name order to start with.
+
+**Why it asks:** Windows doesn't tell an app the order you clicked files in. A drag from Explorer lists them in the folder's order, with the file you grabbed first. So the window shows that order, and you fix it if it isn't what you want.
+
+**The order:**
+
+- **Drag** a file up or down, or select it and use **Move up** and **Move down**.
+- **Sort by** *As dropped*, *Name* (natural: `page 2` before `page 10`), *Date modified* (oldest first) or *Size* (smallest first). **Reverse** turns the list round.
+- **Leave out** drops a file from this merge without touching it. At least two files stay.
+- Each row shows a picture of the file (a PDF's first page, or the image), its size and its date, so you can tell similar names apart.
+
+**The name:** type it without the extension, which is added for you. The window says where the file will be saved, and if that name is taken it shows the name FileX will use instead, such as `Semester 3 (2).pdf`: nothing is ever overwritten. Names Windows refuses (with `\ / : * ? " < > |`, or `CON`, `NUL` and so on) are pointed out before you can start.
+
+**Cancel** runs nothing. On the command line, `--sort`, `--reverse` and `-o` do the same: see [Merge PDFs](CLI.md#merge-pdfs).
+
+## Organize Pages
+
+**Pages** is on the Tools ring for a PDF.
+
+<p align="center">
+  <img src="images/desktop-pages.png" width="860" alt="Organize Pages: page 2 of a six-page PDF shown large on the left with Fit page and Fit width below, and on the right the pages as thumbnails two to a row with number badges, Rotate left, Rotate right, Delete, Extract and Select all, and Save as with the new file's name.">
+</p>
+
+**On the left, the PDF itself**, large, page after page, exactly as it will be saved: in the new order and turned the new way. Scroll through it like any PDF viewer.
+
+- **Fit page** shows each whole page; **Fit width** makes pages as wide as the window, for reading small print.
+- **Click a page** to select it (Ctrl + click adds to the selection). It is outlined in the accent colour, here and on the right.
+- Below, *Page 2 of 6* says where you are.
+- A page that moved shows where it came from: *3 · page 5 of the original*.
+
+**On the right, the pages small,** two to a row with their new numbers:
+
+- **Drag** pages to reorder them. Ctrl or Shift + click selects several.
+- **Click one** to bring it into view on the left.
+- **Rotate left** and **Rotate right** turn the selected pages; **Delete** removes them (at least one page stays).
+- **Extract…** saves the selected pages as a new PDF and asks what to call it.
+- **Select all**, and a count of pages and of those selected.
+
+**Save as:** the new file's name, `<name> Organized` to start with. The original is never changed. **Reset** brings back the PDF as it opened.
 
 ## Upscale: bigger and sharper
 

@@ -183,6 +183,13 @@ class FileXApp(QObject):
                 self._open_editor(action, files[0])
                 return
             options: dict = {}
+            from .combine_dialog import ask_combine, wants_dialog
+
+            if wants_dialog(action.id, files):  # several files into one: their order and the new name
+                chosen = ask_combine(action.id, files)
+                if chosen is None:
+                    return
+                options.update(chosen)
             if action.kind == PROMPT:
                 from .prompts import PROMPTS
 

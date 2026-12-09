@@ -340,7 +340,7 @@ def actions_for(paths: list[Path]) -> list[Action]:
         actions = [a for a in _single_kind_actions(kind, paths[0] if len(suffixes) == 1 else None) if a.multi]
         if kind == "image":
             own = next(iter(suffixes)) if len(suffixes) == 1 else ""
-            actions = [Action("combine:pdf", "PDF", "All images in one PDF, in this order"),
+            actions = [Action("combine:pdf", "PDF", "All images in one PDF, in the order you choose"),
                        Action("combine:docx", "DOCX", "All images in one Word document")]
             actions += [a for a in _image_actions(own) if a.multi and a.id not in ("to:pdf", "to:docx", "compress")]
             compress = _image_compress(suffixes)

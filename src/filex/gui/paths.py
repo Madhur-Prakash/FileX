@@ -26,6 +26,12 @@ def output_dir(source: Path, tag: str) -> Path:
     return unique(folder / f"{base_name(source)} {tag}")
 
 
+def named_path(source: Path, name: str, suffix: str) -> Path:
+    """A name the user typed, beside ``source`` (or in the chosen folder), never over a file."""
+    folder = output_folder or source.parent
+    return unique(folder / f"{name}{suffix}")
+
+
 def combined_path(sources: list[Path], suffix: str, tag: str) -> Path:
     first = sources[0]
     folder = output_folder or first.parent

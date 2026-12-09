@@ -325,6 +325,36 @@ def _convert_interactive() -> int:
     return 0
 
 
+
+def _ask_order(files: list[str], suffixes: set[str], noun: str) -> tuple[str, bool]:
+    """How to order the files before combining them, with the resulting order shown."""
+    from .operations import _expand_folders
+    from .services.ordering import order_paths
+
+    _ESC = {"interrupt": [{"key": "c-c"}, {"key": "escape"}]}
+    orders = [("As entered (a folder's files in name order)", ("given", False)),
+              ("By name (2 before 10)", ("name", False)),
+              ("By date modified, oldest first", ("date", False)),
+              ("By date modified, newest first", ("date", True)),
+              ("By size, smallest first", ("size", False))]
+    try:
+        sort, reverse = dict(orders)[select(message="Order:", choices=[name for name, _ in orders],
+                                            keybindings=_ESC).execute()]
+    except KeyboardInterrupt:
+        raise _GoBack
+    try:
+        paths, _first = _expand_folders(files, suffixes, noun)
+    except ConvertXError:
+        return sort, reverse  # the run reports it
+    ordered = order_paths(paths, sort, reverse)
+    console.print("  [bold]They go in this order:[/bold]")
+    for number, path in enumerate(ordered[:12], 1):
+        console.print(f"   {number:>2}. {path.name}")
+    if len(ordered) > 12:
+        console.print(f"   … and {len(ordered) - 12} more")
+    return sort, reverse
+
+
 def _merge_interactive() -> int:
     """Merge multiple PDF files."""
     console.print(Panel(
@@ -338,8 +368,10 @@ def _merge_interactive() -> int:
         console.print("[red]At least 2 PDF files, or a folder of PDFs, are required to merge[/red]")
         return 1
 
-    output_path = _filepath_input("Output PDF path:", default=str(Path.cwd() / "merged.pdf"))
-    args = SimpleNamespace(command="merge", inputs=files, output=output_path or str(Path.cwd() / "merged.pdf"), verbose=False)
+    sort, reverse = _ask_order(files, {".pdf"}, "PDFs")
+    output_path = _filepath_input("Output PDF path (this names the new file):", default=str(Path.cwd() / "merged.pdf"))
+    args = SimpleNamespace(command="merge", inputs=files, output=output_path or str(Path.cwd() / "merged.pdf"),
+                           sort=sort, reverse=reverse, verbose=False)
     result = _run(args, f"Merging {len(files)} PDFs…")
 
     console.print()
@@ -510,8 +542,12 @@ def _image_to_pdf_interactive() -> int:
         console.print("[red]At least one image file or folder is required[/red]")
         return 1
 
-    output_path = _filepath_input("Output PDF path:", default=str(Path.cwd() / "images.pdf"))
-    args = SimpleNamespace(command="image-to-pdf", inputs=files, output=output_path or str(Path.cwd() / "images.pdf"), verbose=False)
+    from .services.image_edit import READ_SUFFIXES
+
+    sort, reverse = _ask_order(files, READ_SUFFIXES, "images") if len(files) > 1 or Path(files[0]).is_dir()         else ("given", False)
+    output_path = _filepath_input("Output PDF path (this names the new file):", default=str(Path.cwd() / "images.pdf"))
+    args = SimpleNamespace(command="image-to-pdf", inputs=files, output=output_path or str(Path.cwd() / "images.pdf"),
+                           sort=sort, reverse=reverse, verbose=False)
     result = _run(args, f"Converting {len(files)} image(s) to PDF…")
 
     console.print()

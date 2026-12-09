@@ -428,13 +428,26 @@ def _compress_document(source: Path, settings, step: Progress):
     return result
 
 
+def _ordered(sources: list[Path], options: dict) -> list[Path]:
+    """The order chosen in the Order and name window, or the order the files came in."""
+    order = options.get("order")
+    return [Path(path) for path in order] if order else list(sources)
+
+
+def _target(sources: list[Path], options: dict, suffix: str, tag: str) -> Path:
+    """The name typed in the Order and name window, or the automatic one."""
+    name = options.get("name")
+    return out.named_path(sources[0], name, suffix) if name else out.combined_path(sources, suffix, tag)
+
+
 def _combine(suffix: str):
     def combine(sources: list[Path], options: dict, progress: Progress) -> JobResult:
         from ..services.image_tools import images_to_docx, images_to_pdf
 
-        target = out.combined_path(sources, suffix, "Combined")
-        (images_to_pdf if suffix == ".pdf" else images_to_docx)(sources, target)
-        return JobResult([target], f"Combined {len(sources)} images into {target.name}")
+        target = _target(sources, options, suffix, "Combined")
+        images = _ordered(sources, options)
+        (images_to_pdf if suffix == ".pdf" else images_to_docx)(images, target)
+        return JobResult([target], f"Combined {len(images)} images into {target.name}")
 
     return combine
 
@@ -442,9 +455,10 @@ def _combine(suffix: str):
 def _merge(sources: list[Path], options: dict, progress: Progress) -> JobResult:
     from ..services.pdf_tools import merge_pdfs
 
-    target = out.combined_path(sources, ".pdf", "Merged")
-    merge_pdfs(sources, target)
-    return JobResult([target], f"Merged {len(sources)} PDFs into {target.name}")
+    target = _target(sources, options, ".pdf", "Merged")
+    pdfs = _ordered(sources, options)
+    merge_pdfs(pdfs, target)
+    return JobResult([target], f"Merged {len(pdfs)} PDFs into {target.name}")
 
 
 def _split(sources: list[Path], options: dict, progress: Progress) -> JobResult:
@@ -577,7 +591,10 @@ def _zip(sources: list[Path], options: dict, progress: Progress) -> JobResult:
     from ..services.compression.models import Cancelled, Skipped
 
     tag = f"+ {len(sources) - 1} more" if len(sources) > 1 else ""
-    target = out.combined_path(sources, ".zip", tag) if tag else out.output_path(sources[0], ".zip")
+    if options.get("name"):
+        target = out.named_path(sources[0], options["name"], ".zip")
+    else:
+        target = out.combined_path(sources, ".zip", tag) if tag else out.output_path(sources[0], ".zip")
     try:
         summary = create_zip(sources, target, on_progress=progress, check=_stopper(options))
     except (Cancelled, Skipped):
@@ -627,10 +644,11 @@ def _folder_pdf(sources: list[Path], options: dict, progress: Progress) -> JobRe
     heif_supported()  # lets Pillow open HEIC, when the plugin is there
     outputs: list[Path] = []
     pages = 0
+    chosen = len(sources) == 1 and options.get("order") is not None  # one folder, ordered and named
     for number, source in enumerate(sources):
-        images = _inside(source, READ_SUFFIXES)
+        images = _ordered([], options) if chosen else _inside(source, READ_SUFFIXES)
         if images:
-            target = out.output_path(source, ".pdf")
+            target = out.named_path(source, options["name"], ".pdf") if chosen and options.get("name")                 else out.output_path(source, ".pdf")
             images_to_pdf(images, target)
             outputs.append(target)
             pages += len(images)
@@ -647,10 +665,11 @@ def _folder_merge(sources: list[Path], options: dict, progress: Progress) -> Job
 
     outputs: list[Path] = []
     merged = 0
+    chosen = len(sources) == 1 and options.get("order") is not None  # one folder, ordered and named
     for number, source in enumerate(sources):
-        pdfs = _inside(source, {".pdf"})
+        pdfs = _ordered([], options) if chosen else _inside(source, {".pdf"})
         if len(pdfs) >= 2:
-            target = out.output_path(source, ".pdf", "Merged")
+            target = out.named_path(source, options["name"], ".pdf") if chosen and options.get("name")                 else out.output_path(source, ".pdf", "Merged")
             merge_pdfs(pdfs, target)
             outputs.append(target)
             merged += len(pdfs)
