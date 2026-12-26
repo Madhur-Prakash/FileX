@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased]
+## [2.7.0](https://github.com/Madhur-Prakash/FileX/compare/v2.6.0...v2.7.0) - 2026-12-26
 
 ### Added
 
@@ -21,6 +21,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Unsafe PDF text replacements are refused.** Before previewing or saving, FileX checks replacement bounds against nearby text, other edits, separate placed images and the page. It refuses overlaps or clipping while preserving full-page backgrounds and images beneath the original text.
 - **Scanned-page text can be recognized in Edit Text.** OCR results are shown in a copyable, read-only field; installed Tesseract language packs can be selected, the scanned image is not modified, and recognized words are not editable.
+- **Edit Text format choices no longer clip.** The layout options are stacked in the side panel so every button label remains visible.
 
 ## [2.6.0](https://github.com/Madhur-Prakash/FileX/compare/v2.5.0...v2.6.0) - 2026-12-09
 

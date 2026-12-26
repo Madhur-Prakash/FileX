@@ -6,7 +6,7 @@
 ![CLI](https://img.shields.io/badge/CLI-Interactive-0F766E?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![FileX](https://img.shields.io/badge/FileX-Document%20Suite-111827?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-2.6.0-E11D48?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-2.7.0-E11D48?style=for-the-badge)
 
 **Convert, compress, merge, split, lock and OCR your files, fully offline.**
 

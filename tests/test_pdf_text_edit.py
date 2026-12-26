@@ -1,23 +1,28 @@
 """Editing a PDF's text in place: reading runs, writing fixes in the right font and spot,
 keeping everything around them, and refusing what would damage the page."""
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import pymupdf
-from PIL import Image
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from filex.cli import build_parser
-from filex.exceptions import ConvertXError
-from filex.gui import catalog
-from filex.gui.editors.pdf_text import page_content_notice
-from filex.operations import run_operation
-from filex.services import ocr as ocr_service, pdf_text_edit as pte
+import pymupdf  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
+from PIL import Image  # noqa: E402
+
+from filex.cli import build_parser  # noqa: E402
+from filex.exceptions import ConvertXError  # noqa: E402
+from filex.gui import catalog  # noqa: E402
+from filex.gui.editors.pdf_text import PdfTextDialog, page_content_notice  # noqa: E402
+from filex.operations import run_operation  # noqa: E402
+from filex.services import ocr as ocr_service, pdf_text_edit as pte  # noqa: E402
 
 RED = (0.88, 0.11, 0.28)
+_app = QApplication.instance() or QApplication([])
 
 
 def _invoice(path: Path) -> Path:
@@ -77,6 +82,22 @@ class PageContentNoticeTests(unittest.TestCase):
 
     def test_text_only_page_has_no_warning(self) -> None:
         self.assertEqual(page_content_notice(has_text=True, has_images=False), "")
+
+
+class PdfTextDialogLayoutTests(unittest.TestCase):
+    def test_format_chips_fit_the_editor_panel_without_clipping(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            source = _invoice(Path(folder) / "invoice.pdf")
+            dialog = PdfTextDialog(source, None)
+            dialog.details.show()
+            dialog.show()
+            _app.processEvents()
+            try:
+                for label, button in dialog.layout_choice.buttons.items():
+                    with self.subTest(label=label):
+                        self.assertGreaterEqual(button.width(), button.sizeHint().width())
+            finally:
+                dialog.close()
 
 
 class EditingTests(ReadingTests):

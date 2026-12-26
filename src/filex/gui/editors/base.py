@@ -109,9 +109,10 @@ class Chips(QWidget):
 
     selected = Signal(str)
 
-    def __init__(self, labels: list[str], current: str | None = None, parent: QWidget | None = None) -> None:
+    def __init__(self, labels: list[str], current: str | None = None, parent: QWidget | None = None,
+                 vertical: bool = False) -> None:
         super().__init__(parent)
-        layout = QHBoxLayout(self)
+        layout = QVBoxLayout(self) if vertical else QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
         self._group = QButtonGroup(self)

@@ -303,7 +303,7 @@ class PdfTextDialog(EditorDialog):
         self.size.setDecimals(1)
         self.size.setSuffix(" pt")
         self.size.valueChanged.connect(lambda _: self._changed())
-        self.layout_choice = Chips(list(_LAYOUT))
+        self.layout_choice = Chips(list(_LAYOUT), vertical=True)
         self.layout_choice.selected.connect(lambda _: self._changed())
         self.color = QPushButton()
         self.color.setCursor(Qt.CursorShape.PointingHandCursor)

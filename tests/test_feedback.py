@@ -24,21 +24,21 @@ class FeedbackReportTests(unittest.TestCase):
         self.settings = QSettings(str(Path(self._tmp.name) / "settings.ini"), QSettings.Format.IniFormat)
 
     def dialog(self) -> FeedbackDialog:
-        return FeedbackDialog("2.6.0", self.settings)
+        return FeedbackDialog("2.7.0", self.settings)
 
     def test_report_contains_only_version_category_and_user_message(self) -> None:
-        report = format_feedback("2.6.0", "Bug report", "Preview doesn't match the saved file.")
-        self.assertEqual(report, ("FileX version: 2.6.0\nCategory: Bug report\n\n"
+        report = format_feedback("2.7.0", "Bug report", "Preview doesn't match the saved file.")
+        self.assertEqual(report, ("FileX version: 2.7.0\nCategory: Bug report\n\n"
                                  "Preview doesn't match the saved file.\n"))
         self.assertNotIn("filename", report.lower())
 
     def test_email_url_prefills_both_recipients_and_report(self) -> None:
-        parsed = urlsplit(email_draft_url("2.6.0", "Feature request", "Add keyboard shortcuts."))
+        parsed = urlsplit(email_draft_url("2.7.0", "Feature request", "Add keyboard shortcuts."))
         query = parse_qs(parsed.query)
         self.assertEqual(parsed.scheme, "mailto")
         self.assertEqual(parsed.path, "nandiika.gupta@gmail.com,madhurprakash2005@gmail.com")
         self.assertEqual(query["subject"], ["Feature request: FileX"])
-        self.assertIn("FileX version: 2.6.0", query["body"][0])
+        self.assertIn("FileX version: 2.7.0", query["body"][0])
         self.assertIn("Add keyboard shortcuts.", query["body"][0])
 
     def test_dialog_requires_a_message_and_keeps_recipients_out_of_its_ui(self) -> None:
