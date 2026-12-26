@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import pymupdf
+
 
 TESSERACT_DEFAULT_PATHS = [
     # Windows
@@ -54,6 +56,26 @@ def configure_tesseract(explicit_path: str | None = None) -> None:
         pytesseract.pytesseract.tesseract_cmd = str(result[0])
 
 
+def available_tesseract_languages(explicit_path: str | None = None) -> list[str]:
+    """Installed OCR language packs, excluding orientation detection."""
+    from ..exceptions import ConvertXError
+
+    if resolve_tesseract_path(explicit_path) is None:
+        return []
+    try:
+        import pytesseract
+    except ImportError as exc:  # pragma: no cover - optional dependency
+        raise ConvertXError("OCR requires the 'pytesseract' package.") from exc
+
+    configure_tesseract(explicit_path=explicit_path)
+    try:
+        return sorted(language for language in pytesseract.get_languages(config="") if language != "osd")
+    except pytesseract.TesseractNotFoundError as exc:
+        raise ConvertXError("FileX couldn't start Tesseract OCR. Check its path in Settings.") from exc
+    except pytesseract.TesseractError as exc:
+        raise ConvertXError(f"FileX couldn't list Tesseract language data: {exc}") from exc
+
+
 def extract_text_from_image(image_path: Path, tesseract_path: str | None = None) -> str:
     try:
         import pytesseract
@@ -63,6 +85,33 @@ def extract_text_from_image(image_path: Path, tesseract_path: str | None = None)
 
     configure_tesseract(explicit_path=tesseract_path)
     return pytesseract.image_to_string(Image.open(image_path))
+
+
+def ocr_page_text(page: pymupdf.Page, tesseract_path: str | None = None, dpi: int = 250,
+                  language: str = "eng") -> str:
+    """Recognize one rendered PDF page for display and copying, without changing the PDF."""
+    from ..exceptions import ConvertXError
+
+    if resolve_tesseract_path(tesseract_path) is None:
+        raise ConvertXError("Reading image text needs Tesseract OCR. Install it or set its path in Settings.")
+    try:
+        import pytesseract
+        from PIL import Image
+    except ImportError as exc:  # pragma: no cover - dependencies are part of the application
+        raise ConvertXError("Reading image text needs the pytesseract and Pillow packages.") from exc
+
+    languages = available_tesseract_languages(tesseract_path)
+    missing = sorted(set(language.split("+")) - set(languages))
+    if missing:
+        raise ConvertXError(f"Tesseract language data is not installed for: {', '.join(missing)}.")
+    pixmap = page.get_pixmap(dpi=dpi, alpha=False)
+    image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
+    try:
+        return pytesseract.image_to_string(image, lang=language).strip()
+    except pytesseract.TesseractNotFoundError as exc:
+        raise ConvertXError("FileX couldn't start Tesseract OCR. Check its path in Settings.") from exc
+    except pytesseract.TesseractError as exc:
+        raise ConvertXError(f"Tesseract couldn't recognize this page: {exc}") from exc
 
 
 def ocr_pdf(source: Path, progress=None, tesseract_path: str | None = None) -> str:

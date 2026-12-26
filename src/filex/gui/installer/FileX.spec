@@ -19,6 +19,7 @@ VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["
 numbers = tuple(int(part) for part in (VERSION.split(".") + ["0", "0", "0"])[:4])
 
 hidden = (collect_submodules("filex") + collect_submodules("pdf2docx") + collect_submodules("rembg")
+          + collect_submodules("pymupdf_fonts")
           + ["pillow_heif", "oxipng", "win32com.client", "pythoncom", "pywintypes"])
 datas = [(str(GUI / "assets"), "filex/gui/assets")] + collect_data_files("rembg") + collect_data_files("pymatting")
 # Package metadata for FileX and everything it depends on: some libraries read their

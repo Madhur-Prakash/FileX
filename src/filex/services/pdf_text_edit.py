@@ -3,28 +3,24 @@
 A PDF has no paragraphs to retype: it has runs of text, each drawn in one font, size and
 colour at one spot. Editing one here means:
 
-1. **Taking the old run out.** A redaction is laid over the middle band of the run's
-   characters and applied to text only, so the images, lines and fills around and under it
-   stay exactly as they were. Every other run on the page is then checked: if any of them
-   lost text, the edit is refused rather than damaging the page.
-2. **Writing the new text** at the same baseline, size and colour, in the best font there is:
-   - the PDF's **own embedded font**, when it holds every character typed (a subset only
-     holds the characters the document used, so a fix needing a new letter may not fit);
-   - otherwise **the same font installed on this computer**, found by name;
-   - otherwise the **closest standard font**: sans, serif or mono, bold or italic as the
-     original was.
+1. **Taking the old run out.** A text-only redaction leaves images and drawings in place.
+   Every other text run is checked so the edit cannot erase nearby text.
+2. **Writing the replacement** at the same baseline, size and colour, using the PDF's own
+   embedded font when it has every character. Otherwise FileX uses its bundled FiraGO font
+   or PyMuPDF's built-in CJK font, never a font installed on the current computer.
+3. **Checking the result before saving.** The text's actual output bounds are checked against
+   other text, placed images and the page. The desktop editor can shrink a replacement or wrap
+   it onto clear lines below; unsafe overlap or clipping is still refused. Page backgrounds and
+   images already behind the original text are preserved.
 
-The result is always a new file: the original is never changed. Everything here works on
-PyMuPDF documents, so the desktop app can preview an edit on a copy of the page before it
-is saved.
+Fallback fonts are embedded in the resulting PDF, so they render consistently on other
+computers. The original is never changed unless replacement is explicitly requested.
 """
 
 from __future__ import annotations
 
-import functools
 import os
 import re
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
@@ -35,6 +31,7 @@ from ..exceptions import ConvertXError
 from ..utils import ensure_parent
 
 LEFT, RIGHT, CENTRE = "left", "right", "centre"
+KEEP_LINE, SHRINK_TO_FIT, WRAP_IF_CLEAR = "keep", "shrink", "wrap"
 
 # Amounts and other numbers, which usually sit in right-aligned columns.
 _NUMBER = re.compile(r"^[\s$€£¥₹+\-(]*[\d.,\s]+[)%]?\s*$")
@@ -98,17 +95,19 @@ class Edit:
     bold: bool | None = None
     italic: bool | None = None
     align: str = LEFT          # which edge of the old run the new text keeps
+    layout: str = KEEP_LINE     # keep the line, shrink to its safe width, or wrap into clear space
 
     def to_dict(self) -> dict:
         return {"page": self.page, "index": self.index, "text": self.text, "size": self.size,
                 "color": list(self.color) if self.color else None, "bold": self.bold, "italic": self.italic,
-                "align": self.align}
+                "align": self.align, "layout": self.layout}
 
     @classmethod
     def from_dict(cls, data: dict) -> "Edit":
         color = data.get("color")
         return cls(int(data["page"]), int(data["index"]), str(data["text"]), data.get("size"),
-                   tuple(color) if color else None, data.get("bold"), data.get("italic"), data.get("align") or LEFT)
+                   tuple(color) if color else None, data.get("bold"), data.get("italic"), data.get("align") or LEFT,
+                   data.get("layout") or KEEP_LINE)
 
 
 def _color(value: int) -> tuple[float, float, float]:
@@ -165,87 +164,14 @@ def read_runs(doc: pymupdf.Document, page_number: int) -> list[TextRun]:
 class FontChoice:
     font: pymupdf.Font
     label: str
-    same: bool          # the PDF's own font, or the same font from this computer
+    same: bool          # the PDF's own embedded font
     note: str = ""      # why another font was needed, for the side panel and messages
-
-
-def _normalise(name: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", name.lower().replace("mt", "").replace("psmt", ""))
-
-
-def _font_dirs() -> list[Path]:
-    if sys.platform == "win32":
-        dirs = [Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"]
-        local = os.environ.get("LOCALAPPDATA")
-        if local:
-            dirs.append(Path(local) / "Microsoft" / "Windows" / "Fonts")
-        return dirs
-    if sys.platform == "darwin":
-        return [Path("/System/Library/Fonts"), Path("/Library/Fonts"), Path.home() / "Library" / "Fonts"]
-    return [Path("/usr/share/fonts"), Path("/usr/local/share/fonts"), Path.home() / ".local/share/fonts",
-            Path.home() / ".fonts"]
-
-
-@functools.cache
-def _system_fonts() -> dict[str, Path]:
-    """``normalised name -> font file`` for the fonts installed on this computer, by file
-    name and by the name inside the font. Read once: it takes a moment."""
-    found: dict[str, Path] = {}
-    for folder in _font_dirs():
-        try:
-            files = [p for p in folder.rglob("*") if p.suffix.lower() in (".ttf", ".otf", ".ttc")]
-        except OSError:
-            continue
-        for path in files:
-            found.setdefault(_normalise(path.stem), path)
-            try:
-                inner = pymupdf.Font(fontfile=str(path)).name
-            except Exception:
-                continue
-            found.setdefault(_normalise(inner), path)
-    return found
-
-
-# Fonts PDFs name that most computers have under another name.
-_ALIASES = {
-    "helvetica": "arial", "helveticaneue": "arial", "arialmt": "arial", "timesroman": "timesnewroman",
-    "times": "timesnewroman", "courier": "couriernew", "calibri": "calibri", "cambria": "cambria",
-}
-
-
-def _style_suffix(bold: bool, italic: bool) -> list[str]:
-    if bold and italic:
-        return ["bolditalic", "bi", "boldoblique", "z"]
-    if bold:
-        return ["bold", "bd", "b"]
-    if italic:
-        return ["italic", "i", "oblique"]
-    return ["", "regular", "roman", "book"]
-
-
-def _family(name: str) -> str:
-    """``HelveticaNeue-BoldItalic`` -> ``helveticaneue``."""
-    base = re.split(r"[-,]", name)[0]
-    base = re.sub(r"(Bold|Italic|Oblique|Regular|Light|Medium|Semibold|Black)+$", "", base)
-    return _normalise(base)
-
-
-def _system_font(name: str, bold: bool, italic: bool) -> Path | None:
-    fonts = _system_fonts()
-    family = _family(name)
-    candidates = [family] + ([_ALIASES[family]] if family in _ALIASES else [])
-    for base in candidates:
-        for suffix in _style_suffix(bold, italic):
-            path = fonts.get(base + suffix)
-            if path is not None:
-                return path
-    return None
 
 
 def _covers(font: pymupdf.Font, text: str) -> bool:
     try:
         return all(char.isspace() or font.has_glyph(ord(char)) for char in text)
-    except Exception:  # the standard fonts can't even be asked about characters outside Latin-1
+    except Exception:  # Some font backends reject unsupported code points.
         return False
 
 
@@ -267,16 +193,12 @@ def _embedded_fonts(doc: pymupdf.Document, run: TextRun) -> list[pymupdf.Font]:
     return fonts
 
 
-_STANDARD = {  # PDF's standard fonts, by family and (bold, italic)
-    "sans": {(False, False): "helv", (True, False): "hebo", (False, True): "heit", (True, True): "hebi"},
-    "serif": {(False, False): "tiro", (True, False): "tibo", (False, True): "tiit", (True, True): "tibi"},
-    "mono": {(False, False): "cour", (True, False): "cobo", (False, True): "coit", (True, True): "cobi"},
+_FIRAGO = {
+    (False, False): "figo",
+    (True, False): "figbo",
+    (False, True): "figit",
+    (True, True): "figbi",
 }
-
-
-def _standard_font(serif: bool, mono: bool, bold: bool, italic: bool) -> pymupdf.Font:
-    family = "mono" if mono else ("serif" if serif else "sans")
-    return pymupdf.Font(_STANDARD[family][(bold, italic)])
 
 
 def choose_font(doc: pymupdf.Document, run: TextRun, text: str, bold: bool | None = None,
@@ -294,27 +216,22 @@ def choose_font(doc: pymupdf.Document, run: TextRun, text: str, bold: bool | Non
                 return FontChoice(font, run.font_label, True)
         if own:
             missing = sorted({c for c in text if not c.isspace() and not any(f.has_glyph(ord(c)) for f in own)})
-    installed = _system_font(run.font, bold, italic)
-    if installed is not None:
-        font = pymupdf.Font(fontfile=str(installed))
-        if _covers(font, text):
-            # The same typeface from this computer: it looks the same, so it only needs a note
-            # when the PDF's copy was usable but lacked a character just typed.
-            why = f"the PDF's copy of {run.font} has no {_quote(missing)}" if missing else ""
-            return FontChoice(font, f"{font.name} (from this computer)", True, why)
-    standard = _standard_font(run.serif or "times" in run.font.lower(), run.mono or "courier" in run.font.lower(),
-                              bold, italic)
-    if _covers(standard, text):
-        return FontChoice(standard, standard.name, False,
-                          f"{run.font} isn't available for these characters, so the closest standard font is used")
-    for fallback in ("arial", "segoeui", "dejavusans", "notosans", "liberationsans"):
-        path = _system_fonts().get(fallback + ("bold" if bold else "")) or _system_fonts().get(fallback)
-        if path is not None:
-            font = pymupdf.Font(fontfile=str(path))
-            if _covers(font, text):
-                return FontChoice(font, f"{font.name} (from this computer)", False,
-                                  f"{run.font} isn't on this computer for these characters, so the closest one is used")
-    raise ConvertXError(f"No font on this computer has every character of “{text}”")
+
+    reason = (f"the PDF's embedded {run.font} font has no {_quote(missing)}" if missing
+              else f"the PDF has no usable embedded copy of {run.font}")
+    bundled = pymupdf.Font(_FIRAGO[(bold, italic)])
+    if _covers(bundled, text):
+        return FontChoice(bundled, f"{bundled.name} (bundled with FileX)", False,
+                          f"{reason}; using FileX's bundled font")
+
+    cjk = pymupdf.Font("cjk")
+    if _covers(cjk, text):
+        return FontChoice(cjk, f"{cjk.name} (bundled with PyMuPDF)", False,
+                          f"{reason}; using the bundled CJK font")
+
+    missing = sorted({char for char in text if not char.isspace() and
+                      not bundled.has_glyph(ord(char)) and not cjk.has_glyph(ord(char))})
+    raise ConvertXError(f"No bundled font can write {_quote(missing)} in “{text}”")
 
 
 def _quote(chars: list[str]) -> str:
@@ -334,16 +251,191 @@ def _band(run: TextRun) -> pymupdf.Rect:
     return pymupdf.Rect(x0 + 0.4, baseline - run.size * 0.55, x1 - 0.4, baseline - run.size * 0.1)
 
 
-def _layout(font: pymupdf.Font, run: TextRun, edit: Edit, size: float) -> tuple[float, float]:
+def _layout(font: pymupdf.Font, run: TextRun, text: str, align: str, size: float) -> tuple[float, float]:
     """Where the new text's baseline starts, keeping the edge of the old run that ``align``
     names: the left for most text, the right for amounts in a column."""
-    width = font.text_length(edit.text, fontsize=size)
+    width = font.text_length(text, fontsize=size)
     x0, _y0, x1, _y1 = run.bbox
-    if edit.align == RIGHT:
+    if align == RIGHT:
         return x1 - width, run.origin[1]
-    if edit.align == CENTRE:
+    if align == CENTRE:
         return (x0 + x1) / 2 - width / 2, run.origin[1]
     return run.origin[0], run.origin[1]
+
+
+def _available_width(page: pymupdf.Page, runs: list[TextRun], run: TextRun, align: str) -> float:
+    """Horizontal room before nearby text or a separate image, measured at this line."""
+    original = pymupdf.Rect(run.bbox)
+    anchor_left = run.origin[0]
+    anchor_right = original.x1
+    left, right = page.rect.x0, page.rect.x1
+    center = (original.x0 + original.x1) / 2
+    for other in runs:
+        if other.index == run.index:
+            continue
+        bounds = pymupdf.Rect(other.bbox)
+        if bounds.y1 <= original.y0 or bounds.y0 >= original.y1:
+            continue
+        if align == RIGHT and bounds.x1 <= anchor_right:
+            left = max(left, bounds.x1 + 1)
+        elif align == CENTRE and bounds.x1 <= center:
+            left = max(left, bounds.x1 + 1)
+        elif align == CENTRE and bounds.x0 >= center:
+            right = min(right, bounds.x0 - 1)
+        elif align == LEFT and bounds.x0 > anchor_left:
+            right = min(right, bounds.x0 - 1)
+
+    for info in page.get_image_info():
+        bounds = pymupdf.Rect(info["bbox"])
+        if bounds.y1 <= original.y0 or bounds.y0 >= original.y1 or _is_page_background(bounds, page.rect, original):
+            continue
+        if not _overlaps(bounds, original):
+            if align == RIGHT and bounds.x1 <= anchor_right:
+                left = max(left, bounds.x1 + 1)
+            elif align == CENTRE and bounds.x1 <= center:
+                left = max(left, bounds.x1 + 1)
+            elif align == CENTRE and bounds.x0 >= center:
+                right = min(right, bounds.x0 - 1)
+            elif align == LEFT and bounds.x0 > anchor_left:
+                right = min(right, bounds.x0 - 1)
+
+    if align == RIGHT:
+        return max(0, anchor_right - left)
+    if align == CENTRE:
+        return max(0, 2 * min(center - left, right - center))
+    return max(0, right - anchor_left)
+
+
+def _wrap_lines(text: str, font: pymupdf.Font, size: float, width: float) -> list[str]:
+    lines: list[str] = []
+    current: list[str] = []
+    for word in text.split():
+        candidate = " ".join((*current, word))
+        if font.text_length(word, fontsize=size) > width:
+            raise ConvertXError("A word is wider than the available line. Reduce its size or edit it shorter.")
+        if current and font.text_length(candidate, fontsize=size) > width:
+            lines.append(" ".join(current))
+            current = [word]
+        else:
+            current.append(word)
+    if current:
+        lines.append(" ".join(current))
+    return lines
+
+
+def _overlaps(first: pymupdf.Rect, second: pymupdf.Rect) -> bool:
+    intersection = first & second
+    return not intersection.is_empty and intersection.width > 0.25 and intersection.height > 0.25
+
+
+def _is_page_background(image: pymupdf.Rect, page: pymupdf.Rect, run: pymupdf.Rect) -> bool:
+    """Treat a page-sized image beneath the original run as a background."""
+    visible = image & page
+    page_area = page.width * page.height
+    return page_area > 0 and visible.width * visible.height >= page_area * 0.8 and image.contains(run)
+
+
+def _image_collision(
+    bounds: pymupdf.Rect, original: pymupdf.Rect, image: pymupdf.Rect, page: pymupdf.Rect
+) -> bool:
+    if not _overlaps(bounds, image):
+        return False
+    if _is_page_background(image, page, original) or image.contains(bounds) or original.contains(bounds):
+        return False
+
+    added = []
+    if bounds.x0 < original.x0:
+        added.append(pymupdf.Rect(bounds.x0, bounds.y0, min(bounds.x1, original.x0), bounds.y1))
+    if bounds.x1 > original.x1:
+        added.append(pymupdf.Rect(max(bounds.x0, original.x1), bounds.y0, bounds.x1, bounds.y1))
+    if bounds.y0 < original.y0:
+        added.append(pymupdf.Rect(bounds.x0, bounds.y0, bounds.x1, min(bounds.y1, original.y0)))
+    if bounds.y1 > original.y1:
+        added.append(pymupdf.Rect(bounds.x0, max(bounds.y0, original.y1), bounds.x1, bounds.y1))
+    return any(_overlaps(part, image) for part in added)
+
+
+def _written_bounds(
+    page: pymupdf.Page, text: str, font: pymupdf.Font, point: tuple[float, float], size: float
+) -> pymupdf.Rect:
+    """Find the bounds PyMuPDF actually extracted for the newly written text."""
+    spans = [
+        span
+        for block in page.get_text("dict")["blocks"]
+        if block.get("type") == 0
+        for line in block["lines"]
+        for span in line["spans"]
+    ]
+    expected = "".join(text.split())
+    for span in spans:
+        if ("".join(span["text"].split()) == expected and
+                abs(span["origin"][0] - point[0]) < 0.5 and abs(span["origin"][1] - point[1]) < 0.5):
+            return pymupdf.Rect(span["bbox"])
+
+    boxes = []
+    for word in re.finditer(r"\S+", text):
+        x = point[0] + font.text_length(text[:word.start()], fontsize=size)
+        match = next(
+            (span for span in spans if span["text"].strip() == word.group() and
+             abs(span["origin"][0] - x) < 0.5 and abs(span["origin"][1] - point[1]) < 0.5),
+            None,
+        )
+        if match is None:
+            raise ConvertXError("FileX couldn't verify the replacement's layout, so nothing was saved.")
+        boxes.append(pymupdf.Rect(match["bbox"]))
+    if not boxes:
+        raise ConvertXError("FileX couldn't verify the replacement's layout, so nothing was saved.")
+    return pymupdf.Rect(min(box.x0 for box in boxes), min(box.y0 for box in boxes),
+                        max(box.x1 for box in boxes), max(box.y1 for box in boxes))
+
+
+def _check_written_layout(
+    page: pymupdf.Page,
+    page_number: int,
+    runs: list[TextRun],
+    planned: list["_PlannedEdit"],
+) -> None:
+    edited = {item.run.index for item in planned}
+    page_rect = page.rect
+    image_rects = [pymupdf.Rect(info["bbox"]) for info in page.get_image_info()]
+    written = []
+    for item in planned:
+        if item.choice is None:
+            continue
+        for line, point in zip(item.lines, item.points):
+            bounds = _written_bounds(page, line, item.choice.font, point, item.size)
+            if not page_rect.contains(bounds):
+                raise ConvertXError(f"The replacement “{_short(item.edit.text)}” would run off page "
+                                    f"{page_number + 1}. Shorten it or reduce its size.")
+            for other in runs:
+                if other.index != item.run.index and other.index not in edited and \
+                        _overlaps(bounds, pymupdf.Rect(other.bbox)):
+                    raise ConvertXError(f"The replacement “{_short(item.edit.text)}” would overlap "
+                                        f"“{_short(other.text)}” on page {page_number + 1}. "
+                                        "Shorten it or reduce its size, or wrap only when space is clear.")
+            original = pymupdf.Rect(item.run.bbox)
+            for image in image_rects:
+                if _image_collision(bounds, original, image, page_rect):
+                    raise ConvertXError(f"The replacement “{_short(item.edit.text)}” would overlap an image "
+                                        f"on page {page_number + 1}. Shorten it or reduce its size.")
+            written.append((item.edit, bounds))
+
+    for index, (edit, bounds) in enumerate(written):
+        for other_edit, other_bounds in written[index + 1:]:
+            if _overlaps(bounds, other_bounds):
+                raise ConvertXError(f"The replacements “{_short(edit.text)}” and "
+                                    f"“{_short(other_edit.text)}” would overlap on page {page_number + 1}. "
+                                    "Shorten them or reduce their size.")
+
+
+@dataclass(slots=True)
+class _PlannedEdit:
+    edit: Edit
+    run: TextRun
+    choice: FontChoice | None
+    size: float
+    lines: list[str]
+    points: list[tuple[float, float]]
 
 
 def _others_intact(page: pymupdf.Page, before: list[TextRun], edited: set[int]) -> TextRun | None:
@@ -360,8 +452,10 @@ def _others_intact(page: pymupdf.Page, before: list[TextRun], edited: set[int]) 
 
 
 def apply_to_document(doc: pymupdf.Document, edits: Iterable[Edit]) -> list[str]:
-    """Make ``edits`` in ``doc`` (in memory), and return a note for each one written in
-    another font than its own. Raises ConvertXError when an edit would damage other text."""
+    """Make ``edits`` in ``doc`` (in memory), noting font fallbacks and layout adjustments.
+
+    Refuses edits that damage existing text or create unsafe layout.
+    """
     by_page: dict[int, list[Edit]] = {}
     for edit in edits:
         by_page.setdefault(edit.page, []).append(edit)
@@ -371,38 +465,71 @@ def apply_to_document(doc: pymupdf.Document, edits: Iterable[Edit]) -> list[str]
             raise ConvertXError(f"The PDF has no page {page_number + 1}")
         page = doc[page_number]
         runs = read_runs(doc, page_number)
-        planned = []
+        planned: list[_PlannedEdit] = []
         for edit in page_edits:
             if not 0 <= edit.index < len(runs):
                 raise ConvertXError(f"Page {page_number + 1} has no text run {edit.index}")
             run = runs[edit.index]
             choice = choose_font(doc, run, edit.text, edit.bold, edit.italic) if edit.text.strip() else None
-            planned.append((edit, run, choice))
-            page.add_redact_annot(_band(run), fill=False, cross_out=False)
+            size = edit.size or run.size
+            lines = [edit.text] if choice else []
+            if choice and edit.layout != KEEP_LINE:
+                available = _available_width(page, runs, run, edit.align)
+                if edit.layout == SHRINK_TO_FIT:
+                    width = choice.font.text_length(edit.text, fontsize=size)
+                    fitted = size * available / width if width > 0 else size
+                    if fitted < 5:
+                        raise ConvertXError("This replacement needs text smaller than 5 pt to fit on one line. "
+                                            "Choose “Wrap if clear” or edit it shorter.")
+                    size = min(size, int(fitted * 10) / 10)
+                elif edit.layout == WRAP_IF_CLEAR:
+                    lines = _wrap_lines(edit.text, choice.font, size, available)
+                else:
+                    raise ConvertXError(f"Unknown text layout option: {edit.layout}")
+            points = []
+            if choice:
+                for line_number, line in enumerate(lines):
+                    point = _layout(choice.font, run, line, edit.align, size)
+                    point = (point[0], point[1] + line_number * size * 1.3)
+                    advance = choice.font.text_length(line, fontsize=size)
+                    if point[0] < page.rect.x0 or point[0] + advance > page.rect.x1:
+                        raise ConvertXError(f"The replacement “{_short(edit.text)}” would run off page "
+                                            f"{page_number + 1}. Shorten it or reduce its size.")
+                    points.append(point)
+            planned.append(_PlannedEdit(edit, run, choice, size, lines, points))
+
+        for item in planned:
+            page.add_redact_annot(_band(item.run), fill=False, cross_out=False)
         page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
                               text=pymupdf.PDF_REDACT_TEXT_REMOVE)
         damaged = _others_intact(page, runs, {edit.index for edit in page_edits})
         if damaged is not None:
             raise ConvertXError(f"Editing this text would also remove “{damaged.text.strip()[:40]}” next to it on "
                                 f"page {page_number + 1}, so nothing was changed.")
-        writer = None
-        for edit, run, choice in planned:
-            if choice is None:  # the text was emptied: taking the old run out is the whole edit
+        for item in planned:
+            if item.choice is None:  # the text was emptied: taking the old run out is the whole edit
                 continue
-            size = edit.size or run.size
-            color = edit.color or run.color
-            point = _layout(choice.font, run, edit, size)
+            color = item.edit.color or item.run.color
             writer = pymupdf.TextWriter(page.rect, color=color)
             # Word by word, each at its exact place, with no space characters written. A font's
             # one space glyph serves both the space and the no-break space, and the text layer
             # would then copy and search as "Jonathon\xa0Smith"; a gap reads as a plain space.
-            for word in re.finditer(r"\S+", edit.text):
-                offset = choice.font.text_length(edit.text[:word.start()], fontsize=size)
-                writer.append((point[0] + offset, point[1]), word.group(), font=choice.font, fontsize=size)
+            for line, point in zip(item.lines, item.points):
+                for word in re.finditer(r"\S+", line):
+                    offset = item.choice.font.text_length(line[:word.start()], fontsize=item.size)
+                    writer.append((point[0] + offset, point[1]), word.group(), font=item.choice.font,
+                                  fontsize=item.size)
             writer.write_text(page, color=color)
-            if choice.note:
-                notes.append(f"Page {page_number + 1}, “{_short(edit.text)}”: written in {choice.label}, because "
-                             f"{choice.note}.")
+            if item.choice.note:
+                notes.append(f"Page {page_number + 1}, “{_short(item.edit.text)}”: written in "
+                             f"{item.choice.label}, because {item.choice.note}.")
+            if item.size < (item.edit.size or item.run.size):
+                notes.append(f"Page {page_number + 1}, “{_short(item.edit.text)}”: reduced to "
+                             f"{item.size:g} pt to fit.")
+            if len(item.lines) > 1:
+                notes.append(f"Page {page_number + 1}, “{_short(item.edit.text)}”: wrapped into "
+                             f"{len(item.lines)} lines.")
+        _check_written_layout(page, page_number, runs, planned)
     return notes
 
 

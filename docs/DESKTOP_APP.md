@@ -158,7 +158,7 @@ These tools open a window instead of running straight away:
 - **Metadata:**
   - On images, see the EXIF details (camera, date, GPS) and save a copy without them.
   - On PDFs, edit the title, author, subject and keywords.
-- **Edit Text:** click a line of a PDF and type the fix; it is written back in the PDF's own font. See [Edit Text](#edit-text-fix-a-pdf-in-place).
+- **Edit Text:** click searchable text in a PDF and type the fix; embedded fonts are preferred, with the same bundled fallbacks on every computer. See [Edit Text](#edit-text-fix-a-pdf-in-place).
 - **Pages:** the PDF large on the left, its pages small on the right to reorder by dragging, rotate, delete or extract, and a name for the new file. See [Organize Pages](#organize-pages).
 
 ## Edit Text: fix a PDF in place
@@ -169,8 +169,9 @@ These tools open a window instead of running straight away:
 2. **Type the fix** and press `Enter`. `Esc` puts the line back as it was; clicking elsewhere keeps what you typed.
 3. **Check the side panel**, which shows for the chosen line:
    - **Font:** what the PDF says, for example *Embedded subset of HelveticaNeue-Bold*.
-   - **Written in:** the font the fix will be written in. A green ✓ means the PDF's own font, or the same font from this computer. Amber says why another one is needed, as you type.
-   - **Size, Colour, Style** (bold, italic) and **Keep** (left, right or centre edge), to change them too.
+   - **Written in:** the font the fix will be written in. A green ✓ means the PDF's own embedded font. Amber explains when FileX's bundled fallback font is needed.
+   - **Size, Colour, Style** (bold, italic), **Keep** (left, right or centre edge) and **Format**:
+     **Keep line**, **Shrink to fit** or **Wrap if clear**.
 4. **Save** the result:
    - **Save copy** writes `<name> Edited.pdf` beside the original, which stays as it was.
    - **Save as…** saves under any name, in any folder. Choose the original's own name and folder to **replace the original** with the edited version: FileX asks first, and the old version can't be recovered afterwards. Replacing another existing file asks too.
@@ -181,18 +182,17 @@ Good to know:
 - **Changes** lists every fix on every page. Click one to go back to it; **Put this line back** undoes one, and **Undo all** undoes everything.
 - **Fit width** (the default) makes the text big enough to click; **Whole page** shows the page at once.
 - **Edit Text is greyed out on a locked PDF:** unlock it first.
+- **Image text is never edited as if it were real PDF text.** A page notice distinguishes image pages from mixed pages. On a mixed page, selectable PDF text remains editable, but text baked into an image is not. **Recognize image text (read-only)** runs OCR and puts the result in a selectable, copyable box; it does not alter the image or add replacement text. Where Tesseract has more than one language pack, choose an OCR language above the results; install the matching language data for other scripts.
 
 How the fix is written:
 
 - **Only the text is replaced.** The old text is taken out and the new text is written at the same spot, size and colour. Images, lines, table borders and coloured backgrounds under or around it stay exactly as they were.
-- **In the PDF's own font, when it can be.** The font is chosen in this order:
-  1. **The font embedded in the PDF**, when it has every character you typed. PDFs usually carry only the letters they use (a *subset*), so a fix that needs a new letter may not fit in it.
-  2. **The same font installed on this computer**, found by name, such as Calibri or Arial for Helvetica. It looks the same.
-  3. **The closest standard font**: sans, serif or mono, bold or italic as the original was.
-  4. **Failing that, another installed font** that has every character, such as Arial or Segoe UI, for letters the standard fonts lack (`₹`, for one).
-- **FileX tells you** whenever the new text isn't in the PDF's own font, and why, for example *the PDF's copy of Calibri has no "5"*.
+- **The same font decision on every computer.** FileX uses the PDF's embedded font when it contains every character. Otherwise it uses a bundled FiraGO font, or PyMuPDF's built-in CJK font; it never chooses a substitute based on fonts installed on that computer. The fallback font is embedded in the saved PDF so another computer does not need it.
+- **FileX tells you** when the PDF's embedded subset lacks a character and a fallback is needed.
 - **Numbers keep their right edge,** so a longer amount still lines up in its column. Other text keeps its left edge.
-- **Nothing is damaged silently.** If taking out the old text would also remove text next to it (text drawn overlapping), the edit is refused and nothing is saved.
+- **Format choices handle longer replacements.** **Shrink to fit** reduces the font to fit before nearby content (not below 5 pt). **Wrap if clear** puts extra words on lines below, at the same size. The preview checks every added line against text, images and page bounds; if there is no safe space, the edit is refused.
+- **No silent text overlap or clipping.** Before saving (and in the page preview), FileX checks the replacement against nearby text, placed images and the page bounds. If the replacement would overlap another text run, intrude into a nearby image, or run off the page, it is refused; shorten it or reduce its size. A full-page image or an image completely behind the edited text is treated as a background and preserved.
+- **Mixed pages keep their images.** FileX replaces the text layer and leaves image content in place. Text-only redaction is used when removing the old text; photos and page backgrounds are not removed. A separate picture next to the text is protected by the overlap check.
 - **Copy and search still work:** the new text is real text, not a picture of it.
 - **The original stays as it was** unless you choose to replace it with **Save as…**. Even then the edited PDF is written in full first and swapped in at once, so a failed save leaves the original untouched.
 
@@ -461,7 +461,8 @@ Click the FileX icon in the tray, or open FileX from the Start menu, to see:
 
 - **Progress**, at the top right: opens the [Progress](#progress-every-job-in-one-place) window, and says how many jobs are running.
 - **Recent results:** click one to open it, or click the folder button at the end of its row to show it in File Explorer. Right-click for both, or to remove it from the list.
-- **Settings:** turn the Ctrl-drag wheel on or off (this is also in the tray menu), start FileX with Windows, and choose where results are saved.
+- **Settings:** turn the Ctrl-drag wheel on or off (this is also in the tray menu), start FileX with Windows, choose where results are saved, and use **Report a bug / Share feedback**.
+- **Feedback is opt-in.** Save up to 20 drafts locally in FileX to finish later, or open a prefilled email draft in your default email app. Saved feedback drafts stay in FileX's local settings on this device; they are not uploaded. The recipients appear in the email draft, not in FileX's UI. Email includes only the FileX version, category and the description you type. No PDF, filename, logs or screenshots are attached, and FileX never sends the email for you.
 - **External programs:** whether ffmpeg, Tesseract OCR, Microsoft Office or LibreOffice, and ImageMagick were found. Use *Locate…* to point FileX at a copy in an unusual place. FileX uses the same setting as `filex config set`.
 
 Closing the window keeps FileX running in the tray. To stop it, use **Quit FileX** in the tray menu. The tray menu also has **Progress** and **Settings and recent files**.

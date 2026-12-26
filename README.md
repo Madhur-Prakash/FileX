@@ -72,7 +72,7 @@ See [CHANGELOG.md](CHANGELOG.md) for everything that changed.
 | **Convert** | `PDF` ↔ `DOCX`, images ↔ `PDF`, image formats (incl. `HEIC`, `AVIF`, `ICO`), `SVG`, Word, Excel and PowerPoint to `PDF`, slide images, video to `MP4` / `GIF` / `MP3`, audio formats, text and Markdown to `PDF` / `DOCX` |
 | **Compress** | `PDF`, images, `DOCX`, video and `ZIP`, by mode, by quality, or to fit under a size |
 | **Zip** | Pack files and whole folders into one `.zip`, and unpack archives |
-| **PDF tools** | Fix text in place in the PDF's own font, merge, split, organize pages, watermark, redact, edit properties, lock and unlock (`AES-256`), render pages to images |
+| **PDF tools** | Fix searchable text using embedded or consistent bundled fonts, merge, split, organize pages, watermark, redact, edit properties, lock and unlock (`AES-256`), render pages to images |
 | **Image tools** | Crop, edit, annotate, redact, strip EXIF, frame on a background, remove or change the background, generate a multi-size `.ico` favicon |
 | **Upscale** | Photos and videos to 1080p (default) or up to 4K: AI with Real-ESRGAN, or standard |
 | **Image effects** | 42 `ImageMagick` effects (blur, sepia, sketch, border, drop shadow...), and contact sheets, strips and GIFs from several images |
@@ -234,11 +234,12 @@ The full guide for Windows, macOS and Linux is in [Dependencies](docs/DEPENDENCI
 - **Drop the file on an option.** The result is saved next to the original.
 - **Your original is never changed.** FileX always works on a copy, and nothing is ever overwritten.
 - **Editors are built in:** `Crop`, `Edit`, `Annotate`, `Redact`, `Metadata`, `Add BG` and `Pages`.
-- **`Edit Text` fixes a PDF in place:** click the line, type the fix, and it's written back in the PDF's own font, size and colour. See [Edit Text](docs/DESKTOP_APP.md#edit-text-fix-a-pdf-in-place).
+- **`Edit Text` fixes searchable PDF text:** it prefers the PDF's embedded font and uses the same bundled fallbacks on every computer. It offers shrink-to-fit and safe wrapping for longer replacements, and refuses unsafe overlaps. On scanned pages, OCR results can be selected and copied without changing the image; scanned words are not editable. See [Edit Text](docs/DESKTOP_APP.md#edit-text-fix-a-pdf-in-place).
 - **Presentations too.** Drag a `.pptx`, `.ppt` or `.odp` to get a `PDF`, or every slide as a `JPG` or `PNG`.
 - **`Upscale`** makes photos and videos bigger and sharper, to 1080p or up to 4K, with AI (Real-ESRGAN) or the standard method. See [Upscale](docs/DESKTOP_APP.md#upscale-bigger-and-sharper).
 - **`Magick`** applies ImageMagick effects with a live preview. See [Magick](docs/DESKTOP_APP.md#magick-imagemagick-effects).
 - **`Progress`** shows every job, running and finished, even after you close its card. See [Progress](docs/DESKTOP_APP.md#progress-every-job-in-one-place).
+- **Report a bug or share feedback** from Settings: save up to 20 local drafts for later or open a prefilled email draft when ready. Nothing is sent automatically, and no document data is included.
 - **Everything runs on your computer.** The app watches only the main mouse button, the pointer and `Ctrl`.
 
 Run it from the repository:
@@ -271,7 +272,7 @@ filex <command> --help
 | `filex image-to-docx` | `itd` | Combine images, or the images in a folder, into one Word document |
 | `filex pdf-to-image` | `pti` | Render every PDF page as a `PNG` or `JPG` |
 | `filex img-convert` | `imgc` | Convert between image formats, or rasterize an `SVG` |
-| `filex pdf-edit` | `pe` | Fix text inside a `PDF`, in its own font and place |
+| `filex pdf-edit` | `pe` | Fix searchable text in a `PDF`, with overlap and page-bound checks |
 | `filex word-to-pdf` | `wtp` | Convert `DOCX` to `PDF` |
 | `filex excel-to-pdf` | `etp` | Convert Excel workbooks to `PDF` |
 | `filex ppt-to-pdf` | `pptp` | Convert a PowerPoint presentation (`PPTX`, `PPT`, `ODP`...) to `PDF` |

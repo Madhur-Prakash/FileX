@@ -1,10 +1,11 @@
-"""Edit Text: click a line of a PDF, type the fix, and it is written back in its own font.
+"""Edit Text: click a PDF text run, choose a safe layout, and preview the replacement.
 
 The page shows every run of text as something to click. The chosen one opens an edit box
 right on the page, in a matching font; the side panel shows what the PDF says about the run
 (its font, size and colour) and which font the new text will be written in, with size,
-colour, bold, italic and the edge to keep. The preview is made by the same code that saves,
-on a copy of the page, so what is shown is what is saved. Saving writes a copy.
+colour, bold, italic, alignment and overflow format. Scanned pages can show OCR in a
+read-only, copyable field. The preview is made by the same code that saves, on a copy of the
+page, so what is shown is what is saved. Saving writes a copy.
 """
 
 from __future__ import annotations
@@ -15,12 +16,13 @@ from pathlib import Path
 import pymupdf
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPen
-from PySide6.QtWidgets import (QDoubleSpinBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+                               QPlainTextEdit,
                                QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QToolButton,
                                QWidget)
 
 from ...exceptions import ConvertXError
-from ...services import pdf_text_edit as pte
+from ...services import ocr as ocr_service, pdf_text_edit as pte
 from .. import paths, theme
 from ..jobs import JobResult
 from ..runner import Runner
@@ -28,6 +30,20 @@ from .base import Chips, EditorDialog, ImageCanvas, section
 
 _PAGE_PIXELS = 1200  # the rendered page's width
 _ALIGN = {"Left": pte.LEFT, "Right": pte.RIGHT, "Centre": pte.CENTRE}
+_LAYOUT = {"Keep line": pte.KEEP_LINE, "Shrink to fit": pte.SHRINK_TO_FIT,
+           "Wrap if clear": pte.WRAP_IF_CLEAR}
+
+
+def page_content_notice(has_text: bool, has_images: bool) -> str:
+    if has_text and has_images:
+        return ("Mixed page: selectable PDF text can be edited. Text baked into images cannot be edited; "
+                "OCR is read-only.")
+    if has_images:
+        return ("Image page: OCR can recognize and copy text, but editing text inside the image is not supported.")
+    if not has_text:
+        return ("No selectable PDF text was found. Outlined or vector text may be visible, but this editor "
+                "cannot edit it.")
+    return ""
 
 
 def _qt_family(font: str) -> str:
@@ -238,6 +254,12 @@ class PdfTextDialog(EditorDialog):
         self.zoom = Chips(["Fit width", "Whole page"])
         self.zoom.selected.connect(self._zoomed)
         self.panel.addWidget(self.zoom)
+        self.page_notice = QLabel()
+        self.page_notice.setObjectName("Subtle")
+        self.page_notice.setWordWrap(True)
+        self.page_notice.setStyleSheet(f"color: {theme.WARNING.name()};")
+        self.page_notice.hide()
+        self.panel.addWidget(self.page_notice)
 
         # --- the line being fixed ------------------------------------------------------------
         self.panel.addSpacing(4)
@@ -246,6 +268,20 @@ class PdfTextDialog(EditorDialog):
         self.hint.setObjectName("Subtle")
         self.hint.setWordWrap(True)
         self.panel.addWidget(self.hint)
+        self.ocr_button = QPushButton("Recognize image text (read-only)")
+        self.ocr_button.clicked.connect(self._ocr_page)
+        self.panel.addWidget(self.ocr_button)
+        self.ocr_language = QComboBox()
+        self.ocr_language.setToolTip("OCR language; additional choices need the matching Tesseract language data.")
+        self.ocr_language.hide()
+        self.panel.addWidget(self.ocr_language)
+        self._ocr_languages: list[str] | None = None
+        self.ocr_text = QPlainTextEdit()
+        self.ocr_text.setReadOnly(True)
+        self.ocr_text.setPlaceholderText("Recognized text appears here so you can select and copy it.")
+        self.ocr_text.setMaximumHeight(130)
+        self.ocr_text.hide()
+        self.panel.addWidget(self.ocr_text)
         self.text = QLineEdit()
         self.text.textEdited.connect(lambda _: self._changed())
         self.original = QLabel()
@@ -267,6 +303,8 @@ class PdfTextDialog(EditorDialog):
         self.size.setDecimals(1)
         self.size.setSuffix(" pt")
         self.size.valueChanged.connect(lambda _: self._changed())
+        self.layout_choice = Chips(list(_LAYOUT))
+        self.layout_choice.selected.connect(lambda _: self._changed())
         self.color = QPushButton()
         self.color.setCursor(Qt.CursorShape.PointingHandCursor)
         self.color.clicked.connect(self._pick_color)
@@ -281,13 +319,14 @@ class PdfTextDialog(EditorDialog):
         self.align = Chips(list(_ALIGN))
         self.align.selected.connect(lambda _: self._changed())
         for row, (name, widget) in enumerate((("Font", self.font_label), ("Written in", self.written_label),
-                                              ("Size", self.size), ("Colour", self.color))):
+                                              ("Size", self.size), ("Colour", self.color),
+                                              ("Format", self.layout_choice))):
             grid.addWidget(self._name(name), row, 0, Qt.AlignmentFlag.AlignTop)
             grid.addWidget(widget, row, 1)
-        grid.addWidget(self._name("Style"), 4, 0)
-        grid.addLayout(style, 4, 1)
-        grid.addWidget(self._name("Keep"), 5, 0)
-        grid.addWidget(self.align, 5, 1)
+        grid.addWidget(self._name("Style"), 5, 0)
+        grid.addLayout(style, 5, 1)
+        grid.addWidget(self._name("Keep"), 6, 0)
+        grid.addWidget(self.align, 6, 1)
         self.panel.addWidget(self.details)
         self.revert = QPushButton("Put this line back")
         self.revert.clicked.connect(self._revert_current)
@@ -364,11 +403,21 @@ class PdfTextDialog(EditorDialog):
         self.page_label.setText(f"Page {page + 1} of {self.pages}")
         self.prev_button.setEnabled(page > 0)
         self.next_button.setEnabled(page < self.pages - 1)
+        self.ocr_text.clear()
+        self.ocr_text.hide()
+        has_images = bool(self.doc[page].get_image_info())
+        notice = page_content_notice(bool(self.runs), has_images)
+        self.page_notice.setText(notice)
+        self.page_notice.setVisible(bool(notice))
+        self.ocr_button.setVisible(not self.runs or has_images)
+        self.ocr_language.setVisible(False)
+        if not self.runs or has_images:
+            self._load_ocr_languages()
         self._select(-1)
         self._render()
         if not self.runs:
-            self.hint.setText("This page has no text to edit. A scanned page is a picture of text: "
-                              "use Convert → TXT to read it.")
+            self.hint.setText("This page has no searchable text. Use OCR below to recognize its image text; "
+                              "the scan itself will not be changed.")
 
     def _render(self) -> None:
         """The page with this page's edits made, by the same code that saves."""
@@ -426,6 +475,8 @@ class PdfTextDialog(EditorDialog):
         self.italic.setChecked(edit.italic if edit and edit.italic is not None else run.italic)
         align = edit.align if edit else pte.default_align(run.text)
         self.align.set(next(name for name, value in _ALIGN.items() if value == align))
+        layout = edit.layout if edit else pte.KEEP_LINE
+        self.layout_choice.set(next(name for name, value in _LAYOUT.items() if value == layout))
         self._loading = False
         self.revert.setEnabled(edit is not None)
         self._show_font()
@@ -465,9 +516,10 @@ class PdfTextDialog(EditorDialog):
             color=None if self._color_value.upper() == run.hex_color.upper() else color,
             bold=None if self.bold.isChecked() == run.bold else self.bold.isChecked(),
             italic=None if self.italic.isChecked() == run.italic else self.italic.isChecked(),
-            align=_ALIGN[self.align.value() or "Left"])
+            align=_ALIGN[self.align.value() or "Left"],
+            layout=_LAYOUT[self.layout_choice.value() or "Keep line"])
         unchanged = (edit.text == run.text and edit.size is None and edit.color is None and edit.bold is None
-                     and edit.italic is None)
+                     and edit.italic is None and edit.layout == pte.KEEP_LINE)
         key = (self.page, run.index)
         if unchanged:
             self.edits.pop(key, None)
@@ -498,6 +550,42 @@ class PdfTextDialog(EditorDialog):
         else:
             self.written_label.setText(f"{choice.label}  ✓")
             self.written_label.setStyleSheet(f"color: {theme.SUCCESS.name()};")
+
+    def _ocr_page(self) -> None:
+        self.ocr_button.setEnabled(False)
+        self.ocr_button.setText("Recognizing image text…")
+        try:
+            language = str(self.ocr_language.currentData() or "eng")
+            text = ocr_service.ocr_page_text(self.doc[self.page], language=language)
+        except ConvertXError as exc:
+            self.status.setText(str(exc))
+        else:
+            self.ocr_text.setPlainText(text or "No text was recognized on this page.")
+            self.ocr_text.setVisible(True)
+            if self._ocr_languages == ["eng"]:
+                self.status.setText("Only English OCR data is installed; other scripts may not be recognized accurately.")
+        finally:
+            self.ocr_button.setEnabled(True)
+            self.ocr_button.setText("Recognize image text (read-only)")
+
+    def _load_ocr_languages(self) -> None:
+        if self._ocr_languages is None:
+            try:
+                self._ocr_languages = ocr_service.available_tesseract_languages()
+            except ConvertXError as exc:
+                self._ocr_languages = []
+                self.status.setText(str(exc))
+        languages = self._ocr_languages
+        self.ocr_language.clear()
+        if "eng" in languages:
+            self.ocr_language.addItem("English (eng)", "eng")
+            for language in languages:
+                if language != "eng":
+                    self.ocr_language.addItem(f"English + {language}", f"eng+{language}")
+        else:
+            for language in languages:
+                self.ocr_language.addItem(language, language)
+        self.ocr_language.setVisible(self.ocr_language.count() > 1)
 
     def _revert_current(self) -> None:
         if self.current is not None:
@@ -574,8 +662,12 @@ class PdfTextDialog(EditorDialog):
             notes = pte.save_edited(source, target, edits, replace_original=replace_original)
             verb = "Replaced" if replace_original else "Saved"
             message = f"{verb} {target.name} ({len(edits)} change{'s' if len(edits) != 1 else ''})"
-            if notes:
-                message += f"; {len(notes)} written in another font"
+            font_changes = sum("written in " in note for note in notes)
+            layout_changes = sum("reduced to " in note or "wrapped into " in note for note in notes)
+            if font_changes:
+                message += f"; {font_changes} written in another font"
+            if layout_changes:
+                message += f"; {layout_changes} layout adjustment{'s' if layout_changes != 1 else ''}"
             return JobResult([target], message)
 
         return work

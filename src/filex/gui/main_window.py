@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, 
 
 from .. import config
 from . import catalog, shell, theme
+from .feedback_dialog import FeedbackDialog
 
 _RECENT_LIMIT = 30
 
@@ -346,7 +347,14 @@ class MainWindow(QMainWindow):
         row.addWidget(self.output_mode)
         row.addWidget(self.folder_label, 1)
         grid.addLayout(row)
+        feedback = QPushButton("Report a bug / Share feedback")
+        feedback.setObjectName("FeedbackButton")
+        feedback.clicked.connect(self._open_feedback)
+        grid.addWidget(feedback)
         return panel
+
+    def _open_feedback(self) -> None:
+        FeedbackDialog(self._version(), self.settings, self).exec()
 
     def _tools_panel(self) -> QWidget:
         from ..services.favicon_tools import resolve_imagemagick_path

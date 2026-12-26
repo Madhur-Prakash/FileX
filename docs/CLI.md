@@ -295,7 +295,7 @@ filex wtp document.docx -o document.pdf
 
 ### Edit PDF text
 
-Fix text inside a PDF where it stands, such as a typo in a name or a wrong amount. This is find-and-replace; the desktop app's [Edit Text](DESKTOP_APP.md#edit-text-fix-a-pdf-in-place) lets you click the line instead.
+Fix searchable text inside a PDF where it stands, such as a typo in a name or a wrong amount. This is find-and-replace; the desktop app's [Edit Text](DESKTOP_APP.md#edit-text-fix-a-pdf-in-place) lets you click the line instead.
 
 ```bash
 filex pdf-edit invoice.pdf --replace "Smiht" "Smith"
@@ -316,14 +316,11 @@ filex pdf-edit invoice.pdf --replace "Smiht" "Smith" --in-place   # overwrite in
 How it works:
 
 - **Only the text is replaced.** The old text is taken out and the new text is written at the same spot, size and colour. Images, lines, table borders and coloured backgrounds under or around it stay exactly as they were.
-- **In the PDF's own font, when it can be.** The font is chosen in this order:
-  1. **The font embedded in the PDF**, when it has every character you typed. PDFs usually carry only the letters they use (a *subset*), so a fix that needs a new letter may not fit in it.
-  2. **The same font installed on this computer**, found by name, such as Calibri or Arial for Helvetica. It looks the same.
-  3. **The closest standard font**: sans, serif or mono, bold or italic as the original was.
-  4. **Failing that, another installed font** that has every character, such as Arial or Segoe UI, for letters the standard fonts lack (`₹`, for one).
-- **FileX tells you** whenever the new text isn't in the PDF's own font, and why, for example *the PDF's copy of Calibri has no "5"*.
+- **The same font decision on every computer.** FileX uses the PDF's embedded font when it contains every character. Otherwise it uses a bundled FiraGO font, or PyMuPDF's built-in CJK font; it never chooses a substitute based on installed fonts. Fallback fonts are embedded in the saved PDF.
+- **FileX tells you** when the PDF's embedded subset lacks a character and a fallback is needed.
 - **Numbers keep their right edge,** so a longer amount still lines up in its column. Other text keeps its left edge.
-- **Nothing is damaged silently.** If taking out the old text would also remove text next to it (text drawn overlapping), the edit is refused and nothing is saved.
+- **No silent overlap or clipping.** FileX checks the rendered replacement against nearby text, placed images and page bounds. If it would overlap other text, intrude into a nearby image or run off the page, the edit is refused; shorten it or reduce its size. The desktop editor also offers **Shrink to fit** and **Wrap if clear**; the CLI keeps the original size and line and refuses unsafe collisions. Full-page/background images are preserved.
+- **Scanned pages contain image text, not editable text.** OCR can extract their words, but does not add a text layer for `pdf-edit` to change.
 - **Copy and search still work:** the new text is real text, not a picture of it.
 - **The original stays as it was** unless you pass `--in-place`. `-o` naming the original itself is refused, so it can't be replaced by accident. Even with `--in-place`, the edited PDF is written in full first and swapped in at once, so a failed save leaves the original untouched.
 
@@ -1293,7 +1290,7 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - Zip Files or Folders
 - Unzip Archive
 - Excel to PDF
-- Edit PDF Text (find and replace, in the PDF's own font)
+- Edit PDF Text (find and replace, with overlap and page-bound checks)
 - Word to PDF
 - PowerPoint to PDF
 - PowerPoint to Images (PNG or JPG, one per slide)

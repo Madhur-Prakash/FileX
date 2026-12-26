@@ -10,7 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QPoint, QSettings, Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QPushButton  # noqa: E402
 
 from filex.gui import main_window  # noqa: E402
 
@@ -70,6 +70,14 @@ class RecentResultsTests(unittest.TestCase):
                              pos=QPoint(self.row.left() + 60, self.row.center().y()))
         open_path.assert_not_called()
         self.assertEqual(self.window.recent.count(), 0)
+
+    def test_settings_feedback_button_opens_the_feedback_dialog(self) -> None:
+        button = self.window.findChild(QPushButton, "FeedbackButton")
+        self.assertIsNotNone(button)
+        with mock.patch.object(main_window, "FeedbackDialog") as dialog:
+            button.click()
+        dialog.assert_called_once_with(self.window._version(), self.window.settings, self.window)
+        dialog.return_value.exec.assert_called_once()
 
 
 if __name__ == "__main__":
