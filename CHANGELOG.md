@@ -13,8 +13,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Announcement: FileX is now open source under the MIT License.** The project has transitioned from closed-source licensing; see [LICENSE.md](LICENSE.md) for the license terms.
 - **PDF text editing uses consistent fallback fonts.** It prefers a usable font embedded in the PDF, then uses bundled FiraGO or PyMuPDF's built-in CJK font instead of choosing a substitute installed on the current computer. Fallback fonts are embedded in the saved PDF.
 - **Edit Text offers safe layout choices for longer replacements.** The desktop editor can shrink text to fit the gap or wrap it onto clear lines below; overlap and page-bound checks still block unsafe results.
+- **Edit Text shows the PDF before text analysis finishes.** The first page preview appears as soon as it is rendered; selectable-text details and OCR language choices continue loading in the background.
 - **PDF pages identify image text as non-editable.** A persistent notice distinguishes image and mixed pages; OCR stays read-only, and text embedded in images is never replaced with an overlay.
 
 ### Fixed
@@ -22,6 +24,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Unsafe PDF text replacements are refused.** Before previewing or saving, FileX checks replacement bounds against nearby text, other edits, separate placed images and the page. It refuses overlaps or clipping while preserving full-page backgrounds and images beneath the original text.
 - **Scanned-page text can be recognized in Edit Text.** OCR results are shown in a copyable, read-only field; installed Tesseract language packs can be selected, the scanned image is not modified, and recognized words are not editable.
 - **Edit Text format choices no longer clip.** The layout options are stacked in the side panel so every button label remains visible.
+- **Tesseract stays hidden while Edit Text checks OCR languages.** Console windows no longer flash when opening image or scanned PDF pages.
 
 ## [2.6.0](https://github.com/Madhur-Prakash/FileX/compare/v2.5.0...v2.6.0) - 2026-12-09
 

@@ -10,11 +10,16 @@ page, so what is shown is what is saved. Saving writes a copy.
 
 from __future__ import annotations
 
+import base64
+import json
 import re
+import subprocess
+import sys
+import tempfile
+import threading
 from pathlib import Path
 
-import pymupdf
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPen
 from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QPlainTextEdit,
@@ -22,16 +27,146 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFileDialog, QGridLayo
                                QWidget)
 
 from ...exceptions import ConvertXError
-from ...services import ocr as ocr_service, pdf_text_edit as pte
+from ...services import pdf_text_edit as pte
+from ...utils import NO_WINDOW
 from .. import paths, theme
 from ..jobs import JobResult
-from ..runner import Runner
+from ..runner import Runner, friendly_error
 from .base import Chips, EditorDialog, ImageCanvas, section
 
-_PAGE_PIXELS = 1200  # the rendered page's width
 _ALIGN = {"Left": pte.LEFT, "Right": pte.RIGHT, "Centre": pte.CENTRE}
 _LAYOUT = {"Keep line": pte.KEEP_LINE, "Shrink to fit": pte.SHRINK_TO_FIT,
            "Wrap if clear": pte.WRAP_IF_CLEAR}
+
+
+def _pdf_worker_command() -> list[str]:
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--pdf-worker"]
+    python = Path(sys.executable)
+    pythonw = python.with_name("pythonw.exe")
+    return [str(pythonw if pythonw.exists() else python), "-m", "filex.gui", "--pdf-worker"]
+
+
+def _run_pdf_worker(request: dict) -> dict:
+    with tempfile.TemporaryDirectory(prefix="filex-pdf-") as folder:
+        request_path, response_path = Path(folder) / "request.json", Path(folder) / "response.json"
+        request_path.write_text(json.dumps(request), encoding="utf-8")
+        completed = subprocess.run(
+            [*_pdf_worker_command(), str(request_path), str(response_path)],
+            capture_output=True, creationflags=NO_WINDOW,
+        )
+        if not response_path.exists():
+            raise ConvertXError(f"PDF background worker exited with code {completed.returncode}.")
+        try:
+            response = json.loads(response_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ConvertXError(f"Couldn't read the PDF background worker result: {friendly_error(exc)}") from exc
+        if not isinstance(response, dict):
+            raise ConvertXError("PDF background worker returned an invalid result.")
+        if "error" in response:
+            raise ConvertXError(str(response["error"]))
+        if completed.returncode:
+            raise ConvertXError(f"PDF background worker exited with code {completed.returncode}.")
+        return response
+
+
+class _SnapshotDirectory:
+    def __init__(self) -> None:
+        self._temporary = tempfile.TemporaryDirectory(prefix="filex-pdf-source-")
+        self.path = Path(self._temporary.name)
+        self._active = 0
+        self._closing = False
+        self._lock = threading.Lock()
+
+    def acquire(self) -> None:
+        with self._lock:
+            self._active += 1
+
+    def release(self) -> None:
+        with self._lock:
+            self._active -= 1
+            self._cleanup_if_ready()
+
+    def close(self) -> None:
+        with self._lock:
+            self._closing = True
+            self._cleanup_if_ready()
+
+    def _cleanup_if_ready(self) -> None:
+        if self._closing and not self._active:
+            self._temporary.cleanup()
+
+
+class _PdfWorkerProcess(QObject):
+    finished = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, operation: str, request: dict, snapshot: _SnapshotDirectory) -> None:
+        super().__init__()
+        self.operation = operation
+        self._snapshot = snapshot
+        self._snapshot_acquired = False
+        self._temporary = tempfile.TemporaryDirectory(prefix="filex-pdf-")
+        self._cancelled = threading.Event()
+        self._process: subprocess.Popen | None = None
+        folder = Path(self._temporary.name)
+        request_path, response_path = folder / "request.json", folder / "response.json"
+        request_path.write_text(json.dumps(request), encoding="utf-8")
+        command = _pdf_worker_command()
+        self._command = [*command, str(request_path), str(response_path)]
+        self._response_path = response_path
+
+    def start(self) -> None:
+        self._snapshot.acquire()
+        self._snapshot_acquired = True
+        try:
+            threading.Thread(target=self._run, name=f"filex-pdf-{self.operation}", daemon=True).start()
+        except RuntimeError as exc:
+            self.failed.emit(friendly_error(exc))
+            self._cleanup()
+
+    def cancel(self) -> None:
+        self._cancelled.set()
+        process = self._process
+        if process is not None and process.poll() is None:
+            process.kill()
+
+    def _run(self) -> None:
+        try:
+            process = subprocess.Popen(
+                self._command,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                creationflags=NO_WINDOW,
+            )
+            self._process = process
+            if self._cancelled.is_set():
+                process.kill()
+            _stdout, stderr = process.communicate()
+            if not self._response_path.exists():
+                detail = stderr.decode("utf-8", errors="replace").strip()
+                message = detail[:400] or f"PDF background worker exited with code {process.returncode}."
+                self.failed.emit(message)
+                return
+            response = json.loads(self._response_path.read_text(encoding="utf-8"))
+            if not isinstance(response, dict):
+                raise ValueError("PDF background worker returned an invalid result.")
+            if "error" in response:
+                self.failed.emit(str(response["error"]))
+            elif process.returncode:
+                self.failed.emit(f"PDF background worker exited with code {process.returncode}.")
+            else:
+                self.finished.emit(response)
+        except (OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
+            self.failed.emit(friendly_error(exc))
+        finally:
+            self._cleanup()
+
+    def _cleanup(self) -> None:
+        self._temporary.cleanup()
+        if self._snapshot_acquired:
+            self._snapshot.release()
+            self._snapshot_acquired = False
 
 
 def page_content_notice(has_text: bool, has_images: bool) -> str:
@@ -222,16 +357,27 @@ class PageView(QScrollArea):
 class PdfTextDialog(EditorDialog):
     def __init__(self, source: Path, runner: Runner, parent: QWidget | None = None) -> None:
         super().__init__("Edit Text", source, runner, primary="Save copy", parent=parent)
-        self.data = source.read_bytes()   # every preview starts again from the original
-        self.doc = pymupdf.open(stream=self.data, filetype="pdf")
-        if self.doc.needs_pass:
-            raise ConvertXError(f"{source.name} is password-protected: unlock it first")
-        self.pages = len(self.doc)
+        self._snapshot_dir = _SnapshotDirectory()
+        self._snapshot = self._snapshot_dir.path / source.name
+        self.pages = 0
         self.page = 0
         self.edits: dict[tuple[int, int], pte.Edit] = {}
         self.runs: list[pte.TextRun] = []
+        self._runs_by_page: dict[int, list[pte.TextRun]] = {}
         self.current: pte.TextRun | None = None
         self._loading = False
+        self._page_loading = True
+        self._page_preview_ready = False
+        self._page_generation = 0
+        self._preview_generation = 0
+        self._font_generation = 0
+        self._ocr_generation = 0
+        self._pending_selection: int | None = None
+        self._preview_notes: list[str] = []
+        self._languages_loading = False
+        self._needs_ocr = False
+        self._closing = False
+        self._tasks: set[_PdfWorkerProcess] = set()
 
         self.canvas = TextCanvas()
         self.view = PageView(self.canvas)
@@ -246,7 +392,7 @@ class PdfTextDialog(EditorDialog):
         nav = QHBoxLayout()
         self.prev_button = self._icon_button("", "Previous page", lambda: self._go(self.page - 1))
         self.next_button = self._icon_button("", "Next page", lambda: self._go(self.page + 1))
-        self.page_label = QLabel()
+        self.page_label = QLabel("Loading PDF…")
         nav.addWidget(self.prev_button)
         nav.addWidget(self.page_label, 1, Qt.AlignmentFlag.AlignCenter)
         nav.addWidget(self.next_button)
@@ -351,6 +497,8 @@ class PdfTextDialog(EditorDialog):
         self.reset_button.setText("Undo all")
 
         self._preview_timer = QTimer(self, interval=120, singleShot=True, timeout=self._render)
+        self._font_timer = QTimer(self, interval=120, singleShot=True, timeout=self._check_font)
+        self._list_changes()
         self._go(0)
         self._select(-1)
 
@@ -392,53 +540,205 @@ class PdfTextDialog(EditorDialog):
 
     # --- pages -----------------------------------------------------------------------------
 
-    def _go(self, page: int) -> None:
-        if not 0 <= page < self.pages:
+    def _worker(self, operation: str, request: dict, finished, failed=None) -> _PdfWorkerProcess | None:
+        try:
+            task = _PdfWorkerProcess(operation, request, self._snapshot_dir)
+        except (OSError, TypeError, ValueError) as exc:
+            if failed is not None:
+                failed(friendly_error(exc))
+            return None
+        self._tasks.add(task)
+
+        def complete(result: object) -> None:
+            self._tasks.discard(task)
+            if not self._closing:
+                finished(result)
+
+        def error(message: str) -> None:
+            self._tasks.discard(task)
+            if not self._closing and failed is not None:
+                failed(message)
+
+        task.finished.connect(complete, Qt.ConnectionType.QueuedConnection)
+        task.failed.connect(error, Qt.ConnectionType.QueuedConnection)
+        task.start()
+        return task
+
+    def _cancel_tasks(self, operation: str) -> None:
+        for task in tuple(self._tasks):
+            if task.operation == operation:
+                task.cancel()
+
+    def _go(self, page: int, select_index: int | None = None) -> None:
+        if self.pages:
+            if not 0 <= page < self.pages:
+                return
+        elif page != 0:
             return
         self.canvas.inline.hide()
+        self._preview_timer.stop()
+        self._font_timer.stop()
+        self._cancel_tasks("preview")
+        self._cancel_tasks("page-info")
+        self._cancel_tasks("render")
+        self._preview_generation += 1
+        self._font_generation += 1
+        self._ocr_generation += 1
+        self._cancel_tasks("ocr")
+        self.ocr_button.setText("Recognize image text (read-only)")
+        self.ocr_button.setEnabled(True)
+        self._page_generation += 1
+        generation = self._page_generation
+        initial = self.pages == 0
+        self._page_loading = True
+        self._page_preview_ready = False
+        self._needs_ocr = False
+        self._pending_selection = select_index
         self.page = page
-        self.runs = pte.read_runs(self.doc, page)
-        self.canvas.runs = self.runs
+        self.runs = []
+        self.canvas.runs = []
         self.canvas.edited = {index for (p, index) in self.edits if p == page}
-        self.page_label.setText(f"Page {page + 1} of {self.pages}")
-        self.prev_button.setEnabled(page > 0)
-        self.next_button.setEnabled(page < self.pages - 1)
+        self.canvas.set_image(QImage())
+        self.page_label.setText(f"Loading page {page + 1}…" if not self.pages
+                                else f"Loading page {page + 1} of {self.pages}…")
+        self.prev_button.setEnabled(False)
+        self.next_button.setEnabled(False)
         self.ocr_text.clear()
         self.ocr_text.hide()
-        has_images = bool(self.doc[page].get_image_info())
+        self.page_notice.hide()
+        self.ocr_button.setVisible(False)
+        self.ocr_button.setEnabled(False)
+        self.ocr_language.setVisible(False)
+        self._select(-1)
+        self.status.setText("Opening the PDF page preview…")
+        request = {
+            "operation": "preview",
+            "source": str(self.source),
+            "snapshot": str(self._snapshot),
+            "page": page,
+            "edits": [edit.to_dict() for (edit_page, _), edit in self.edits.items() if edit_page == page],
+        }
+
+        def loaded(result: dict) -> None:
+            if generation == self._page_generation:
+                self._preview_loaded(result, generation)
+
+        def failed(message: str) -> None:
+            if generation == self._page_generation:
+                self._page_loading = False
+                self._page_preview_ready = False
+                self.page_label.setText("Couldn't load PDF" if initial else f"Couldn't load page {page + 1}")
+                self.status.setText(message)
+                self.hint.setText("FileX couldn't load this PDF page. Close the editor and try again.")
+                self.prev_button.setEnabled(bool(self.pages and page > 0))
+                self.next_button.setEnabled(bool(self.pages and page < self.pages - 1))
+
+        self._worker("preview", request, loaded, failed)
+
+    def _preview_loaded(self, result: dict, generation: int) -> None:
+        self.pages = int(result["page_count"])
+        self.page = int(result["page"])
+        self._page_preview_ready = True
+        self.page_label.setText(f"Page {self.page + 1} of {self.pages}")
+        self.prev_button.setEnabled(self.page > 0)
+        self.next_button.setEnabled(self.page < self.pages - 1)
+        self._preview_notes = list(result.get("notes", []))
+        self._apply_preview(result)
+        self.status.setText("Loading selectable text in the background…")
+
+        page = self.page
+
+        def loaded(info: dict) -> None:
+            if generation == self._page_generation and page == self.page:
+                self._page_info_loaded(info)
+
+        def failed(message: str) -> None:
+            if generation == self._page_generation and page == self.page:
+                self._page_loading = False
+                self._pending_selection = None
+                self.status.setText(message)
+                self.hint.setText("The PDF preview is ready, but selectable text details couldn't be loaded.")
+
+        self._worker("page-info", {
+            "operation": "page-info",
+            "snapshot": str(self._snapshot),
+            "page": page,
+        }, loaded, failed)
+
+    def _page_info_loaded(self, result: dict) -> None:
+        self.runs = [
+            pte.TextRun(**{
+                key: tuple(value) if key in {"bbox", "origin", "color", "font_xrefs"} else value
+                for key, value in item.items()
+            })
+            for item in result["runs"]
+        ]
+        self._runs_by_page[self.page] = self.runs
+        self.canvas.runs = self.runs
+        self.canvas.edited = {index for (page, index) in self.edits if page == self.page}
+        self.page_label.setText(f"Page {self.page + 1} of {self.pages}")
+        self.prev_button.setEnabled(self.page > 0)
+        self.next_button.setEnabled(self.page < self.pages - 1)
+        self._page_loading = False
+        self.status.setText("\n".join(self._preview_notes))
+        has_images = bool(result["has_images"])
         notice = page_content_notice(bool(self.runs), has_images)
         self.page_notice.setText(notice)
         self.page_notice.setVisible(bool(notice))
-        self.ocr_button.setVisible(not self.runs or has_images)
+        needs_ocr = not self.runs or has_images
+        self._needs_ocr = needs_ocr
+        self.ocr_button.setVisible(needs_ocr)
+        self.ocr_button.setEnabled(True)
         self.ocr_language.setVisible(False)
-        if not self.runs or has_images:
+        if needs_ocr:
             self._load_ocr_languages()
-        self._select(-1)
-        self._render()
         if not self.runs:
             self.hint.setText("This page has no searchable text. Use OCR below to recognize its image text; "
                               "the scan itself will not be changed.")
+        else:
+            self.hint.setText("Click any line on the page, then type the fix.")
+        pending = self._pending_selection
+        self._pending_selection = None
+        self._select(pending if pending is not None else -1)
+        self._list_changes()
 
     def _render(self) -> None:
         """The page with this page's edits made, by the same code that saves."""
-        doc = pymupdf.open(stream=self.data, filetype="pdf")
-        try:
-            page_edits = [edit for (p, _), edit in self.edits.items() if p == self.page]
-            notes = pte.apply_to_document(doc, page_edits) if page_edits else []
-            self.status.setText("\n".join(notes))
-            page = doc[self.page]
-            self.canvas.zoom = _PAGE_PIXELS / page.rect.width
-            self.view.aspect = page.rect.height / page.rect.width
-            pix = page.get_pixmap(matrix=pymupdf.Matrix(self.canvas.zoom, self.canvas.zoom), alpha=False)
-            image = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format.Format_RGB888).copy()
-        except ConvertXError as exc:
-            self.status.setText(str(exc))
+        if self._page_loading or not self.pages:
             return
-        finally:
-            doc.close()
+        self._cancel_tasks("render")
+        self._preview_generation += 1
+        generation = self._preview_generation
+        page = self.page
+        request = {
+            "operation": "render",
+            "snapshot": str(self._snapshot),
+            "page": page,
+            "edits": [edit.to_dict() for (edit_page, _), edit in self.edits.items() if edit_page == page],
+        }
+        self.status.setText("Updating preview…")
+
+        def rendered(result: dict) -> None:
+            if generation == self._preview_generation and page == self.page:
+                self._apply_preview(result)
+
+        def failed(message: str) -> None:
+            if generation == self._preview_generation and page == self.page:
+                self.status.setText(message)
+
+        self._worker("render", request, rendered, failed)
+
+    def _apply_preview(self, result: dict) -> None:
+        image = QImage.fromData(base64.b64decode(result["image"]), "PNG")
+        if image.isNull():
+            self.status.setText("The PDF worker returned an invalid preview image.")
+            return
+        self.canvas.zoom = float(result["zoom"])
+        self.view.aspect = float(result["aspect"])
         self.canvas.set_image(image)
         self.view.fit()
         self.canvas.place_inline()
+        self.status.setText("\n".join(result.get("notes", [])))
 
     def _zoomed(self, name: str) -> None:
         self.canvas.inline.hide()
@@ -448,6 +748,8 @@ class PdfTextDialog(EditorDialog):
     # --- choosing and changing a line ---------------------------------------------------------
 
     def _pick(self, index: int) -> None:
+        if self._page_loading:
+            return
         self._select(index)
         if self.current is not None:
             self._open_inline()
@@ -534,48 +836,102 @@ class PdfTextDialog(EditorDialog):
 
     def _show_font(self) -> None:
         """Which font the new text is written in: the PDF's own, or why not."""
+        self._font_generation += 1
+        self._font_timer.start()
+
+    def _check_font(self) -> None:
         run = self.current
-        if run is None:
+        if run is None or self._page_loading:
             return
-        try:
-            choice = pte.choose_font(self.doc, run, self.text.text() or run.text,
-                                     self.bold.isChecked(), self.italic.isChecked())
-        except ConvertXError as exc:
-            self.written_label.setText(str(exc))
-            self.written_label.setStyleSheet(f"color: {theme.DANGER.name()};")
-            return
-        if choice.note:
-            self.written_label.setText(f"{choice.label}\n{choice.note[0].upper()}{choice.note[1:]}.")
-            self.written_label.setStyleSheet(f"color: {theme.WARNING.name()};")
-        else:
-            self.written_label.setText(f"{choice.label}  ✓")
-            self.written_label.setStyleSheet(f"color: {theme.SUCCESS.name()};")
+        generation, page, index = self._font_generation, self.page, run.index
+        request = {
+            "operation": "font",
+            "snapshot": str(self._snapshot),
+            "page": page,
+            "index": index,
+            "text": self.text.text() or run.text,
+            "bold": self.bold.isChecked(),
+            "italic": self.italic.isChecked(),
+        }
+        self.written_label.setText("Checking font…")
+        self.written_label.setStyleSheet("")
+        self._cancel_tasks("font")
+
+        def display(result: dict) -> None:
+            if generation != self._font_generation or page != self.page or self.current is None \
+                    or self.current.index != index:
+                return
+            if result["note"]:
+                self.written_label.setText(f"{result['label']}\n{result['note'][0].upper()}{result['note'][1:]}.")
+                self.written_label.setStyleSheet(f"color: {theme.WARNING.name()};")
+            else:
+                self.written_label.setText(f"{result['label']}  ✓")
+                self.written_label.setStyleSheet(f"color: {theme.SUCCESS.name()};")
+
+        def failed(message: str) -> None:
+            if generation == self._font_generation and page == self.page:
+                self.written_label.setText(message)
+                self.written_label.setStyleSheet(f"color: {theme.DANGER.name()};")
+
+        self._worker("font", request, display, failed)
 
     def _ocr_page(self) -> None:
+        if self._page_loading:
+            return
+        self._ocr_generation += 1
+        generation, page = self._ocr_generation, self.page
         self.ocr_button.setEnabled(False)
         self.ocr_button.setText("Recognizing image text…")
-        try:
-            language = str(self.ocr_language.currentData() or "eng")
-            text = ocr_service.ocr_page_text(self.doc[self.page], language=language)
-        except ConvertXError as exc:
-            self.status.setText(str(exc))
-        else:
-            self.ocr_text.setPlainText(text or "No text was recognized on this page.")
-            self.ocr_text.setVisible(True)
-            if self._ocr_languages == ["eng"]:
-                self.status.setText("Only English OCR data is installed; other scripts may not be recognized accurately.")
-        finally:
+
+        def restore_button() -> None:
             self.ocr_button.setEnabled(True)
             self.ocr_button.setText("Recognize image text (read-only)")
 
+        def recognized(result: dict) -> None:
+            if generation != self._ocr_generation or page != self.page:
+                return
+            self.ocr_text.setPlainText(result["text"] or "No text was recognized on this page.")
+            self.ocr_text.setVisible(True)
+            if self._ocr_languages == ["eng"]:
+                self.status.setText("Only English OCR data is installed; other scripts may not be recognized accurately.")
+            restore_button()
+
+        def failed(message: str) -> None:
+            if generation == self._ocr_generation and page == self.page:
+                self.status.setText(message)
+                restore_button()
+
+        self._worker("ocr", {
+            "operation": "ocr",
+            "snapshot": str(self._snapshot),
+            "page": page,
+            "language": str(self.ocr_language.currentData() or "eng"),
+        }, recognized, failed)
+
     def _load_ocr_languages(self) -> None:
         if self._ocr_languages is None:
-            try:
-                self._ocr_languages = ocr_service.available_tesseract_languages()
-            except ConvertXError as exc:
+            if self._languages_loading:
+                return
+            self._languages_loading = True
+
+            def loaded(result: dict) -> None:
+                self._languages_loading = False
+                self._ocr_languages = list(result["languages"])
+                self._set_ocr_languages()
+
+            def failed(message: str) -> None:
+                self._languages_loading = False
                 self._ocr_languages = []
-                self.status.setText(str(exc))
-        languages = self._ocr_languages
+                self.status.setText(message)
+                self._set_ocr_languages()
+
+            self._worker("languages", {"operation": "languages", "snapshot": str(self._snapshot)},
+                         loaded, failed)
+            return
+        self._set_ocr_languages()
+
+    def _set_ocr_languages(self) -> None:
+        languages = self._ocr_languages or []
         self.ocr_language.clear()
         if "eng" in languages:
             self.ocr_language.addItem("English (eng)", "eng")
@@ -585,7 +941,8 @@ class PdfTextDialog(EditorDialog):
         else:
             for language in languages:
                 self.ocr_language.addItem(language, language)
-        self.ocr_language.setVisible(self.ocr_language.count() > 1)
+        needs_ocr = not self._page_loading and self._needs_ocr
+        self.ocr_language.setVisible(needs_ocr and self.ocr_language.count() > 1)
 
     def _revert_current(self) -> None:
         if self.current is not None:
@@ -628,7 +985,7 @@ class PdfTextDialog(EditorDialog):
     def _list_changes(self) -> None:
         self.changes.clear()
         for (page, index), edit in sorted(self.edits.items()):
-            runs = self.runs if page == self.page else pte.read_runs(self.doc, page)
+            runs = self._runs_by_page.get(page, [])
             was = runs[index].text.strip() if index < len(runs) else ""
             item = QListWidgetItem(f"p{page + 1}   {was[:22]}  →  {edit.text.strip()[:22]}")
             item.setData(Qt.ItemDataRole.UserRole, (page, index))
@@ -643,8 +1000,11 @@ class PdfTextDialog(EditorDialog):
     def _jump(self, item: QListWidgetItem) -> None:
         page, index = item.data(Qt.ItemDataRole.UserRole)
         if page != self.page:
-            self._go(page)
-        self._select(index)
+            self._go(page, index)
+        elif self._page_loading:
+            self._pending_selection = index
+        else:
+            self._select(index)
 
     # --- reset and save --------------------------------------------------------------------
 
@@ -659,7 +1019,14 @@ class PdfTextDialog(EditorDialog):
         source, edits = self.source, list(self.edits.values())
 
         def work(progress) -> JobResult:
-            notes = pte.save_edited(source, target, edits, replace_original=replace_original)
+            response = _run_pdf_worker({
+                "operation": "save",
+                "source": str(source),
+                "target": str(target),
+                "edits": [edit.to_dict() for edit in edits],
+                "replace_original": replace_original,
+            })
+            notes = response["notes"]
             verb = "Replaced" if replace_original else "Saved"
             message = f"{verb} {target.name} ({len(edits)} change{'s' if len(edits) != 1 else ''})"
             font_changes = sum("written in " in note for note in notes)
@@ -714,5 +1081,10 @@ class PdfTextDialog(EditorDialog):
         return box.clickedButton() is replace
 
     def done(self, result: int) -> None:
-        self.doc.close()
+        self._closing = True
+        self._preview_timer.stop()
+        self._font_timer.stop()
+        for task in tuple(self._tasks):
+            task.cancel()
+        self._snapshot_dir.close()
         super().done(result)

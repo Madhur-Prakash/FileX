@@ -284,6 +284,11 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout = open(os.devnull, "w", encoding="utf-8")
     if sys.stderr is None:
         sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    if args and args[0] == "--pdf-worker":
+        use_bundled_tools()
+        from .editors.pdf_text_worker import main as run_pdf_worker
+
+        return run_pdf_worker(args[1:])
     use_bundled_tools()
     if "--self-test" in args:
         from .selftest import run_self_test

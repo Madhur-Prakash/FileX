@@ -4,12 +4,11 @@ FileX works on your own files, on your own computer. This page covers how to rep
 
 ---
 
-## Not for public distribution
+## License and distribution
 
-FileX is proprietary software, not open source, and all rights are reserved by its author. It is not for public distribution: you may not share, publish, sublicense or sell it or any build of it, such as `FileX.exe` or the installer. Using, running, copying or modifying it needs the author's prior written approval, and this includes personal use. The [LICENSE](LICENSE.md) has the full terms and how to ask for permission.
+FileX is now **open-source software under the [MIT License](LICENSE.md)**. The license permits use, modification, distribution, sublicensing, and sale subject to its conditions. Copies or substantial portions must include the copyright and permission notices.
 
-- **Only install FileX from a copy the author gave you.** Any copy from elsewhere is unauthorised, and could have been tampered with.
-- Reporting a security problem is welcome, but it doesn't grant a licence to use FileX.
+- For the official unmodified app, prefer releases from the [FileX GitHub repository](https://github.com/Madhur-Prakash/FileX). Third-party builds may have been modified; review their source and origin before running them.
 
 ## Supported versions
 

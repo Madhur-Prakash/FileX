@@ -14,6 +14,9 @@
 
 </div>
 
+> [!TIP]
+> **Open-source announcement:** FileX has transitioned from closed-source licensing to the MIT License and is now open source. See the [License](#license) section below.
+
 ---
 
 FileX is a document toolkit that runs entirely on your computer. It comes in three forms:
@@ -26,7 +29,7 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 
 ## Table of contents
 
-- [What's new in 2.6](#whats-new-in-26)
+- [What's new in 2.7](#whats-new-in-27)
 - [Features](#features)
 - [Documentation](#documentation)
 - [Installation](#installation)
@@ -41,27 +44,11 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 - [Security](#security)
 - [License](#license)
 
-## What's new in 2.6
+## What's new in 2.7
 
-- **Everything in the app is now on the command line too.** New commands: [`filex pages`](docs/CLI.md#organize-pdf-pages), [`watermark`](docs/CLI.md#watermark-a-pdf), [`redact`](docs/CLI.md#redact), [`metadata`](docs/CLI.md#metadata), [`crop`](docs/CLI.md#crop-an-image), [`edit`](docs/CLI.md#edit-an-image), [`annotate`](docs/CLI.md#annotate-an-image), [`add-bg`](docs/CLI.md#frame-an-image-on-a-background), [`mute`](docs/CLI.md#mute-a-video) and [`image-to-docx`](docs/CLI.md#images-to-word), each with an interactive-menu entry.
-- **`filex convert` does every conversion the app does,** with `--to`: video to MP4, GIF or MP3, audio to MP3, WAV, M4A or OGG, text and Markdown to PDF or DOCX, images to HEIC, AVIF or ICO, and more. The app and the CLI now share the same code, so they make the same files. See [the same from the command line](docs/DESKTOP_APP.md#the-same-from-the-command-line).
-
-### In 2.5
-
-- **You choose the order and the name.** Merging PDFs, or making one PDF, DOCX or ZIP from several files, first shows them in order: drag them, sort by name, date or size, or reverse, and name the new file. Windows doesn't tell an app the order you clicked files in, so FileX asks. On the CLI, `filex merge --sort name|date|size --reverse -o "Name.pdf"`. See [Order and name](docs/DESKTOP_APP.md#order-and-name-several-files-into-one).
-- **Organize Pages, rebuilt:** the PDF large on the left, page after page as it will be saved, with zoom from 25% to 400%, and the pages small on the right to drag, rotate, delete or extract. Name the new file before you save. See [Organize Pages](docs/DESKTOP_APP.md#organize-pages).
-
-### In 2.4
-
-- **A Progress window for every job.** Long jobs, such as upscaling, compressing or converting, show in a card in the corner. Close the card and the job is still in **Progress**, with its bar, status line, time taken, *Cancel* and *Skip file*, and the result once it finishes. Open it from the tray menu, the settings window, or *Show progress* on a card. See [Progress](docs/DESKTOP_APP.md#progress-every-job-in-one-place).
-- **A closed card comes back when its job finishes**, so you never miss a result.
-
-### In 2.3
-
-- **Upscale photos and videos:** make them bigger and sharper, to 1080p by default or up to 4K. **AI** with Real-ESRGAN rebuilds sharp edges and detail on the graphics card; **Standard** is fast but adds no detail. `Upscale` in the app, [`filex upscale`](docs/CLI.md#upscale-photos-and-videos) on the command line, with a live progress bar. See [Upscale](docs/DESKTOP_APP.md#upscale-bigger-and-sharper).
-- **Real-ESRGAN and its models come with the installer**, so AI upscaling works offline from the first run.
-- **2.3.1:** result cards have a visible **×** to close them, and close by themselves after 4 seconds.
-- **Version 2.2** brought editing a PDF's text in place and PowerPoint to PDF; **2.1** folders on the wheel and `Magick` effects; **2.0** the rebuilt compression engine.
+- **FileX is now open source under the MIT License.** See the [license section](#license).
+- **Report a bug or share feedback from Settings.** Save up to 20 drafts locally or open a prefilled email; nothing is sent automatically.
+- **PDF Edit Text responds sooner and handles text more safely.** The first page preview appears while text analysis continues in the background. Font fallbacks are consistent across computers, longer replacements can shrink or wrap, and unsafe overlaps or clipping are blocked. OCR on scanned pages is read-only.
 
 See [CHANGELOG.md](CHANGELOG.md) for everything that changed.
 
@@ -342,4 +329,4 @@ filex <command> --help
 
 ## License
 
-This project is **not open source**. All rights reserved by the original author. Any use, including personal or private use, requires explicit prior written approval from the author. See the [LICENSE](LICENSE.md) file for details.
+FileX is now **open source under the [MIT License](LICENSE.md)**. You may use, copy, modify, distribute, sublicense, and sell copies, provided the copyright and permission notices are included in copies or substantial portions of the software.

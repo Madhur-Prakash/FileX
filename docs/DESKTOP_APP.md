@@ -165,6 +165,8 @@ These tools open a window instead of running straight away:
 
 **Edit Text** is on the Tools ring for a PDF. It opens the page, and every piece of text on it can be clicked, like a document.
 
+The first page preview appears as soon as it has rendered. Selectable-text details and, when needed, OCR language choices continue loading in the background; text becomes clickable when its details are ready. OCR recognition itself runs only when you choose **Recognize image text (read-only)**.
+
 1. **Click the line** to fix. An edit box opens right on it, in a matching font.
 2. **Type the fix** and press `Enter`. `Esc` puts the line back as it was; clicking elsewhere keeps what you typed.
 3. **Check the side panel**, which shows for the chosen line:

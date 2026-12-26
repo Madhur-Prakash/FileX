@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 import os
+import re
+import subprocess
 from pathlib import Path
+from types import ModuleType
 
 import pymupdf
+
+from ..utils import NO_WINDOW
 
 
 TESSERACT_DEFAULT_PATHS = [
@@ -16,6 +21,20 @@ TESSERACT_DEFAULT_PATHS = [
     Path("/opt/homebrew/bin/tesseract"),
     Path("/usr/local/bin/tesseract"),
 ]
+
+
+def _prevent_tesseract_console_window(module: ModuleType) -> None:
+    if getattr(module, "_filex_no_window", False):
+        return
+    subprocess_args = getattr(module, "subprocess_args")
+
+    def hidden_subprocess_args(include_stdout: bool = True) -> dict[str, object]:
+        args = subprocess_args(include_stdout)
+        args["creationflags"] = NO_WINDOW
+        return args
+
+    setattr(module, "subprocess_args", hidden_subprocess_args)
+    setattr(module, "_filex_no_window", True)
 
 
 def _candidate_paths(explicit_path: str | None = None) -> list[tuple[Path, str]]:
@@ -51,6 +70,7 @@ def configure_tesseract(explicit_path: str | None = None) -> None:
     except Exception as exc:  # pragma: no cover - optional dependency
         raise RuntimeError("OCR requires the 'pytesseract' package") from exc
 
+    _prevent_tesseract_console_window(pytesseract.pytesseract)
     result = resolve_tesseract_path(explicit_path)
     if result:
         pytesseract.pytesseract.tesseract_cmd = str(result[0])
@@ -60,7 +80,8 @@ def available_tesseract_languages(explicit_path: str | None = None) -> list[str]
     """Installed OCR language packs, excluding orientation detection."""
     from ..exceptions import ConvertXError
 
-    if resolve_tesseract_path(explicit_path) is None:
+    resolved = resolve_tesseract_path(explicit_path)
+    if resolved is None:
         return []
     try:
         import pytesseract
@@ -69,11 +90,15 @@ def available_tesseract_languages(explicit_path: str | None = None) -> list[str]
 
     configure_tesseract(explicit_path=explicit_path)
     try:
-        return sorted(language for language in pytesseract.get_languages(config="") if language != "osd")
-    except pytesseract.TesseractNotFoundError as exc:
+        result = subprocess.run([str(resolved[0]), "--list-langs"], stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, errors="replace", timeout=20,
+                                creationflags=NO_WINDOW, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
         raise ConvertXError("FileX couldn't start Tesseract OCR. Check its path in Settings.") from exc
-    except pytesseract.TesseractError as exc:
-        raise ConvertXError(f"FileX couldn't list Tesseract language data: {exc}") from exc
+    if result.returncode not in (0, 1):
+        raise ConvertXError(f"FileX couldn't list Tesseract language data: {result.stdout.strip()}")
+    return sorted({language for line in result.stdout.splitlines()
+                   if re.fullmatch(r"[a-z_]+", language := line.strip()) and language != "osd"})
 
 
 def extract_text_from_image(image_path: Path, tesseract_path: str | None = None) -> str:

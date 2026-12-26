@@ -9,3 +9,4 @@ FileX-Setup-*.exe
 brag-output
 # Finished installers, kept for release uploads (far too large for git)
 releases/
+.vscode

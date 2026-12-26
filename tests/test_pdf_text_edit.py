@@ -1,6 +1,8 @@
 """Editing a PDF's text in place: reading runs, writing fixes in the right font and spot,
 keeping everything around them, and refusing what would damage the page."""
 
+import base64
+import io
 import os
 import tempfile
 import unittest
@@ -11,6 +13,7 @@ from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pymupdf  # noqa: E402
+from PySide6.QtCore import QEventLoop, QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 from PIL import Image  # noqa: E402
 
@@ -20,6 +23,7 @@ from filex.gui import catalog  # noqa: E402
 from filex.gui.editors.pdf_text import PdfTextDialog, page_content_notice  # noqa: E402
 from filex.operations import run_operation  # noqa: E402
 from filex.services import ocr as ocr_service, pdf_text_edit as pte  # noqa: E402
+from filex.utils import NO_WINDOW  # noqa: E402
 
 RED = (0.88, 0.11, 0.28)
 _app = QApplication.instance() or QApplication([])
@@ -98,6 +102,101 @@ class PdfTextDialogLayoutTests(unittest.TestCase):
                         self.assertGreaterEqual(button.width(), button.sizeHint().width())
             finally:
                 dialog.close()
+
+    def test_preview_is_shown_before_page_text_details_finish(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            source = _invoice(Path(folder) / "invoice.pdf")
+            tasks = {}
+
+            def defer_worker(dialog, operation, request, finished, failed=None):
+                tasks[operation] = (request, finished, failed)
+
+            image_buffer = io.BytesIO()
+            Image.new("RGB", (4, 4), "white").save(image_buffer, format="PNG")
+            image = base64.b64encode(image_buffer.getvalue()).decode("ascii")
+            with patch.object(PdfTextDialog, "_worker", defer_worker):
+                dialog = PdfTextDialog(source, None)
+                try:
+                    request, finish_preview, _failed = tasks["preview"]
+                    self.assertEqual(request["operation"], "preview")
+                    finish_preview({
+                        "page_count": 1, "page": 0, "image": image,
+                        "zoom": 1.0, "aspect": 1.414, "notes": [],
+                    })
+                    self.assertFalse(dialog.canvas.image.isNull())
+                    self.assertTrue(dialog._page_loading)
+                    self.assertEqual(tasks["page-info"][0]["operation"], "page-info")
+                    self.assertIn("background", dialog.status.text())
+                finally:
+                    dialog.close()
+
+    def test_pdf_load_and_page_switch_are_asynchronous(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "two-pages.pdf"
+            doc = pymupdf.open()
+            doc.new_page().insert_text((60, 100), "Async page one")
+            doc.new_page().insert_text((60, 100), "Async page two")
+            doc.save(source)
+            doc.close()
+
+            dialog = PdfTextDialog(source, None)
+            self.assertEqual(dialog.pages, 0)
+            dialog.show()
+
+            def wait_until(predicate) -> bool:
+                loop = QEventLoop()
+                poll = QTimer()
+                poll.timeout.connect(lambda: loop.quit() if predicate() else None)
+                timeout = QTimer()
+                timeout.setSingleShot(True)
+                timeout.timeout.connect(loop.quit)
+                poll.start(10)
+                timeout.start(10000)
+                if not predicate():
+                    loop.exec()
+                poll.stop()
+                timeout.stop()
+                return predicate()
+
+            try:
+                self.assertTrue(wait_until(lambda: dialog._page_preview_ready))
+                self.assertFalse(dialog.canvas.image.isNull())
+                self.assertTrue(wait_until(lambda: not dialog._page_loading))
+                self.assertEqual(dialog.pages, 2, dialog.status.text())
+                dialog._go(1)
+                dialog._go(0)
+                self.assertTrue(wait_until(lambda: not dialog._page_loading))
+                self.assertEqual(dialog.page, 0)
+                self.assertEqual(dialog.runs[0].text, "Async page one")
+                original_preview = dialog.canvas.image.cacheKey()
+                dialog._select(0)
+                dialog.text.setText("Updated asynchronously")
+                dialog._changed()
+                self.assertTrue(wait_until(
+                    lambda: not dialog._preview_timer.isActive() and dialog.status.text() != "Updating preview…"
+                ))
+                self.assertNotEqual(dialog.canvas.image.cacheKey(), original_preview)
+            finally:
+                dialog.close()
+                _app.processEvents()
+
+
+class TesseractWindowTests(unittest.TestCase):
+    def test_language_query_suppresses_console_and_returns_installed_languages(self) -> None:
+        import pytesseract
+
+        module = pytesseract.pytesseract
+        original_command = module.tesseract_cmd
+        self.addCleanup(setattr, module, "tesseract_cmd", original_command)
+        output = 'List of available languages in "tessdata" (3):\neng\nosd\nfra\n'
+        with patch.object(ocr_service, "resolve_tesseract_path",
+                          return_value=(Path("tesseract.exe"), "test")), \
+                patch.object(ocr_service.subprocess, "run",
+                             return_value=SimpleNamespace(returncode=0, stdout=output)) as run:
+            languages = ocr_service.available_tesseract_languages()
+        self.assertEqual(languages, ["eng", "fra"])
+        self.assertEqual(run.call_args.args[0], ["tesseract.exe", "--list-langs"])
+        self.assertEqual(run.call_args.kwargs["creationflags"], NO_WINDOW)
 
 
 class EditingTests(ReadingTests):
