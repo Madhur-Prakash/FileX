@@ -2,12 +2,13 @@
 
 [← Back to README](../README.md) · **Installation** · [Dependencies](DEPENDENCIES.md) · [Desktop app](DESKTOP_APP.md) · [CLI reference](CLI.md) · [Compression](COMPRESSION.md)
 
-How to install the `filex` command with **uv** or **pip**, which Python to use, and what to do on Ubuntu / Debian.
+How to install the `filex` command with **uv** or **pip**, or the Windows desktop app with **Chocolatey**; which Python to use; and what to do on Ubuntu / Debian.
 
-> Looking for the Windows desktop app? See [Desktop app](DESKTOP_APP.md#install). For Tesseract, ffmpeg and the other external tools, see [Dependencies](DEPENDENCIES.md).
+For Tesseract, ffmpeg and the other external tools, see [Dependencies](DEPENDENCIES.md).
 
 ## Contents
 
+- [Windows desktop app (Chocolatey)](#windows-desktop-app-chocolatey)
 - [Which Python to use](#which-python-to-use)
 - [Option A - uv (recommended)](#option-a---uv-recommended)
 - [Option B - pip](#option-b---pip)
@@ -19,7 +20,17 @@ How to install the `filex` command with **uv** or **pip**, which Python to use, 
 
 ---
 
-Two options are supported: **uv** (recommended) and **pip**.
+For the command-line `filex` app, two options are supported: **uv** (recommended) and **pip**.
+
+## Windows desktop app (Chocolatey)
+
+Install the desktop app without Python:
+
+```powershell
+choco install filex
+```
+
+The Chocolatey package downloads and runs the same `FileX-Setup` executable listed in [GitHub Releases](https://github.com/Madhur-Prakash/FileX/releases). It does not install external tools separately; set up any tools a feature needs as described in [Dependencies](DEPENDENCIES.md). The installer runs silently and enables **Start FileX when I sign in**.
 
 ## Which Python to use
 

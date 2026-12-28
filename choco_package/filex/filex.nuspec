@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>filex</id>
+    <version>2.7.0</version>
+    <packageSourceUrl>https://github.com/Madhur-Prakash/FileX/tree/main/choco_package/filex</packageSourceUrl>
+    <!-- Chocolatey gallery account(s); software contributors are listed separately in authors. -->
+    <owners>Madhur-Prakash</owners>
+    <title>FileX</title>
+    <authors>Madhur Prakash Mangal, Nandika Gupta</authors>
+    <copyright>Copyright (c) 2026 Madhur Prakash Mangal and Nandika Gupta; licensed under the MIT License.</copyright>
+    <projectUrl>https://github.com/Madhur-Prakash/FileX</projectUrl>
+    <licenseUrl>https://github.com/Madhur-Prakash/FileX/blob/main/LICENSE.md</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <projectSourceUrl>https://github.com/Madhur-Prakash/FileX</projectSourceUrl>
+    <docsUrl>https://github.com/Madhur-Prakash/FileX/blob/main/docs/DESKTOP_APP.md</docsUrl>
+    <bugTrackerUrl>https://github.com/Madhur-Prakash/FileX/issues</bugTrackerUrl>
+    <tags>filex documents pdf convert compress merge split lock ocr offline</tags>
+    <summary>Open-source offline document toolkit for converting, compressing, merging, splitting, locking, and OCRing files.</summary>
+    <description><![CDATA[
+## FileX
+
+FileX is an offline document toolkit. Its Windows desktop app runs from the system tray and
+can convert, compress, merge, split, lock, and OCR documents and media files.
+
+FileX is open source under the MIT License and is maintained by Madhur Prakash Mangal and
+Nandika Gupta.
+
+This Chocolatey package downloads the same `FileX-Setup-2.7.0.exe` listed in
+[GitHub Releases](https://github.com/Madhur-Prakash/FileX/releases), verifies its SHA256
+checksum, and runs it silently. The package does not install external tools separately;
+set up any tools your features need as described in the
+[Dependencies guide](https://github.com/Madhur-Prakash/FileX/blob/main/docs/DEPENDENCIES.md).
+
+### Install
+
+    choco install filex
+
+### Notes
+
+* Windows x64-compatible systems only.
+* The installer runs silently and enables FileX's start-at-sign-in option.
+* See the [desktop app guide](https://github.com/Madhur-Prakash/FileX/blob/main/docs/DESKTOP_APP.md)
+  for app usage and settings.
+    ]]></description>
+    <releaseNotes>https://github.com/Madhur-Prakash/FileX/blob/main/CHANGELOG.md</releaseNotes>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+    <file src="ReadMe.md" target="" />
+  </files>
+</package>

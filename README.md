@@ -36,6 +36,7 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
   - [Step 1 - Check your Python](#step-1---check-your-python)
   - [Step 2 - Install FileX](#step-2---install-filex)
   - [Step 3 - Check that it works](#step-3---check-that-it-works)
+  - [Windows desktop app (Chocolatey)](#windows-desktop-app-chocolatey)
 - [Dependencies](#dependencies)
 - [Desktop app (Windows)](#desktop-app-windows)
 - [CLI at a glance](#cli-at-a-glance)
@@ -83,7 +84,7 @@ The details live in the [`docs/`](docs/) folder. Each guide links to the others.
 
 ## Installation
 
-Two installers are supported: **`uv`** (recommended) and **`pip`**. Run every command below from the FileX project folder.
+For the command-line `filex` app, use **`uv`** (recommended) or **`pip`**. Run every command below from the FileX project folder. To install the Windows desktop app, use the Chocolatey package or standalone setup executable described below.
 
 ### Step 1 - Check your Python
 
@@ -185,6 +186,16 @@ filex compress clip.mp4 -o clip_small.mp4
 - **A feature says a tool is missing?** Some features need an external program. See [Dependencies](#dependencies) below.
 - **Every step, with explanations and troubleshooting:** [Installation guide](docs/INSTALLATION.md).
 
+### Windows desktop app (Chocolatey)
+
+Install the desktop app without Python:
+
+```powershell
+choco install filex
+```
+
+The Chocolatey package downloads and runs the same `FileX-Setup` executable listed in [GitHub Releases](https://github.com/Madhur-Prakash/FileX/releases). It does not install external tools separately; set up any tools a feature needs as described in [Dependencies](docs/DEPENDENCIES.md). The installer runs silently and enables **Start FileX when I sign in**.
+
 ## Dependencies
 
 **Python packages** are installed with FileX, so they need nothing extra. That includes `OxiPNG` (the `pyoxipng` package), used for lossless PNG compression.
@@ -237,6 +248,8 @@ filex-gui
 ```
 
 Or build `FileX-Setup-<version>.exe`, which needs no Python on the computer you install on. See [Building the installer](docs/DESKTOP_APP.md#building-the-installer).
+
+For Windows installation options, see [Installation](#installation) and the [Desktop app guide](docs/DESKTOP_APP.md#install).
 
 Everything else is in the [Desktop app guide](docs/DESKTOP_APP.md).
 
@@ -329,4 +342,4 @@ filex <command> --help
 
 ## License
 
-FileX is now **open source under the [MIT License](LICENSE.md)**. You may use, copy, modify, distribute, sublicense, and sell copies, provided the copyright and permission notices are included in copies or substantial portions of the software.
+FileX is maintained by **Madhur Prakash Mangal and Nandika Gupta** and is **open source under the [MIT License](LICENSE.md)**. You may use, copy, modify, distribute, sublicense, and sell copies, provided the copyright and permission notices are included in copies or substantial portions of the software.

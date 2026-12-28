@@ -53,6 +53,8 @@ Everything runs on your computer. The app watches only the main mouse button, th
 2. Run it. FileX installs for your user account; no administrator rights are needed.
 3. Tick **Start FileX when I sign in** (it's ticked by default) so the Ctrl-drag wheel is always available.
 
+**With Chocolatey:** run `choco install filex`. The package downloads and runs the same `FileX-Setup` executable listed in [GitHub Releases](https://github.com/Madhur-Prakash/FileX/releases), silently, and enables **Start FileX when I sign in**. It does not install external tools separately; set up any tools your features need as described in [Dependencies](DEPENDENCIES.md).
+
 **From the repository**, if you already work with FileX's Python code:
 
 ```powershell

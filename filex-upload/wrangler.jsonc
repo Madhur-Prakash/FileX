@@ -1,0 +1,14 @@
+
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "filex-upload",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-28",
+  "workers_dev": true,
+  "r2_buckets": [
+    {
+      "binding": "MY_BUCKET",
+      "bucket_name": "filex"
+    }
+  ]
+}

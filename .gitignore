@@ -10,3 +10,12 @@ brag-output
 # Finished installers, kept for release uploads (far too large for git)
 releases/
 .vscode
+node_modules/
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
+
+.upload-state/
+.env
