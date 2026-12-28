@@ -10,7 +10,7 @@
 
 **Convert, compress, merge, split, lock and OCR your files, fully offline.**
 
-[Installation](docs/INSTALLATION.md) · [Dependencies](docs/DEPENDENCIES.md) · [Desktop app](docs/DESKTOP_APP.md) · [CLI reference](docs/CLI.md) · [Compression](docs/COMPRESSION.md) · [Changelog](CHANGELOG.md)
+[Installation](docs/INSTALLATION.md) · [Dependencies](docs/DEPENDENCIES.md) · [Desktop app](docs/DESKTOP_APP.md) · [CLI reference](docs/CLI.md) · [Compression](docs/COMPRESSION.md) · [Upload Worker](filex-upload/README.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [License](LICENSE.md)
 
 </div>
 
@@ -32,6 +32,7 @@ https://github.com/user-attachments/assets/b3501cde-adb0-414a-8ef5-20bb58dcff81
 - [What's new in 2.7](#whats-new-in-27)
 - [Features](#features)
 - [Documentation](#documentation)
+- [Optional Cloudflare upload Worker](#optional-cloudflare-upload-worker)
 - [Installation](#installation)
   - [Step 1 - Check your Python](#step-1---check-your-python)
   - [Step 2 - Install FileX](#step-2---install-filex)
@@ -79,8 +80,14 @@ The details live in the [`docs/`](docs/) folder. Each guide links to the others.
 | [Desktop app](docs/DESKTOP_APP.md) | The wheel, the editors, the Compress dialog, settings, and building the installer |
 | [CLI reference](docs/CLI.md) | Every `filex` command with its alias, the tool-path settings, and the interactive menu |
 | [Compression](docs/COMPRESSION.md) | Every `filex compress` flag, and how each kind of file is compressed |
+| [File upload Worker](filex-upload/README.md) | Optional Cloudflare Worker and R2 setup, including the authenticated upload client |
 | [Changelog](CHANGELOG.md) | What changed in each release |
 | [Security](SECURITY.md) | How FileX treats your files and passwords, and how to report a problem |
+| [License](LICENSE.md) | MIT License |
+
+## Optional Cloudflare upload Worker
+
+This repository also contains an optional, separately deployed file-upload service in [`filex-upload/`](filex-upload/). It uses a Cloudflare Worker and R2 bucket, with a Python client for authenticated multipart uploads. It is not part of the FileX desktop app or CLI and does not change their offline behavior. See the [upload guide](filex-upload/README.md) for setup, credentials, and data handling.
 
 ## Installation
 
@@ -336,7 +343,7 @@ filex <command> --help
 
 ## Security
 
-- FileX runs offline and **never uploads your files**.
+- The FileX desktop app and CLI process files locally and **never upload your files**. The optional [Cloudflare upload Worker](filex-upload/README.md) is a separate service that uploads files only when you configure and explicitly use its client.
 - Found a security problem? Please **don't open a public issue**. [SECURITY.md](SECURITY.md) explains how to report it privately.
 - The same page covers how FileX handles your files, passwords and settings.
 

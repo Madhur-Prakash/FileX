@@ -47,6 +47,6 @@ set up any tools your features need as described in the
   </metadata>
   <files>
     <file src="tools\**" target="tools" />
-    <file src="ReadMe.md" target="" />
+    <file src="README.md" target="" />
   </files>
 </package>

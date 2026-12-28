@@ -1,6 +1,8 @@
 # Security Policy
 
-FileX works on your own files, on your own computer. This page covers how to report a security problem, and how FileX treats your files, passwords and settings. For what FileX does and how to install it, see the [README](README.md). For what changed in each release, see the [CHANGELOG](CHANGELOG.md).
+The FileX CLI and Windows desktop app work on your own files, on your own computer. This page covers how to report a security problem, and how these apps treat your files, passwords and settings. For the optional Cloudflare upload service, see its separate [upload guide](filex-upload/README.md). For the project overview and related guides, see the [README](README.md).
+
+[README](README.md) · [Installation](docs/INSTALLATION.md) · [Dependencies](docs/DEPENDENCIES.md) · [Desktop app](docs/DESKTOP_APP.md) · [CLI](docs/CLI.md) · [Compression](docs/COMPRESSION.md) · [Upload Worker](filex-upload/README.md) · **Security** · [Changelog](CHANGELOG.md) · [License](LICENSE.md)
 
 ---
 
@@ -16,7 +18,7 @@ Security fixes go into the latest release.
 
 | Version | Supported |
 |---------|-----------|
-| 2.0.x (CLI and Windows desktop app) | Yes |
+| 2.7.0 (CLI and Windows desktop app) | Yes |
 | 1.0.x and 0.x | No. Please update. |
 
 ## Reporting a vulnerability
@@ -35,8 +37,12 @@ Please give the problem time to be fixed before you share the details publicly.
 
 ### It works offline
 
-- Every conversion and tool runs on your computer. FileX has no accounts, telemetry, analytics, ads or update checks, and never uploads your files.
+- Every conversion and tool in the CLI and Windows desktop app runs on your computer. Those apps have no accounts, telemetry, analytics, ads or update checks, and never upload your files.
 - The one download: when FileX is installed from the repository, Remove BG and New BG fetch their background-removal model (about 176 MB) the first time they're used. They go through [rembg](https://github.com/danielgatis/rembg) to do so. The desktop installer already includes the model, so it never downloads anything.
+
+### Separate Cloudflare upload service
+
+The optional service in [`filex-upload/`](filex-upload/README.md) is separate from the desktop app and CLI. When you deploy it and explicitly run its Python upload client, the selected file is sent to your configured Cloudflare Worker and stored in the R2 bucket bound to that Worker. The service requires a bearer token; deployment, access to the Cloudflare account, and storage policies are managed by whoever deploys it.
 
 ### Your originals are never changed
 

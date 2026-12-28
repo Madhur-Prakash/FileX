@@ -1,6 +1,6 @@
 # FileX CLI reference
 
-[← Back to README](../README.md) · [Installation](INSTALLATION.md) · [Dependencies](DEPENDENCIES.md) · [Desktop app](DESKTOP_APP.md) · **CLI reference** · [Compression](COMPRESSION.md)
+[← README](../README.md) · [Installation](INSTALLATION.md) · [Dependencies](DEPENDENCIES.md) · [Desktop app](DESKTOP_APP.md) · **CLI** · [Compression](COMPRESSION.md) · [Upload Worker](../filex-upload/README.md) · [Security](../SECURITY.md) · [Changelog](../CHANGELOG.md) · [License](../LICENSE.md)
 
 Every `filex` command with its alias and examples, the tool-path settings, and the interactive menu.
 
@@ -1352,4 +1352,4 @@ The result shows the measured sizes and, for images and videos, the quality File
 
 ---
 
-[← Back to README](../README.md) · [Installation](INSTALLATION.md) · [Dependencies](DEPENDENCIES.md) · [Desktop app](DESKTOP_APP.md) · **CLI reference** · [Compression](COMPRESSION.md)
+[← README](../README.md) · [Installation](INSTALLATION.md) · [Dependencies](DEPENDENCIES.md) · [Desktop app](DESKTOP_APP.md) · **CLI** · [Compression](COMPRESSION.md) · [Upload Worker](../filex-upload/README.md) · [Security](../SECURITY.md) · [Changelog](../CHANGELOG.md) · [License](../LICENSE.md)

@@ -13,5 +13,8 @@ choco upgrade filex
 
 The package targets Windows x64-compatible systems. The installer is run silently and enables FileX's start-at-sign-in option.
 
-Project: [Madhur-Prakash/FileX](https://github.com/Madhur-Prakash/FileX)  
-Desktop app guide: [DESKTOP_APP.md](https://github.com/Madhur-Prakash/FileX/blob/main/docs/DESKTOP_APP.md)
+Project: [Madhur-Prakash/FileX](https://github.com/Madhur-Prakash/FileX/)
+
+Documentation: [README](https://github.com/Madhur-Prakash/FileX/blob/main/README.md) · [Installation](https://github.com/Madhur-Prakash/FileX/blob/main/docs/INSTALLATION.md) · [Desktop app](https://github.com/Madhur-Prakash/FileX/blob/main/docs/DESKTOP_APP.md) · [Dependencies](https://github.com/Madhur-Prakash/FileX/blob/main/docs/DEPENDENCIES.md) · [Security](https://github.com/Madhur-Prakash/FileX/blob/main/SECURITY.md) · [License](https://github.com/Madhur-Prakash/FileX/blob/main/LICENSE.md)
+
+Optional upload service: [filex-upload guide](https://github.com/Madhur-Prakash/FileX/blob/main/filex-upload/README.md)

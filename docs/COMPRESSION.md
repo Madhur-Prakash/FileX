@@ -1,6 +1,6 @@
 # Compression guide
 
-[← Back to README](../README.md) · [Installation](INSTALLATION.md) · [Dependencies](DEPENDENCIES.md) · [Desktop app](DESKTOP_APP.md) · [CLI reference](CLI.md) · **Compression**
+[← README](../README.md) · [Installation](INSTALLATION.md) · [Dependencies](DEPENDENCIES.md) · [Desktop app](DESKTOP_APP.md) · [CLI](CLI.md) · **Compression** · [Upload Worker](../filex-upload/README.md) · [Security](../SECURITY.md) · [Changelog](../CHANGELOG.md) · [License](../LICENSE.md)
 
 Everything about `filex compress`: the modes, every flag, and how images, videos, PDFs, Word documents and ZIP archives are compressed.
 
@@ -227,4 +227,4 @@ With `--target-size`:
 
 ---
 
-[← Back to README](../README.md) · [Installation](INSTALLATION.md) · [Dependencies](DEPENDENCIES.md) · [Desktop app](DESKTOP_APP.md) · [CLI reference](CLI.md) · **Compression**
+[← README](../README.md) · [Installation](INSTALLATION.md) · [Dependencies](DEPENDENCIES.md) · [Desktop app](DESKTOP_APP.md) · [CLI](CLI.md) · **Compression** · [Upload Worker](../filex-upload/README.md) · [Security](../SECURITY.md) · [Changelog](../CHANGELOG.md) · [License](../LICENSE.md)

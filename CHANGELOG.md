@@ -3,6 +3,8 @@
 All notable changes to FileX are documented here.  
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+[README](README.md) · [Installation](docs/INSTALLATION.md) · [Dependencies](docs/DEPENDENCIES.md) · [Desktop app](docs/DESKTOP_APP.md) · [CLI](docs/CLI.md) · [Compression](docs/COMPRESSION.md) · [Upload Worker](filex-upload/README.md) · [Security](SECURITY.md) · [License](LICENSE.md)
+
 ---
 
 ## [2.7.0](https://github.com/Madhur-Prakash/FileX/compare/v2.6.0...v2.7.0) - 2026-12-26

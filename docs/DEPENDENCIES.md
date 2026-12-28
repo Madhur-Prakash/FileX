@@ -1,6 +1,6 @@
 # Optional dependencies
 
-[← Back to README](../README.md) · [Installation](INSTALLATION.md) · **Dependencies** · [Desktop app](DESKTOP_APP.md) · [CLI reference](CLI.md) · [Compression](COMPRESSION.md)
+[← README](../README.md) · [Installation](INSTALLATION.md) · **Dependencies** · [Desktop app](DESKTOP_APP.md) · [CLI](CLI.md) · [Compression](COMPRESSION.md) · [Upload Worker](../filex-upload/README.md) · [Security](../SECURITY.md) · [Changelog](../CHANGELOG.md) · [License](../LICENSE.md)
 
 FileX works without any of these. Each external tool switches on the features listed beside it, and this page shows how to install every one of them on Windows, macOS and Linux.
 
@@ -621,4 +621,4 @@ This part is only for building `FileX-Setup-<version>.exe` yourself (see [Buildi
 
 ---
 
-[← Back to README](../README.md) · [Installation](INSTALLATION.md) · **Dependencies** · [Desktop app](DESKTOP_APP.md) · [CLI reference](CLI.md) · [Compression](COMPRESSION.md)
+[← README](../README.md) · [Installation](INSTALLATION.md) · **Dependencies** · [Desktop app](DESKTOP_APP.md) · [CLI](CLI.md) · [Compression](COMPRESSION.md) · [Upload Worker](../filex-upload/README.md) · [Security](../SECURITY.md) · [Changelog](../CHANGELOG.md) · [License](../LICENSE.md)

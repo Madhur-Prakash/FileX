@@ -1,111 +1,98 @@
-# FileX
+# FileX Upload Worker
 
-FileX is a file upload project powered by Cloudflare Workers.
+This folder contains an optional, separately deployed file-upload service for the [FileX repository](https://github.com/Madhur-Prakash/FileX/). It uses a Cloudflare Worker and an R2 bucket, plus a Python client for authenticated, resumable multipart uploads.
 
-This guide explains how to configure, run, and deploy FileX using your own Cloudflare account.
+This service is independent of the FileX desktop app and CLI. Deploy it to your own Cloudflare account; the files uploaded with the client are stored in the R2 bucket configured for your Worker.
+
+[Repository README](../README.md) · [Installation](../docs/INSTALLATION.md) · [Desktop app](../docs/DESKTOP_APP.md) · [CLI](../docs/CLI.md) · [Dependencies](../docs/DEPENDENCIES.md) · [Compression](../docs/COMPRESSION.md) · **Upload Worker** · [Security](../SECURITY.md) · [Changelog](../CHANGELOG.md) · [MIT License](../LICENSE.md)
 
 ## Table of Contents
 
 - [Prerequisites](#prerequisites)
 - [1. Clone the Repository](#1-clone-the-repository)
 - [2. Install Dependencies](#2-install-dependencies)
-- [3. Create a Cloudflare Account](#3-create-a-cloudflare-account)
-- [4. Configure Wrangler](#4-configure-wrangler)
-- [5. Configure Environment Secrets](#5-configure-environment-secrets)
+- [3. Set Up Cloudflare and R2](#3-set-up-cloudflare-and-r2)
+- [4. Configure the Worker](#4-configure-the-worker)
+- [5. Configure the Upload Token](#5-configure-the-upload-token)
 - [6. Run Locally](#6-run-locally)
 - [7. Deploy to Cloudflare](#7-deploy-to-cloudflare)
-- [8. Update Your Worker](#8-update-your-worker)
-- [9. View Logs](#9-view-logs)
-- [10. Troubleshooting](#10-troubleshooting)
+- [8. Upload a File](#8-upload-a-file)
+- [9. Update Your Worker](#9-update-your-worker)
+- [10. View Logs](#10-view-logs)
+- [11. Troubleshooting](#11-troubleshooting)
 - [Security Guidelines](#security-guidelines)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## Prerequisites
 
-Before deploying FileX, make sure you have:
+Before deploying the Worker, make sure you have:
 
 - A [Cloudflare account](https://dash.cloudflare.com/sign-up).
-- [Node.js](https://nodejs.org/) installed.
-- npm (included with Node.js).
-- A Git installation (optional, for cloning the repository).
+- [Node.js](https://nodejs.org/) and npm, for Wrangler.
+- Python 3 and pip, if you will use the included upload client.
+- Git, if you will clone the repository.
 
 ## 1. Clone the Repository
 
 Clone the repository:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/FileX.git
+git clone https://github.com/Madhur-Prakash/FileX.git
 ```
 
-Navigate into the project directory:
+Navigate into the upload project directory:
 
 ```bash
-cd FileX
+cd FileX/filex-upload
 ```
 
 ## 2. Install Dependencies
 
-Install the project dependencies:
+Install the local Wrangler dependency from this folder:
 
 ```bash
 npm install
 ```
 
-If the project uses Wrangler as a local dependency, it will be installed automatically from `package.json`.
-
-Otherwise, you can use Wrangler through `npx`.
-
-Check the Wrangler installation:
+Check the installed Wrangler version:
 
 ```bash
 npx wrangler --version
 ```
 
-## 3. Create a Cloudflare Account
+## 3. Set Up Cloudflare and R2
 
-1. Visit https://dash.cloudflare.com/
-2. Create an account or log in.
-3. Open the Workers & Pages section.
-4. Make sure your account is ready to deploy Workers.
+1. Sign in to the [Cloudflare dashboard](https://dash.cloudflare.com/).
+2. Authenticate Wrangler:
 
-Authenticate Wrangler with Cloudflare:
+   ```bash
+   npx wrangler login
+   ```
 
-```bash
-npx wrangler login
-```
+A browser window opens; authorize Wrangler to use your account.
 
-A browser window will open. Authorize Wrangler to access your Cloudflare account.
+3. Verify the account:
 
-Verify authentication:
+   ```bash
+   npx wrangler whoami
+   ```
 
-```bash
-npx wrangler whoami
-```
+4. Create the R2 bucket expected by the checked-in Worker configuration. Skip this if it already exists in your account:
 
-## 4. Configure Wrangler
+   ```bash
+   npx wrangler r2 bucket create filex
+   ```
 
-Locate your Worker configuration file:
+The Worker config binds this bucket as `MY_BUCKET`. If you choose a different bucket name, update both the R2 binding in `wrangler.jsonc` and the bucket you create.
 
-- `wrangler.toml`, or
-- `wrangler.jsonc`, or
-- `wrangler.json`.
+## 4. Configure the Worker
 
-Make sure the Worker name matches the name you intend to deploy.
+The Worker is configured by [`wrangler.jsonc`](wrangler.jsonc). It names the Worker `filex-upload`, uses `src/index.ts`, and binds the R2 bucket named `filex` as `MY_BUCKET`. Keep those values aligned with the resources in your Cloudflare account.
 
-Example `wrangler.toml`:
+## 5. Configure the Upload Token
 
-```toml
-name = "filex-upload"
-main = "src/index.js"
-compatibility_date = "2026-12-28"
-```
-
-**Important:** This is an example configuration. Keep the actual entry point, compatibility settings, and any existing Cloudflare bindings required by the project.
-
-The Worker name (`filex-upload`) is used when configuring secrets and identifying deployments.
-
-## 5. Configure Environment Secrets
-
-FileX requires an upload authentication token.
+The Worker requires an upload authentication token.
 
 Generate a secure random token using PowerShell:
 
@@ -128,11 +115,11 @@ npx wrangler secret put UPLOAD_TOKEN --name filex-upload
 
 When prompted, paste the generated token.
 
-Cloudflare securely stores the secret and makes it available to your Worker through its environment bindings.
+Cloudflare stores this secret and exposes it to the Worker as `env.UPLOAD_TOKEN`.
 
 **Never commit the actual token to GitHub.**
 
-If your application uses other secrets, configure them in the same way.
+The upload client also needs this token locally; configure that after deploying the Worker in [Upload a File](#8-upload-a-file).
 
 ## 6. Run Locally
 
@@ -146,7 +133,7 @@ Wrangler will start a local development environment.
 
 Open the local URL displayed in your terminal to test FileX.
 
-For local development, secrets can be configured using a `.dev.vars` file if required by your Worker.
+For local Worker development, create a `.dev.vars` file in `filex-upload`:
 
 Example:
 
@@ -154,11 +141,11 @@ Example:
 UPLOAD_TOKEN=your_local_development_token
 ```
 
-Do not commit `.dev.vars` to GitHub.
+Use your own local test token and do not commit `.dev.vars`. This file is for Wrangler's local Worker process; the Python client's `.env` file is configured separately.
 
 ## 7. Deploy to Cloudflare
 
-Once everything is configured, deploy FileX:
+Once the bucket and secret are configured, deploy the Worker:
 
 ```bash
 npx wrangler deploy
@@ -171,9 +158,45 @@ Wrangler will:
 3. Deploy it to your Cloudflare account.
 4. Display the deployed Worker URL.
 
-Your application will be available at the URL provided by Cloudflare.
+Wrangler prints the deployed Worker URL. Save it for the upload client.
 
-## 8. Update Your Worker
+## 8. Upload a File
+
+The included [`scripts/upload.py`](scripts/upload.py) client sends files to your deployed Worker. From the `filex-upload` directory, install its Python dependencies:
+
+```powershell
+python -m pip install requests python-dotenv
+```
+
+Copy `.env.example` to `.env`, then set the same token configured in Cloudflare and the deployed Worker URL:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edit `.env` to set:
+
+```env
+UPLOAD_TOKEN=your_upload_token
+CLOUDFLARE_WORKER_URL=https://your-worker.your-account.workers.dev
+```
+
+Keep `.env` private; it is ignored by Git. Run an upload:
+
+```powershell
+python scripts/upload.py "C:\path\to\file.zip"
+```
+
+The client uploads in 50 MiB parts, saves resumable progress in `.upload-state`, and can continue after an interruption. Use `--restart` to abandon the locally tracked upload and start it again, or `--abort` to abort a tracked incomplete multipart upload:
+
+```powershell
+python scripts/upload.py "C:\path\to\file.zip" --restart
+python scripts/upload.py "C:\path\to\file.zip" --abort
+```
+
+The client checks for an existing object with the same filename and size before starting a new upload and avoids replacing it by default. The Worker implements authenticated upload and upload-status actions; it does not provide a file-download route.
+
+## 9. Update Your Worker
 
 Whenever you modify the source code, deploy the updated version using:
 
@@ -195,7 +218,7 @@ Paste the new token when prompted.
 
 Cloudflare will update the secret for your Worker.
 
-## 9. View Logs
+## 10. View Logs
 
 To monitor your deployed Worker:
 
@@ -217,7 +240,7 @@ To check your Cloudflare account:
 npx wrangler whoami
 ```
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 ### Error: This Worker does not exist on your account
 
@@ -267,12 +290,13 @@ Also verify that your Worker reads the secret using the correct environment bind
 
 ## Security Guidelines
 
-If you are hosting this project publicly on GitHub, follow these guidelines.
+Follow these guidelines when developing or deploying the Worker.
 
-**Never upload:**
+**Never commit or expose:**
 
 - `.env` files.
 - `.dev.vars` files.
+- `.upload-state/` files, which can contain local paths and upload-session metadata.
 - Cloudflare API tokens.
 - Actual upload authentication tokens.
 - Private keys or credentials.
@@ -288,6 +312,7 @@ Add the following entries to `.gitignore`:
 
 .dev.vars
 .dev.vars.*
+.upload-state/
 
 # Dependencies
 node_modules/
@@ -314,14 +339,18 @@ If you accidentally commit a secret, revoke or rotate it immediately. Deleting t
 
 | Task | Command |
 |---|---|
+| Clone the repository | `git clone https://github.com/Madhur-Prakash/FileX.git` |
+| Change to the upload project | `cd FileX/filex-upload` |
 | Install dependencies | `npm install` |
 | Login to Cloudflare | `npx wrangler login` |
 | Check account | `npx wrangler whoami` |
+| Create the R2 bucket | `npx wrangler r2 bucket create filex` |
 | Start local server | `npx wrangler dev` |
 | Deploy Worker | `npx wrangler deploy` |
 | Add/update secret | `npx wrangler secret put UPLOAD_TOKEN --name filex-upload` |
 | View logs | `npx wrangler tail filex-upload` |
 | List deployments | `npx wrangler deployments list` |
+| Upload a file | `python scripts/upload.py "path\to\file"` |
 
 ## Contributing
 
@@ -331,4 +360,8 @@ Please ensure that no credentials, secrets, or private configuration files are i
 
 ## License
 
-Add your preferred open-source license here.
+This project is distributed under the repository's [MIT License](../LICENSE.md).
+
+---
+
+[Repository README](../README.md) · [Installation](../docs/INSTALLATION.md) · [Dependencies](../docs/DEPENDENCIES.md) · [Desktop app](../docs/DESKTOP_APP.md) · [CLI](../docs/CLI.md) · [Compression](../docs/COMPRESSION.md) · **Upload Worker** · [Security](../SECURITY.md) · [Changelog](../CHANGELOG.md) · [MIT License](../LICENSE.md)

@@ -1,6 +1,6 @@
 # Installing FileX
 
-[← Back to README](../README.md) · **Installation** · [Dependencies](DEPENDENCIES.md) · [Desktop app](DESKTOP_APP.md) · [CLI reference](CLI.md) · [Compression](COMPRESSION.md)
+[← README](../README.md) · **Installation** · [Dependencies](DEPENDENCIES.md) · [Desktop app](DESKTOP_APP.md) · [CLI](CLI.md) · [Compression](COMPRESSION.md) · [Upload Worker](../filex-upload/README.md) · [Security](../SECURITY.md) · [Changelog](../CHANGELOG.md) · [License](../LICENSE.md)
 
 How to install the `filex` command with **uv** or **pip**, or the Windows desktop app with **Chocolatey**; which Python to use; and what to do on Ubuntu / Debian.
 
@@ -417,4 +417,4 @@ External programs such as `ffmpeg` are **not** Python packages. They are covered
 
 ---
 
-[← Back to README](../README.md) · **Installation** · [Dependencies](DEPENDENCIES.md) · [Desktop app](DESKTOP_APP.md) · [CLI reference](CLI.md) · [Compression](COMPRESSION.md)
+[← README](../README.md) · **Installation** · [Dependencies](DEPENDENCIES.md) · [Desktop app](DESKTOP_APP.md) · [CLI](CLI.md) · [Compression](COMPRESSION.md) · [Upload Worker](../filex-upload/README.md) · [Security](../SECURITY.md) · [Changelog](../CHANGELOG.md) · [License](../LICENSE.md)

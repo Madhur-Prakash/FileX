@@ -1,6 +1,6 @@
 # FileX desktop app (Windows)
 
-[← Back to README](../README.md) · [Installation](INSTALLATION.md) · [Dependencies](DEPENDENCIES.md) · **Desktop app** · [CLI reference](CLI.md) · [Compression](COMPRESSION.md)
+[← README](../README.md) · [Installation](INSTALLATION.md) · [Dependencies](DEPENDENCIES.md) · **Desktop app** · [CLI](CLI.md) · [Compression](COMPRESSION.md) · [Upload Worker](../filex-upload/README.md) · [Security](../SECURITY.md) · [Changelog](../CHANGELOG.md) · [License](../LICENSE.md)
 
 The tray app with the **Ctrl-drag wheel**: what it offers, its editors, the Compress dialog, and how to build the installer.
 
@@ -556,4 +556,4 @@ The installer bundles ffmpeg, Tesseract, ImageMagick and the background-removal 
 
 ---
 
-[← Back to README](../README.md) · [Installation](INSTALLATION.md) · [Dependencies](DEPENDENCIES.md) · **Desktop app** · [CLI reference](CLI.md) · [Compression](COMPRESSION.md)
+[← README](../README.md) · [Installation](INSTALLATION.md) · [Dependencies](DEPENDENCIES.md) · **Desktop app** · [CLI](CLI.md) · [Compression](COMPRESSION.md) · [Upload Worker](../filex-upload/README.md) · [Security](../SECURITY.md) · [Changelog](../CHANGELOG.md) · [License](../LICENSE.md)
