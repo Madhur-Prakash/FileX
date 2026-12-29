@@ -5,7 +5,7 @@
     <version>2.7.0</version>
     <packageSourceUrl>https://github.com/Madhur-Prakash/FileX/tree/main/choco_package/filex</packageSourceUrl>
     <!-- Chocolatey gallery account(s); software contributors are listed separately in authors. -->
-    <owners>Madhur-Prakash</owners>
+    <owners>Madhur-Prakash,g_nandika</owners>
     <title>FileX</title>
     <authors>Madhur Prakash Mangal, Nandika Gupta</authors>
     <copyright>Copyright (c) 2026 Madhur Prakash Mangal and Nandika Gupta; licensed under the MIT License.</copyright>
