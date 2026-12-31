@@ -9,7 +9,7 @@ $packageArgs = @{
   url64bit       = $url64
   checksum64     = $checksum64
   checksumType64 = 'sha256'
-  silentArgs     = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /MERGETASKS="startup"'
+  silentArgs     = '/VERYSILENT /NORESTART /SP- /MERGETASKS="startup"'
   validExitCodes = @(0, 3010, 1641)
   softwareName   = 'FileX*'
 }

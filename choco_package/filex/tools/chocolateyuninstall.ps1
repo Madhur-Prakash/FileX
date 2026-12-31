@@ -4,7 +4,7 @@ $packageArgs = @{
   packageName    = $env:ChocolateyPackageName
   softwareName   = 'FileX*'
   fileType       = 'exe'
-  silentArgs     = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-'
+  silentArgs     = '/VERYSILENT /NORESTART /SP-'
   validExitCodes = @(0, 3010, 1641)
 }
 

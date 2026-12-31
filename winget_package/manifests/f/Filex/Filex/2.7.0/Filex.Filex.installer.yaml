@@ -5,8 +5,8 @@ PackageIdentifier: Filex.Filex
 PackageVersion: 2.7.0
 InstallerType: inno
 InstallerSwitches:
-  Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /MERGETASKS="startup"
-  SilentWithProgress: /SILENT /SUPPRESSMSGBOXES /NORESTART /SP- /MERGETASKS="startup"
+  Silent: /VERYSILENT /NORESTART /SP- /MERGETASKS="startup"
+  SilentWithProgress: /SILENT /NORESTART /SP- /MERGETASKS="startup"
 Installers:
 - Architecture: x64
   InstallerUrl: https://pub-97c1679c1d924780bcd3041a93a3929d.r2.dev/FileX-Setup-2.7.0.exe
