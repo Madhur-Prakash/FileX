@@ -12,6 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - **Report a bug / Share feedback** in Settings. Users can save up to 20 local drafts for later or open a prefilled email draft to the FileX maintainers. The recipient addresses are not shown in the app UI; reports contain only the FileX version, category and the user's description, and nothing is sent automatically.
+- **Metadata editor for images and DOCX files.** The metadata tool now supports editing individual fields on images (title, artist, copyright, description, date taken) and full property editing on DOCX documents (title, author, subject, keywords, description, category), in addition to the existing PDF support. Available on the desktop wheel, the CLI (`filex metadata`), and the interactive menu.
 
 ### Changed
 

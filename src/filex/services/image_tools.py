@@ -203,3 +203,65 @@ def images_to_docx(image_paths: Sequence[Path], output_path: Path) -> None:
 
     ensure_parent(output_path)
     document.save(str(output_path))
+
+
+DOCX_METADATA_FIELDS = ("title", "author", "subject", "keywords", "description", "category")
+
+
+def read_docx_metadata(path: Path) -> dict[str, str]:
+    doc = Document(str(path))
+    props = doc.core_properties
+    return {
+        "title": props.title or "",
+        "author": props.author or "",
+        "subject": props.subject or "",
+        "keywords": props.keywords or "",
+        "description": props.comments or "",
+        "category": props.category or "",
+    }
+
+
+def describe_docx(path: Path) -> list[tuple[str, str]]:
+    doc = Document(str(path))
+    props = doc.core_properties
+    rows: list[tuple[str, str]] = []
+    rows.append(("Title", props.title or "-"))
+    rows.append(("Author", props.author or "-"))
+    rows.append(("Subject", props.subject or "-"))
+    rows.append(("Keywords", props.keywords or "-"))
+    rows.append(("Description", props.comments or "-"))
+    rows.append(("Category", props.category or "-"))
+    if props.last_modified_by:
+        rows.append(("Last modified by", props.last_modified_by))
+    if props.created:
+        rows.append(("Created", str(props.created)))
+    if props.modified:
+        rows.append(("Modified", str(props.modified)))
+    if props.revision:
+        rows.append(("Revision", str(props.revision)))
+    import os
+    size = os.path.getsize(path)
+    rows.append(("File size", f"{size / 1024:.1f} KB"))
+    return rows
+
+
+def write_docx_metadata(source: Path, target: Path, values: dict[str, str]) -> None:
+    import shutil
+    ensure_parent(target)
+    if source != target:
+        shutil.copy2(source, target)
+    doc = Document(str(target))
+    props = doc.core_properties
+    if "title" in values:
+        props.title = values["title"]
+    if "author" in values:
+        props.author = values["author"]
+    if "subject" in values:
+        props.subject = values["subject"]
+    if "keywords" in values:
+        props.keywords = values["keywords"]
+    if "description" in values:
+        props.comments = values["description"]
+    if "category" in values:
+        props.category = values["category"]
+    doc.save(str(target))

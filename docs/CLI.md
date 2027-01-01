@@ -949,19 +949,25 @@ Alias: `filex rd`.
 
 ### Metadata
 
-See what a file says about itself, remove it from an image, or edit a PDF's properties.
+See what a file says about itself, edit individual fields, or strip everything from an image.
 
 ```bash
 filex metadata photo.jpg                       # format, size, EXIF and GPS
 filex metadata photo.jpg --strip               # a copy without EXIF, GPS, XMP or comments
+filex metadata photo.jpg --title "Sunset" --artist "Jane" --copyright "2026 Jane"
+filex metadata photo.jpg --description "Beach at dusk" --date-taken "2026:06:15 19:30:00"
 filex metadata report.pdf                      # title, author, subject, keywords, creator, producer
 filex metadata report.pdf --title "Q3 report" --author "Finance"
 filex metadata report.pdf --clear              # empty every property
+filex metadata notes.docx                      # title, author, subject, keywords, description, category
+filex metadata notes.docx --title "Meeting notes" --author "Team"
+filex metadata notes.docx --clear              # empty every property
 ```
 
 - **With no options it only shows** the details, and saves nothing.
-- **Images:** `--strip` saves a copy with only the pixels, as the desktop app's Metadata does. Default name `<name>_clean.<ext>`.
+- **Images:** `--title`, `--artist`, `--copyright`, `--description` and `--date-taken` edit individual EXIF fields and keep the others; `--strip` saves a copy with only the pixels. Default name `<name>_edited.<ext>` (fields) or `<name>_clean.<ext>` (strip). Don't combine `--strip` with individual fields.
 - **PDFs:** `--title`, `--author`, `--subject`, `--keywords`, `--creator` and `--producer` set those fields and keep the others; `--clear` empties them all first. Default name `<name>_edited.pdf`.
+- **DOCX:** `--title`, `--author`, `--subject`, `--keywords`, `--description` and `--category` set those fields and keep the others; `--clear` empties them all first. Default name `<name>_edited.docx`.
 
 Alias: `filex meta`.
 
@@ -1301,7 +1307,7 @@ On startup, a large animated **FileX** ASCII banner plays, then stays visible at
 - Organize PDF Pages (reorder, rotate, delete or extract)
 - Watermark PDF
 - Redact (boxes on images or PDFs, or words in a PDF)
-- Metadata (see it; strip an image's, or edit a PDF's)
+- Metadata (see it; edit an image's, PDF's or DOCX's fields, or strip an image's)
 - Crop Image (to a ratio or a box)
 - Edit Image (pick the changes from a checklist)
 - Annotate Image (add marks one by one, then save)

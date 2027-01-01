@@ -330,6 +330,76 @@ def strip_metadata(source: Path, target: Path) -> None:
     save_image(clean, target)
 
 
+IMAGE_METADATA_FIELDS = ("title", "artist", "copyright", "description", "date_taken")
+_TAG_IDS = {"title": 270, "artist": 315, "copyright": 33432}
+_EXIF_IFD_TAGS = {"description": 37510, "date_taken": 36867}
+
+
+def read_image_fields(path: Path) -> dict[str, str]:
+    if path.suffix.lower() in (".heic", ".heif"):
+        heif_supported()
+    with Image.open(path) as image:
+        exif = image.getexif()
+        result: dict[str, str] = {}
+        for name, tag_id in _TAG_IDS.items():
+            value = exif.get(tag_id)
+            result[name] = str(value) if value else ""
+        try:
+            ifd = exif.get_ifd(ExifTags.IFD.Exif)
+        except Exception:
+            ifd = {}
+        for name, tag_id in _EXIF_IFD_TAGS.items():
+            value = ifd.get(tag_id)
+            if isinstance(value, bytes):
+                try:
+                    value = value.decode("utf-8", errors="replace").strip("\x00 ")
+                except Exception:
+                    value = ""
+            result[name] = str(value) if value else ""
+    return result
+
+
+def write_image_fields(source: Path, target: Path, values: dict[str, str]) -> None:
+    if source.suffix.lower() in (".heic", ".heif"):
+        heif_supported()
+    with Image.open(source) as image:
+        image.load()
+        upright = ImageOps.exif_transpose(image)
+    exif = upright.getexif()
+    for name, tag_id in _TAG_IDS.items():
+        text = values.get(name, "").strip()
+        if text:
+            exif[tag_id] = text
+        elif tag_id in exif:
+            del exif[tag_id]
+    ifd = exif.get_ifd(ExifTags.IFD.Exif)
+    for name, tag_id in _EXIF_IFD_TAGS.items():
+        text = values.get(name, "").strip()
+        if text:
+            ifd[tag_id] = text
+        elif tag_id in ifd:
+            del ifd[tag_id]
+    ensure_parent(target)
+    suffix = target.suffix.lower()
+    if suffix not in SAVE_FORMATS:
+        suffix = ".jpg" if source.suffix.lower() in (".jpg", ".jpeg") else ".png"
+    pil_format, keeps_alpha = SAVE_FORMATS[suffix]
+    img = upright
+    if img.mode not in ("RGB", "RGBA", "L", "LA"):
+        img = img.convert("RGBA" if "A" in img.getbands() or img.mode == "P" else "RGB")
+    if not keeps_alpha and img.mode in ("RGBA", "LA"):
+        img = flatten(img)
+    options: dict = {}
+    if pil_format == "JPEG":
+        img = img.convert("RGB") if img.mode not in ("RGB", "L") else img
+        options = {"quality": 95, "optimize": True}
+    elif pil_format in ("WEBP", "AVIF", "HEIF"):
+        options = {"quality": 95}
+    elif pil_format == "PNG":
+        options = {"optimize": True}
+    img.save(target, format=pil_format, exif=exif.tobytes(), **options)
+
+
 def _short(value) -> str:
     if isinstance(value, bytes):
         return f"<{len(value)} bytes>"

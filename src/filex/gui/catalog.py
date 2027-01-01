@@ -263,7 +263,8 @@ def _single_kind_actions(kind: str, path: Path | None) -> list[Action]:
     if kind == "word":
         actions = [_needs(_to(".pdf", "PDF"), has_office("Word"), "Needs Microsoft Word or LibreOffice")]
         if suffix == ".docx":
-            actions += [_to(".txt", "TXT", "All the text, as a .txt file"), COMPRESS]
+            actions += [_to(".txt", "TXT", "All the text, as a .txt file"), COMPRESS,
+                        _tool("metadata", "METADATA", "\ue8ec", "View or edit title, author and more", EDITOR, multi=False)]
         return actions
     if kind == "excel":
         return [_needs(_to(".pdf", "PDF"), has_office("Excel"), "Needs Microsoft Excel or LibreOffice")]

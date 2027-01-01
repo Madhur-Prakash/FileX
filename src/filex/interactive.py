@@ -1425,34 +1425,74 @@ def _redact_interactive() -> int:
 
 
 def _metadata_interactive() -> int:
-    console.print(Panel("[bold]Metadata[/bold]\n\n  Images: see the EXIF details and save a copy without them.\n"
-                        "  PDFs: see and edit the title, author, subject and keywords."))
-    source = _source_of("image or PDF", ("image", "pdf"))
+    console.print(Panel("[bold]Metadata[/bold]\n\n  Images: see EXIF details, edit fields or strip all metadata.\n"
+                        "  PDFs: see and edit the title, author, subject and keywords.\n"
+                        "  DOCX: see and edit title, author, subject, keywords and more."))
+    source = _source_of("image, PDF or DOCX", ("image", "pdf", "word"))
     if source is None:
         return 1
-    blank = {key: None for key in ("title", "author", "subject", "keywords", "creator", "producer")}
+
+    _pdf_blank = {key: None for key in ("title", "author", "subject", "keywords", "creator", "producer")}
+    _img_blank = {key: None for key in ("title", "artist", "copyright", "description", "date_taken")}
+    _docx_blank = {key: None for key in ("title", "author", "subject", "keywords", "description", "category")}
+    _all_blank = {**_pdf_blank, **_img_blank, **_docx_blank}
+
     shown = run_operation(SimpleNamespace(command="metadata", input=str(source), strip=False, clear=False, output=None,
-                                          **blank))
+                                          **_all_blank))
     console.print(shown.message)
-    if source.suffix.lower() != ".pdf":
-        if not _pick("Next:", [("Save a copy without the metadata", True), ("Done", False)]):
+
+    suffix = source.suffix.lower()
+
+    if suffix == ".pdf":
+        action = _pick("Next:", [("Edit the properties", "edit"), ("Clear them all", "clear"), ("Done", "done")])
+        if action == "done":
             return 0
-        args = SimpleNamespace(command="metadata", input=str(source), strip=True, clear=False,
-                               output=_out(source, "clean"), verbose=False, **blank)
-        return _finish(args, "Removing metadata…", "Metadata removed")
-    action = _pick("Next:", [("Edit the properties", "edit"), ("Clear them all", "clear"), ("Done", "done")])
+        from .services import pdf_edit
+
+        values = dict(_all_blank)
+        if action == "edit":
+            current = pdf_edit.read_metadata(source)
+            for key in ("title", "author", "subject", "keywords"):
+                values[key] = _ask(f"{key.capitalize()}:", current.get(key, ""))
+        args = SimpleNamespace(command="metadata", input=str(source), strip=False, clear=action == "clear",
+                               output=_out(source, "edited", ".pdf"), verbose=False, **values)
+        return _finish(args, "Saving properties…", "Properties saved")
+
+    if suffix == ".docx":
+        action = _pick("Next:", [("Edit the properties", "edit"), ("Clear them all", "clear"), ("Done", "done")])
+        if action == "done":
+            return 0
+        from .services.image_tools import DOCX_METADATA_FIELDS, read_docx_metadata
+
+        values = dict(_all_blank)
+        if action == "edit":
+            current = read_docx_metadata(source)
+            labels = {"title": "Title", "author": "Author", "subject": "Subject",
+                       "keywords": "Keywords", "description": "Description", "category": "Category"}
+            for key in DOCX_METADATA_FIELDS:
+                values[key] = _ask(f"{labels[key]}:", current.get(key, ""))
+        args = SimpleNamespace(command="metadata", input=str(source), strip=False, clear=action == "clear",
+                               output=_out(source, "edited", ".docx"), verbose=False, **values)
+        return _finish(args, "Saving properties…", "Properties saved")
+
+    action = _pick("Next:", [("Edit individual fields", "edit"), ("Remove all metadata", "strip"), ("Done", "done")])
     if action == "done":
         return 0
-    from .services import pdf_edit
+    if action == "strip":
+        args = SimpleNamespace(command="metadata", input=str(source), strip=True, clear=False,
+                               output=_out(source, "clean"), verbose=False, **_all_blank)
+        return _finish(args, "Removing metadata…", "Metadata removed")
+    from .services.image_edit import IMAGE_METADATA_FIELDS, read_image_fields
 
-    values = dict(blank)
-    if action == "edit":
-        current = pdf_edit.read_metadata(source)
-        for key in ("title", "author", "subject", "keywords"):
-            values[key] = _ask(f"{key.capitalize()}:", current.get(key, ""))
-    args = SimpleNamespace(command="metadata", input=str(source), strip=False, clear=action == "clear",
-                           output=_out(source, "edited", ".pdf"), verbose=False, **values)
-    return _finish(args, "Saving properties…", "Properties saved")
+    current = read_image_fields(source)
+    labels = {"title": "Title", "artist": "Artist", "copyright": "Copyright",
+               "description": "Description", "date_taken": "Date taken"}
+    values = dict(_all_blank)
+    for key in IMAGE_METADATA_FIELDS:
+        values[key] = _ask(f"{labels[key]}:", current.get(key, ""))
+    args = SimpleNamespace(command="metadata", input=str(source), strip=False, clear=False,
+                           output=_out(source, "edited"), verbose=False, **values)
+    return _finish(args, "Saving fields…", "Fields saved")
 
 
 def _crop_interactive() -> int:

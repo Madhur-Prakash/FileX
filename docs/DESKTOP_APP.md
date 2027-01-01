@@ -83,7 +83,7 @@ filex-gui
 | PDF | DOCX (formatting kept), JPG, PNG (every page), TXT | Compress, Edit Text, Pages, Split, Watermark, Redact, Metadata, Lock / Unlock |
 | Image (JPG, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, ICO) | PNG, JPG, WEBP, HEIC, AVIF, TIFF, BMP, PDF, DOCX, ICO, TXT (OCR) | Compress, Crop, Edit, Annotate, Add BG, Remove BG, New BG, Redact, Metadata, Magick, Upscale |
 | SVG | PNG, JPG, WEBP, PDF, ICO | - |
-| Word (DOCX, DOC, RTF, ODT) | PDF; TXT (DOCX only) | Compress (DOCX) |
+| Word (DOCX, DOC, RTF, ODT) | PDF; TXT (DOCX only) | Compress (DOCX), Metadata (DOCX) |
 | Excel (XLSX, XLS, XLSM, ODS) | PDF | - |
 | PowerPoint (PPTX, PPT, PPTM, PPSX, PPSM, PPS, POTX, POT, ODP) | PDF, JPG, PNG (every slide) | - |
 | Video | MP4, GIF, MP3 | Compress, Upscale, Mute |
@@ -158,8 +158,9 @@ These tools open a window instead of running straight away:
   - On images, cover areas with black boxes, pixelation or blur.
   - On PDFs, draw boxes on any page. The text, pictures and drawings under them are removed from the file, not just covered.
 - **Metadata:**
-  - On images, see the EXIF details (camera, date, GPS) and save a copy without them.
+  - On images, see the EXIF details (camera, date, GPS), edit individual fields (title, artist, copyright, description, date taken) or save a copy without them.
   - On PDFs, edit the title, author, subject and keywords.
+  - On DOCX files, edit the title, author, subject, keywords, description and category.
 - **Edit Text:** click searchable text in a PDF and type the fix; embedded fonts are preferred, with the same bundled fallbacks on every computer. See [Edit Text](#edit-text-fix-a-pdf-in-place).
 - **Pages:** the PDF large on the left, its pages small on the right to reorder by dragging, rotate, delete or extract, and a name for the new file. See [Organize Pages](#organize-pages).
 

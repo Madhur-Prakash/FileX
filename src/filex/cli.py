@@ -199,16 +199,23 @@ def _add_edit_commands(subparsers) -> None:
     pages.set_defaults(command="pages")
 
     meta = subparsers.add_parser(
-        "metadata", aliases=["meta"], help="See or remove an image's EXIF, or see or edit a PDF's properties",
-        description="With no options, shows the details. Images: --strip saves a copy without EXIF, GPS, XMP or "
-                    "comments. PDFs: set --title, --author, --subject, --keywords, --creator or --producer, or "
-                    "--clear them all. The original is never changed.")
-    meta.add_argument("input", help="Image or PDF")
+        "metadata", aliases=["meta"], help="See, edit or remove metadata of images, PDFs or Word documents",
+        description="With no options, shows the details. Images: --strip saves a copy without all metadata, or "
+                    "set --title, --artist, --copyright, --description, --date-taken to edit individual fields. "
+                    "PDFs: set --title, --author, --subject, --keywords, --creator or --producer, or --clear them all. "
+                    "Word documents (DOCX): set --title, --author, --subject, --keywords, --description or --category. "
+                    "The original is never changed.")
+    meta.add_argument("input", help="Image, PDF or DOCX")
     meta.add_argument("--strip", action="store_true", help="Image: save a copy without its metadata")
     for name in ("title", "author", "subject", "keywords", "creator", "producer"):
-        meta.add_argument(f"--{name}", help=f"PDF: set the {name}")
-    meta.add_argument("--clear", action="store_true", help="PDF: empty every property (fields you set are kept)")
-    meta.add_argument("-o", "--output", help="Output path (default: <name>_clean.<ext> or <name>_edited.pdf)")
+        meta.add_argument(f"--{name}", help=f"PDF/DOCX: set the {name}")
+    meta.add_argument("--artist", help="Image: set the artist")
+    meta.add_argument("--copyright", help="Image: set the copyright")
+    meta.add_argument("--description", help="Image/DOCX: set the description")
+    meta.add_argument("--date-taken", dest="date_taken", help="Image: set the date taken (YYYY:MM:DD HH:MM:SS)")
+    meta.add_argument("--category", help="DOCX: set the category")
+    meta.add_argument("--clear", action="store_true", help="PDF/DOCX: empty every property (fields you set are kept)")
+    meta.add_argument("-o", "--output", help="Output path (default: <name>_clean.<ext> or <name>_edited.<ext>)")
     meta.set_defaults(command="metadata")
 
     redact = subparsers.add_parser(

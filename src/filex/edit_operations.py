@@ -181,31 +181,61 @@ def pages(args: SimpleNamespace, progress: Progress | None) -> tuple[list[Path],
 
 def metadata(args: SimpleNamespace, progress: Progress | None) -> tuple[list[Path], str]:
     from .services import pdf_edit
-    from .services.image_edit import describe, strip_metadata
+    from .services.image_edit import (IMAGE_METADATA_FIELDS, describe, read_image_fields, strip_metadata,
+                                      write_image_fields)
+    from .services.image_tools import DOCX_METADATA_FIELDS, describe_docx, read_docx_metadata, write_docx_metadata
     from .services.kinds import file_kind
 
     source = _source(args.input)
     kind = file_kind(source)
-    fields = {key: getattr(args, key, None) for key in pdf_edit.METADATA_FIELDS}
-    changes = {key: value for key, value in fields.items() if value is not None}
+    pdf_fields = {key: getattr(args, key, None) for key in pdf_edit.METADATA_FIELDS}
+    pdf_changes = {key: value for key, value in pdf_fields.items() if value is not None}
+
     if kind == "pdf":
         if args.strip:
             raise ConvertXError("--strip is for images; for a PDF use --clear, or set fields such as --title")
         current = pdf_edit.read_metadata(source)
-        if not changes and not args.clear:
+        if not pdf_changes and not args.clear:
             width = max(len(key) for key in current)
             rows = [f"  {key.capitalize():<{width}}  {value or '-'}" for key, value in current.items()]
             return [], f"{source.name}\n" + "\n".join(rows)
         values = {key: "" for key in current} if args.clear else dict(current)
-        values.update({key: value.strip() for key, value in changes.items()})
+        values.update({key: value.strip() for key, value in pdf_changes.items()})
         target = _output(args, source, "edited", ".pdf")
         pdf_edit.write_metadata(source, target, values)
-        return [target], "Saved the PDF with " + ("its properties cleared" if args.clear and not changes
-                                                   else f"{', '.join(changes) or 'every field'} updated")
+        return [target], "Saved the PDF with " + ("its properties cleared" if args.clear and not pdf_changes
+                                                   else f"{', '.join(pdf_changes) or 'every field'} updated")
+
+    if kind == "word" and source.suffix.lower() == ".docx":
+        if args.strip:
+            raise ConvertXError("--strip is for images; for a DOCX use --clear, or set fields such as --title")
+        docx_fields = {key: getattr(args, key, None) for key in DOCX_METADATA_FIELDS}
+        docx_changes = {key: value for key, value in docx_fields.items() if value is not None}
+        if not docx_changes and not args.clear:
+            rows = describe_docx(source)
+            width = max(len(name) for name, _ in rows)
+            return [], f"{source.name}\n" + "\n".join(f"  {name:<{width}}  {value}" for name, value in rows)
+        current = read_docx_metadata(source)
+        values = {key: "" for key in current} if args.clear else dict(current)
+        values.update({key: value.strip() for key, value in docx_changes.items()})
+        target = _output(args, source, "edited", ".docx")
+        write_docx_metadata(source, target, values)
+        return [target], "Saved the document with " + ("its properties cleared" if args.clear and not docx_changes
+                                                        else f"{', '.join(docx_changes) or 'every field'} updated")
+
     if kind != "image":
-        raise UnsupportedFormatError(f"filex metadata reads images and PDFs; {source.name} is neither")
-    if changes or args.clear:
-        raise ConvertXError("Images have no title or author fields here: use --strip to remove EXIF, GPS and the rest")
+        raise UnsupportedFormatError(f"filex metadata reads images, PDFs and DOCX; {source.name} is none of those")
+
+    img_fields = {key: getattr(args, key, None) for key in IMAGE_METADATA_FIELDS}
+    img_changes = {key: value for key, value in img_fields.items() if value is not None}
+    if args.strip and img_changes:
+        raise ConvertXError("--strip removes all metadata: don't combine it with individual field edits")
+    if img_changes:
+        current = read_image_fields(source)
+        current.update({key: value.strip() for key, value in img_changes.items()})
+        target = _output(args, source, "edited", _image_suffix(source))
+        write_image_fields(source, target, current)
+        return [target], f"Saved {source.name} with {', '.join(img_changes)} updated"
     if not args.strip:
         rows = describe(source)
         width = max(len(name) for name, _ in rows)
