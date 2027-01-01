@@ -7,6 +7,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Metadata editing for image EXIF fields.** The metadata tool now lets you edit individual EXIF fields on images — title, artist, copyright, description and date taken — from the desktop app, the CLI (`--title`, `--artist`, `--copyright`, `--description`, `--date-taken`) and the interactive menu, in addition to the existing strip-all option.
+- **Metadata editing for DOCX documents.** The metadata tool now reads and edits Word document properties — title, author, subject, keywords, description and category — and can clear them all. Available on the desktop wheel (METADATA on DOCX files), the CLI (`filex metadata notes.docx --title "…"`) and the interactive menu.
+- **Chocolatey package.** FileX can be installed with `choco install filex`. The package downloads and runs the same installer from GitHub Releases, silently, and enables start-on-sign-in.
+- **Winget manifests** for FileX 2.7.0 (`Filex.Filex` installer, locale and version manifests).
+- **Upload worker** (`filex-upload/`): a Cloudflare Worker with a companion Python upload script for distributing FileX release assets.
+
+### Changed
+
+- **Documentation navigation** updated across all guides with links to Upload Worker, Security, Changelog and License.
+- **Edit Text shows the PDF before text analysis finishes.** The first page preview appears as soon as it is rendered; selectable-text details and OCR language choices continue loading in the background.
+
+### Fixed
+
+- **Installer silent mode** no longer passes `SUPPRESSMSGBOXES` in Chocolatey install and uninstall scripts, fixing silent upgrades.
+
+---
+
 ## [2.7.0](https://github.com/Madhur-Prakash/FileX/compare/v2.6.0...v2.7.0) - 2026-12-26
 
 ### Added
